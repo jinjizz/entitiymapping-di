@@ -4,7 +4,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from sqlalchemy import Engine, create_engine, event
+from sqlalchemy import Engine, create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from propdocs_core.config import SETTINGS
@@ -59,3 +59,26 @@ def init_db(drop: bool = False) -> None:
     if drop:
         Base.metadata.drop_all(ENGINE)
     Base.metadata.create_all(ENGINE)
+    add_missing_columns()
+
+
+def add_missing_columns() -> list[str]:
+    """Additive schema upgrade: add nullable columns that the models define but an older database lacks.
+
+    ``create_all`` creates missing tables but never alters existing ones. New columns in this codebase are
+    always nullable, so adding them is safe online and needs no data migration. Anything beyond that
+    (renames, type changes) belongs in a real migration tool such as Alembic. Returns what was added."""
+    inspector = inspect(ENGINE)
+    added = []
+    with ENGINE.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            if not inspector.has_table(table.name):
+                continue
+            present = {c["name"] for c in inspector.get_columns(table.name)}
+            for column in table.columns:
+                if column.name in present or not column.nullable:
+                    continue
+                ddl = column.type.compile(dialect=ENGINE.dialect)
+                conn.execute(text(f'ALTER TABLE "{table.name}" ADD COLUMN "{column.name}" {ddl}'))
+                added.append(f"{table.name}.{column.name}")
+    return added

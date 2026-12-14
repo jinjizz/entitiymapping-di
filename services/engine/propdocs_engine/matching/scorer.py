@@ -64,7 +64,19 @@ class Scorer:
             *self.codes.scan(doc.text, "TEXT"),
         ]
 
+    version = "rules-v1"
+    auto_threshold: float | None = None  # the configured threshold applies
+
     def score(self, doc: DocumentInput, top_k: int) -> list[Candidate]:
+        """The top_k blocked candidates, best first."""
+        scored = self.candidates(doc)
+        scored.sort(key=lambda c: c.score, reverse=True)
+        return scored[:top_k]
+
+    def candidates(self, doc: DocumentInput, extra_ids: set[int] | None = None) -> list[Candidate]:
+        """Every blocked candidate with its features, unsorted. Blocking keeps a document to the properties
+        its code hits, aliases or postcodes point at, so cost grows with evidence, not with the catalogue.
+        ``extra_ids`` adds arbitrary properties (random non-match pairs for training)."""
         code_hits = self._code_hits(doc)
         best_code: dict[int, CodeHit] = {}
         for hit in code_hits:
@@ -80,13 +92,13 @@ class Scorer:
         candidate_ids: set[int] = set(best_code) | alias_hits
         for z in zips:
             candidate_ids.update(self.by_zip.get(z, []))
-        if not candidate_ids:
+        if not candidate_ids and extra_ids is None:
             candidate_ids = set(self.properties)
+        if extra_ids is not None:
+            candidate_ids = set(extra_ids)
 
         text_norm = normalize(combined, drop_noise=True)
-        scored = [self._score_one(pid, best_code.get(pid), pid in alias_hits, zips, text_norm) for pid in candidate_ids]
-        scored.sort(key=lambda c: c.score, reverse=True)
-        return scored[:top_k]
+        return [self._score_one(pid, best_code.get(pid), pid in alias_hits, zips, text_norm) for pid in candidate_ids]
 
     def _score_one(
         self, pid: int, code_hit: CodeHit | None, alias_hit: bool, zips: set[str], text_norm: str

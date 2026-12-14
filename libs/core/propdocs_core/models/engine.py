@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, Integer, String
+from sqlalchemy import JSON, Boolean, DateTime, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from propdocs_core.db import Base
@@ -18,3 +18,21 @@ class EngineHeartbeat(Base):
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     current_job_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     jobs_completed: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class MatchModel(Base):
+    """Model registry: every trained matching model, its parameters and its held-out evaluation.
+
+    At most one row is active. Decisions record the version they were made with, so an audit can always
+    answer which model, with which weights, said what, even after the model is retrained."""
+
+    __tablename__ = "MATCH_MODELS"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    version: Mapped[str] = mapped_column(String(40), unique=True)
+    kind: Mapped[str] = mapped_column(String(24))  # FELLEGI_SUNTER
+    params: Mapped[dict] = mapped_column(JSON)
+    metrics: Mapped[dict] = mapped_column(JSON, default=dict)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    trained_by: Mapped[str] = mapped_column(String(120))
+    trained_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

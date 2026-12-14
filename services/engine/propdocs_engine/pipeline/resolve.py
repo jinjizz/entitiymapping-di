@@ -15,9 +15,11 @@ from propdocs_core.constants import (
     DocStatus,
     MatchMethod,
 )
-from propdocs_core.models import Alias, Assignment, AuditLog, Document, MatchCandidate, Property
+from propdocs_core.models import Alias, Assignment, AuditLog, Document, MatchCandidate, MatchModel, Property
 from propdocs_core.publish import refresh_publication
-from propdocs_engine.matching.router import RouteDecision, route
+from propdocs_engine.matching.fellegi_sunter import FellegiSunterModel
+from propdocs_engine.matching.probabilistic import ProbabilisticScorer
+from propdocs_engine.matching.router import RouteDecision, policy_version, route
 from propdocs_engine.matching.scorer import Candidate, DocumentInput, PropertyRef, Scorer
 from propdocs_engine.pdf.extractor import ERROR_NO_TEXT_LAYER
 from propdocs_engine.pdf.signals import commencement_date, is_amendment
@@ -34,13 +36,24 @@ ROUTE_AUDIT = {
 }
 
 
-def build_scorer(session: Session) -> Scorer:
+def build_rule_scorer(session: Session) -> Scorer:
+    """The rule scorer over the current catalogue and alias memory. Also the blocking stage for every scorer."""
     props = [
         PropertyRef(p.id, p.property_code, p.street_number, p.street_name, p.zipcode, p.pin)
         for p in session.scalars(select(Property))
     ]
     aliases = {(a.alias_text, a.doc_type): a.property_id for a in session.scalars(select(Alias))}
     return Scorer(props, aliases)
+
+
+def build_scorer(session: Session) -> Scorer | ProbabilisticScorer:
+    """The one live scorer: the active registry model if there is one, else the rules."""
+    base = build_rule_scorer(session)
+    active = session.scalar(select(MatchModel).where(MatchModel.is_active.is_(True)))
+    if active is None:
+        return base
+    threshold = (active.metrics or {}).get("challenger", {}).get("recommended_threshold")
+    return ProbabilisticScorer(base, FellegiSunterModel.from_json(active.params), threshold)
 
 
 def verified_by_content(session: Session) -> dict[str, int]:
@@ -58,7 +71,8 @@ def _inherit_verified(candidates: list[Candidate], property_id: int) -> list[Can
     return [inherited, *[c for c in candidates if c.property_id != property_id]][: SETTINGS.TOP_K_CANDIDATES]
 
 
-def _store_candidates(session: Session, doc: Document, scorer: Scorer, verified: dict[str, int]) -> None:
+def _store_candidates(session: Session, doc: Document, scorer: Scorer | ProbabilisticScorer,
+                      verified: dict[str, int], policy: str) -> None:
     previous_status = doc.status
     doc_input = DocumentInput(doc.file_name, doc.folder, doc.text_excerpt, doc.doc_type)
     candidates = scorer.score(doc_input, SETTINGS.TOP_K_CANDIDATES)
@@ -68,7 +82,7 @@ def _store_candidates(session: Session, doc: Document, scorer: Scorer, verified:
     for rank, cand in enumerate(candidates, start=1):
         session.add(MatchCandidate(document_id=doc.id, property_id=cand.property_id, rank=rank,
                                    score=cand.score, reason=cand.reason, features=cand.features))
-    decision = route(candidates)
+    decision = route(candidates, scorer.auto_threshold)
     if doc.error_code == ERROR_NO_TEXT_LAYER and decision.status == DocStatus.AUTO_ACCEPTED:
         decision = RouteDecision(DocStatus.NEEDS_REVIEW, "no text layer: filename evidence only, OCR pending")
     top = candidates[0] if candidates else None
@@ -83,7 +97,7 @@ def _store_candidates(session: Session, doc: Document, scorer: Scorer, verified:
     session.add(AuditLog(document_id=doc.id, action=ROUTE_AUDIT[decision.status], actor=ENGINE_ACTOR,
                          method=MatchMethod.AUTO, from_status=previous_status, to_status=decision.status,
                          to_property_id=top.property_id if top else None, score=top.score if top else None,
-                         note=decision.note))
+                         note=decision.note, model_version=scorer.version, policy_version=policy))
 
 
 def _resolve_succession(session: Session, members: list[tuple[Document, Assignment]]) -> bool:
@@ -138,13 +152,14 @@ def flag_conflicts(session: Session) -> int:
 def resolve_pending(session: Session, progress: Progress | None = None, open_queue: bool = False) -> dict:
     """Resolve EXTRACTED documents; with open_queue, also re-score undecided ones (the second pass)."""
     scorer = build_scorer(session)
+    policy = policy_version(scorer.auto_threshold)
     verified = verified_by_content(session)
     statuses = OPEN_STATUSES if open_queue else (DocStatus.EXTRACTED,)
     ids = session.scalars(select(Document.id).where(Document.status.in_(statuses))).all()
     before = dict(session.execute(select(Document.id, Document.status).where(Document.id.in_(ids))).all())
     for start in range(0, len(ids), BATCH_SIZE):
         for doc in session.scalars(select(Document).where(Document.id.in_(ids[start : start + BATCH_SIZE]))):
-            _store_candidates(session, doc, scorer, verified)
+            _store_candidates(session, doc, scorer, verified, policy)
         session.commit()
         if progress:
             progress(min(start + BATCH_SIZE, len(ids)), len(ids))
@@ -152,5 +167,6 @@ def resolve_pending(session: Session, progress: Progress | None = None, open_que
     refresh_publication(session)
     after = dict(session.execute(select(Document.id, Document.status).where(Document.id.in_(ids))).all())
     cleared = sum(1 for i in ids if before[i] == DocStatus.NEEDS_REVIEW and after[i] == DocStatus.AUTO_ACCEPTED)
-    LOG.info("resolved %s documents, %s conflicts, %s cleared from queue", len(ids), flagged, cleared)
-    return {"resolved": len(ids), "conflicts": flagged, "cleared_from_queue": cleared}
+    LOG.info("resolved %s documents with %s/%s, %s conflicts, %s cleared from queue", len(ids), scorer.version,
+             policy, flagged, cleared)
+    return {"resolved": len(ids), "conflicts": flagged, "cleared_from_queue": cleared, "scorer": scorer.version}

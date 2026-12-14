@@ -53,6 +53,9 @@ class AuditLog(Base):
     to_property_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     score: Mapped[float | None] = mapped_column(Float, nullable=True)
     note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    # Which scorer/model and which routing policy made an engine decision (null for human actions).
+    model_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    policy_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 

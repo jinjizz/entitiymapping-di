@@ -186,6 +186,7 @@ tests/integration            cross-service tests (seed -> pipeline -> review -> 
 deploy/nginx                 shared nginx security headers
 docs/MCP_GUIDE.md            both MCP servers, how to add a tool or a repository, the security model
 docs/SWAP_GUIDE.md           each piece, its interface, and what you would replace it with
+site/                        the project page (static HTML), deployed to GitHub Pages by .github/workflows/pages.yml
 AGENTS.md                    working rules for anyone (person or agent) changing this repository
 ```
 

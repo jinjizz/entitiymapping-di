@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PropDocs Resolver: entity resolution for documents, at scale</title>
+  <meta name="description" content="Map every document in SharePoint, Google Drive and any MCP source to the entity it belongs to, with calibrated confidence, human review and a full audit trail.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231447e6'/%3E%3Cpath d='M10 7h8.5a6.5 6.5 0 0 1 0 13H15v5h-5zm5 4.5v4h3.5a2 2 0 0 0 0-4z' fill='%23fff'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --ink: #0a1024; --ink-2: #2e364a; --muted: #667085; --subtle: #98a2b3;
+      --line: #e5e8f0; --canvas: #fbfbfd; --surface: #fff; --tint: #f4f5f8;
+      --primary: #1447e6; --primary-dark: #193cb8; --primary-soft: #eef3fe; --ok: #16a34a;
+      --sh-card: 0 0 0 1px rgb(10 16 36 / .07), 0 1px 2px rgb(10 16 36 / .04);
+      --sh-panel: 0 0 0 1px rgb(10 16 36 / .07), 0 1px 2px rgb(10 16 36 / .04), 0 24px 48px -20px rgb(10 16 36 / .18);
+      --sh-bevel: 0 0 0 1px rgb(10 16 36 / .09), 0 1px 2px rgb(10 16 36 / .06), inset 0 -1px 0 rgb(10 16 36 / .05);
+      --sh-primary: 0 0 0 1px var(--primary-dark), 0 1px 2px rgb(10 16 36 / .18), 0 6px 14px -4px rgb(20 71 230 / .45),
+        inset 0 1px 0 rgb(255 255 255 / .24), inset 0 -6px 12px rgb(7 13 36 / .18);
+      --ease: cubic-bezier(.22, 1, .36, 1);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: var(--canvas); color: var(--ink); font: 16px/1.6 "Geist", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased; }
+    a { color: inherit; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+    .eyebrow { font-size: 11px; font-weight: 500; letter-spacing: 1px; text-transform: uppercase; color: var(--primary); }
+    h1, h2, h3 { margin: 0; font-weight: 500; letter-spacing: -.02em; }
+    p { margin: 0; color: var(--muted); }
+    code, .mono { font-family: "Geist Mono", ui-monospace, monospace; font-size: .9em; }
+
+    header { position: sticky; top: 0; z-index: 10; background: rgb(251 251 253 / .8); backdrop-filter: blur(10px);
+      box-shadow: inset 0 -1px 0 var(--line); }
+    header .wrap { display: flex; align-items: center; gap: 24px; height: 60px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 500; text-decoration: none; letter-spacing: -.01em; }
+    .tile { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--surface);
+      box-shadow: 0 0 0 1px rgb(10 16 36 / .08); }
+    nav { display: flex; gap: 4px; margin-left: auto; }
+    nav a { padding: 6px 12px; border-radius: 999px; font-size: 14px; color: var(--muted); text-decoration: none;
+      transition: background .15s var(--ease), color .15s var(--ease); }
+    nav a:hover { background: rgb(10 16 36 / .04); color: var(--ink); }
+    .btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 999px;
+      font-size: 14px; font-weight: 500; text-decoration: none; transition: transform .15s var(--ease), background .15s; }
+    .btn:active { transform: scale(.96); }
+    .btn-primary { background: var(--primary); color: #fff; box-shadow: var(--sh-primary); }
+    .btn-primary:hover { background: #2456f0; }
+    .btn-secondary { background: var(--surface); color: var(--ink); box-shadow: var(--sh-bevel); }
+
+    .hero { position: relative; padding: 96px 0 56px; text-align: center; overflow: hidden; }
+    .hero::before { content: ""; position: absolute; inset: 0; z-index: -1;
+      background-image: radial-gradient(circle at 1px 1px, rgb(10 16 36 / .09) 1px, transparent 0); background-size: 22px 22px;
+      mask-image: radial-gradient(ellipse at 50% 30%, #000 20%, transparent 70%); }
+    .hero h1 { font-size: clamp(38px, 6vw, 64px); line-height: 1.05; letter-spacing: -.035em; margin: 18px auto 0; max-width: 860px; }
+    .hero h1 span { color: var(--primary); }
+    .hero p.lead { font-size: 19px; max-width: 680px; margin: 22px auto 0; }
+    .hero .actions { display: flex; justify-content: center; gap: 12px; margin-top: 32px; flex-wrap: wrap; }
+    .pill { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; border-radius: 999px;
+      background: var(--surface); box-shadow: var(--sh-bevel); font-size: 13px; color: var(--ink-2); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px rgb(22 163 74 / .15); }
+
+    .shot { margin: 56px auto 0; max-width: 1080px; border-radius: 16px; overflow: hidden; background: var(--surface);
+      box-shadow: var(--sh-panel); }
+    .shot img { display: block; width: 100%; height: auto; }
+    .rise { animation: rise .8s var(--ease) both; animation-delay: var(--d, 0ms); }
+    @keyframes rise { from { opacity: 0; transform: translateY(12px); filter: blur(4px); } }
+    @media (prefers-reduced-motion: reduce) { .rise { animation: none; } }
+
+    section { padding: 88px 0; }
+    .section-head { max-width: 640px; margin-bottom: 40px; }
+    .section-head h2 { font-size: clamp(28px, 4vw, 38px); line-height: 1.15; margin-top: 12px; }
+    .section-head p { margin-top: 14px; font-size: 17px; }
+
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .stat { padding: 22px; border-radius: 16px; background: var(--surface); box-shadow: var(--sh-card); }
+    .stat b { display: block; font-size: 32px; font-weight: 500; letter-spacing: -.02em; color: var(--ink); }
+    .stat span { font-size: 14px; color: var(--muted); }
+
+    .flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; counter-reset: step; }
+    .step { position: relative; padding: 24px; border-radius: 16px; background: var(--surface); box-shadow: var(--sh-card); }
+    .step::before { counter-increment: step; content: "0" counter(step); font: 500 12px "Geist Mono", monospace; color: var(--subtle); }
+    .step h3 { font-size: 18px; margin: 10px 0 8px; }
+    .step p { font-size: 14.5px; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .card { padding: 24px; border-radius: 16px; background: var(--surface); box-shadow: var(--sh-card); }
+    .card h3 { font-size: 16px; margin-bottom: 8px; letter-spacing: -.01em; }
+    .card p { font-size: 14.5px; }
+    .icon { display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 16px; border-radius: 10px;
+      background: var(--surface); box-shadow: var(--sh-bevel); color: var(--primary); }
+
+    .tinted { background: var(--tint); }
+    .gallery figure { margin: 0; }
+    .gallery .frame { border-radius: 14px; overflow: hidden; background: var(--surface); box-shadow: var(--sh-panel); }
+    .gallery img { display: block; width: 100%; height: auto; }
+    .gallery figcaption { margin-top: 14px; font-size: 14px; color: var(--muted); }
+    .gallery figcaption b { color: var(--ink); font-weight: 500; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 14.5px; background: var(--surface); border-radius: 16px;
+      overflow: hidden; box-shadow: var(--sh-card); }
+    th, td { padding: 14px 20px; text-align: left; box-shadow: inset 0 -1px 0 var(--line); }
+    th { font-size: 11px; font-weight: 500; letter-spacing: 1px; text-transform: uppercase; color: var(--subtle); background: var(--canvas); }
+    td:last-child { font-family: "Geist Mono", monospace; font-size: 13px; color: var(--primary); white-space: nowrap; }
+    tr:last-child td { box-shadow: none; }
+
+    pre { margin: 0; padding: 22px 24px; border-radius: 16px; background: #0a1024; color: #dbe3f4; overflow-x: auto;
+      font: 13.5px/1.7 "Geist Mono", monospace; box-shadow: var(--sh-panel); }
+    pre .c { color: #7c8aa8; }
+
+    footer { padding: 40px 0 56px; box-shadow: inset 0 1px 0 var(--line); font-size: 14px; color: var(--muted); }
+    footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+
+    @media (max-width: 900px) {
+      .stats, .flow, .grid-3 { grid-template-columns: repeat(2, 1fr); }
+      .grid-2 { grid-template-columns: 1fr; }
+      nav { display: none; }
+    }
+    @media (max-width: 560px) { .stats, .flow, .grid-3 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="brand" href="#top">
+        <span class="tile"><svg width="16" height="16" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 6h9.5a7 7 0 0 1 0 14H14v6H9zm5 5v4h4.5a2 2 0 0 0 0-4z" fill="#1447e6"/></svg></span>
+        PropDocs Resolver
+      </a>
+      <nav aria-label="Sections">
+        <a href="#how">How it works</a>
+        <a href="#scale">Scale</a>
+        <a href="#product">Product</a>
+        <a href="#mcp">MCP</a>
+        <a href="#run">Run it</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <div class="hero">
+      <div class="wrap">
+        <span class="pill rise"><span class="dot"></span>100% held-out precision on the benchmark corpus</span>
+        <h1 class="rise" style="--d:80ms">Every document, mapped to the <span>right entity</span>. At scale.</h1>
+        <p class="lead rise" style="--d:160ms">PropDocs connects SharePoint, Google Drive and any MCP source, reads every PDF,
+          and matches it to the entity it belongs to, with a calibrated confidence, a human in the loop for anything
+          uncertain, and a full audit trail.</p>
+        <div class="actions rise" style="--d:240ms">
+          <a class="btn btn-primary" href="#run">Run it in one command</a>
+          <a class="btn btn-secondary" href="#how">See how it works</a>
+        </div>
+        <div class="shot rise" style="--d:320ms"><img src="assets/console-overview.png" alt="PropDocs console overview: document lifecycle from connect to publish" width="1536" height="1000"></div>
+      </div>
+    </div>
+
+    <section style="padding-top:24px">
+      <div class="wrap stats">
+        <div class="stat"><b>0</b><span>documents published without a confident match or a human approval</span></div>
+        <div class="stat"><b>0.85</b><span>auto-accept threshold, chosen on a calibration split and checked on held-out data</span></div>
+        <div class="stat"><b>N×</b><span>engine workers scale horizontally on a Postgres job queue</span></div>
+        <div class="stat"><b>4</b><span>source types behind one contract: SharePoint, Drive, shares, any MCP server</span></div>
+      </div>
+    </section>
+
+    <section id="how">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="eyebrow">How it works</span>
+          <h2>Connect, resolve, review, publish</h2>
+          <p>A document is only published when the system is confident or a person has approved it. That rule is
+            enforced on the server and monitored as a hard-zero invariant.</p>
+        </div>
+        <div class="flow">
+          <div class="step"><h3>Connect</h3><p>Read-only connectors list and fetch files from every repository through one MCP service. Every read is logged.</p></div>
+          <div class="step"><h3>Resolve</h3><p>Extract text, classify the document type, block candidates, score against the master list, route by confidence.</p></div>
+          <div class="step"><h3>Review</h3><p>Uncertain matches and conflicts go to a focused review queue, with the PDF beside the ranked candidates.</p></div>
+          <div class="step"><h3>Publish</h3><p>Approved, public-safe documents appear on the listing. Every decision is in the audit log.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="scale" class="tinted">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="eyebrow">Built for scale</span>
+          <h2>Entity resolution that gets cheaper and better over time</h2>
+          <p>The hard part is not matching one clean file. It is millions of badly named ones, across many sources,
+            without lowering precision.</p>
+        </div>
+        <div class="grid-3">
+          <div class="card"><div class="icon"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/></svg></div>
+            <h3>Blocking, not brute force</h3><p>Each document is scored only against candidates sharing a code, parcel, alias or postcode. Cost grows with documents, not documents × entities.</p></div>
+          <div class="card"><div class="icon"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/></svg></div>
+            <h3>Incremental by content hash</h3><p>Unchanged files are never re-read. Byte-identical copies across sources inherit a verified match.</p></div>
+          <div class="card"><div class="icon"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></div>
+            <h3>Horizontal workers</h3><p>The engine claims jobs with <code>FOR UPDATE SKIP LOCKED</code>, so adding workers is a scale flag, not a redesign.</p></div>
+          <div class="card"><div class="icon"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 20v-6M6 20V10M18 20V4"/></svg></div>
+            <h3>Calibrated, not guessed</h3><p>The auto-accept threshold is chosen on a calibration split and verified on held-out data, then recomputed from reviewer decisions.</p></div>
+          <div class="card"><div class="icon"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 3l2.5 5 5.5.8-4 3.9.9 5.5L12 15.6 7.1 18.2l.9-5.5-4-3.9 5.5-.8z"/></svg></div>
+            <h3>Learns from every decision</h3><p>Corrections become scoped aliases, so the share of documents matched automatically rises without lowering precision.</p></div>
+          <div class="card"><div class="icon"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 7h8M8 12h8M8 17h5M5 3h14v18H5z"/></svg></div>
+            <h3>Any entity list</h3><p>Master list, scorer and thresholds are interfaces. The same pipeline maps documents to tenants, assets, contracts or anything else.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="section-head">
+          <span class="eyebrow">Matching</span>
+          <h2>Every score is explainable</h2>
+          <p>Signals are simple, stacked and visible to the reviewer, so a person can always see why a document landed where it did.</p>
+        </div>
+        <table>
+          <thead><tr><th>Signal</th><th>Score</th></tr></thead>
+          <tbody>
+            <tr><td>Copy of a human-verified file (same sha256)</td><td>0.97</td></tr>
+            <tr><td>Alias confirmed by a reviewer, scoped to document type</td><td>0.95</td></tr>
+            <tr><td>Exact entity code or parcel number</td><td>0.75 + 0.25 × address</td></tr>
+            <tr><td>Near-miss code (one edit, transposition or look-alike)</td><td>0.55 + 0.25 × address</td></tr>
+            <tr><td>Address only</td><td>0.80 × address × postcode</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="product" class="tinted gallery">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="eyebrow">Product</span>
+          <h2>A console built for reviewers, a site built for the public</h2>
+        </div>
+        <div class="grid-2">
+          <figure><div class="frame"><img src="assets/console-discover.jpg" alt="Discover tools on any MCP server" loading="lazy"></div>
+            <figcaption><b>Any MCP server.</b> Discover its tools; map them onto the source contract without code.</figcaption></figure>
+          <figure><div class="frame"><img src="assets/console-palette.jpg" alt="Command palette" loading="lazy"></div>
+            <figcaption><b>Command palette.</b> Ctrl/⌘ K to jump anywhere or run an action.</figcaption></figure>
+        </div>
+        <figure style="margin-top:16px"><div class="frame"><img src="assets/console-connectors.png" alt="Connectors and the MCP call log" loading="lazy"></div>
+          <figcaption><b>Connectors.</b> Every source, its status, and a live log of every read.</figcaption></figure>
+        <figure style="margin-top:16px"><div class="frame"><img src="assets/website.png" alt="Public listings website" loading="lazy"></div>
+          <figcaption><b>Public listings.</b> Only verified documents reach the public site.</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="mcp">
+      <div class="wrap grid-2" style="align-items:center;gap:48px">
+        <div class="section-head" style="margin:0">
+          <span class="eyebrow">MCP native</span>
+          <h2>Sources in, answers out, both over MCP</h2>
+          <p style="margin-top:14px">The <b>connectors</b> MCP service is the only process that can read a repository or decrypt its
+            credentials. The <b>platform</b> MCP server lets Claude or any agent search entities, inspect the review
+            queue and explain a match, read-only and behind revocable tokens.</p>
+          <p style="margin-top:14px">Outbound calls pass an egress guard: no cloud metadata, no link-local addresses,
+            private hosts only by name.</p>
+        </div>
+        <pre><span class="c"># connectors service</span>
+list_sources()
+list_files(source)
+fetch_file(source, rel_path)
+test_source(source)
+discover_server(url, token)
+
+<span class="c"># platform server (read-only)</span>
+platform_health()
+search_properties(query, limit)
+property_documents(property_id)
+review_queue(limit)
+explain_document(document_id)</pre>
+      </div>
+    </section>
+
+    <section id="run" class="tinted">
+      <div class="wrap grid-2" style="align-items:center;gap:48px">
+        <div class="section-head" style="margin:0">
+          <span class="eyebrow">Run it</span>
+          <h2>The whole stack in one command</h2>
+          <p style="margin-top:14px">Postgres, OpenSearch, the engine, the connectors, the API, the console and the public site,
+            seeded with a 300-file corpus built to break naive matchers.</p>
+        </div>
+        <pre><span class="c"># requires Docker</span>
+docker compose up -d --build
+
+<span class="c"># public site     http://localhost:8080</span>
+<span class="c"># console         http://localhost:8081</span>
+<span class="c"># API reference   http://localhost:8000/docs</span>
+
+<span class="c"># checks</span>
+python -m pytest -q
+ruff check .
+npm run typecheck</pre>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>PropDocs Resolver: entity resolution for documents, at scale.</span>
+      <span>FastAPI · React 19 · PostgreSQL · OpenSearch · MCP</span>
+    </div>
+  </footer>
+</body>
+</html>

@@ -280,8 +280,9 @@ The engine emits the wire format directly rather than through the DataHub SDK, w
 with the platform's. Running DataHub itself is a separate stack, about 4 GB of memory on its own:
 
 ```powershell
+$env:DATAHUB_MAPPED_GMS_PORT = "8088"            # PropDocs' website already uses 8080
 datahub docker quickstart                       # or DataHub's docker-compose.quickstart-profile.yml
-$env:PDR_DATAHUB_GMS_URL = "http://host.docker.internal:8080"   # its metadata service, as seen from the engine
+$env:PDR_DATAHUB_GMS_URL = "http://host.docker.internal:8088"   # its metadata service, as seen from the engine
 docker compose up -d engine                     # the next pipeline run publishes; or queue a CATALOG job
 ```
 

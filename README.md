@@ -1,12 +1,29 @@
 # PropDocs Resolver
 
-Property documents live scattered across SharePoint and shared drives, so many listings on the public site show
-no documents at all. PropDocs connects those sources, extracts every PDF, matches each one to a property in the
-master list, routes uncertain matches to human reviewers, and publishes only approved, public-safe documents to
-the listings site.
+**Entity resolution for documents, at scale.** PropDocs maps every file in an organisation's document
+repositories to the real-world entity it belongs to (here, a property in the master list), with a calibrated
+confidence, a human in the loop for anything uncertain, and a full audit trail. Then it publishes only what is
+safe to publish.
+
+Documents live scattered across SharePoint, Google Drive and shared folders, under inconsistent names: typo'd
+addresses, corrupted codes, misfiled scans, duplicates across sources. PropDocs connects those sources, extracts
+every PDF, scores each one against the master list, routes uncertain matches to reviewers, and learns from every
+decision.
 
 **Connect → Resolve → Review → Publish.** Nothing reaches the public site without either a match above a
 calibrated threshold or a human approval. That rule is enforced server-side and monitored as a hard-zero invariant.
+
+### Built to scale
+
+- **Blocking, not brute force:** each document is scored only against candidates sharing a code, parcel, alias or
+  ZIP, so cost grows with documents, not documents × entities.
+- **Incremental by content hash:** unchanged files are never re-read; byte-identical copies inherit a verified match.
+- **Horizontal workers:** the engine claims jobs with `FOR UPDATE SKIP LOCKED`, so `--scale engine=N` just works.
+- **Learns from reviewers:** every correction becomes a scoped alias and new calibration data, so the share of
+  documents matched automatically rises over time without lowering precision.
+- **Any source:** SharePoint, Google Drive, network shares or any MCP server, behind one small contract.
+- **The matcher is replaceable:** the master list, scorer and thresholds are interfaces, so the same pipeline maps
+  documents to tenants, assets, contracts or any other entity list.
 
 ## Architecture
 

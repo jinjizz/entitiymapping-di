@@ -1,0 +1,24 @@
+{
+  "name": "@propdocs/website",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Public listings site",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@propdocs/shared": "1.0.0",
+    "@tanstack/react-query": "^5.108.7",
+    "lucide-react": "^1.91.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7",
+    "sonner": "^2.0.8"
+  }
+}

@@ -1,0 +1,14 @@
+@import "tailwindcss";
+@import "../../../packages/shared/src/styles/theme.css";
+
+@source "../../../packages/shared/src";
+
+/* The public site is the client's brand, not the product's: same lit-surface foundation and type, with the
+   Northgate navy as primary and copper as the accent. */
+@theme {
+  --color-primary: #1f4e79;
+  --color-primary-dark: #173c5e;
+  --color-primary-hover: #245a8a;
+  --color-primary-soft: #eaf1f8;
+  --color-canvas: #f7f8fb;
+}

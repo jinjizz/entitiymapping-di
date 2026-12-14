@@ -1,0 +1,68 @@
+"""Runtime settings shared by every Python service.
+
+Every tunable is a SCREAMING_SNAKE field, overridable with a ``PDR_``-prefixed environment variable
+(for example ``PDR_DATABASE_URL``). Defaults suit local development run from the repository root:
+SQLite and generated data under ``./var``. The Docker stack overrides them per service.
+"""
+
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+VAR_DIR = Path.cwd() / "var"
+
+
+class Settings(BaseSettings):
+    """Configuration for the API, the engine and the search service."""
+
+    model_config = SettingsConfigDict(env_prefix="PDR_", env_file=".env", extra="ignore")
+
+    # Storage
+    DATABASE_URL: str = f"sqlite:///{(VAR_DIR / 'propdocs.db').as_posix()}"
+    SHARED_DRIVES_ROOT: Path = VAR_DIR / "shared_drives"
+    GROUND_TRUTH_PATH: Path = VAR_DIR / "hidden" / "ground_truth.csv"
+    DEMO_STATE_PATH: Path = VAR_DIR / "demo_state.json"
+
+    # Demo corpus. None means the 200-row CC0 sample bundled with the engine.
+    KC_DATA_PATH: Path | None = None
+    SEED: int = 42
+    PROPERTY_COUNT: int = 200
+
+    # Matching and routing policy
+    AUTO_ACCEPT_THRESHOLD: float = 0.85
+    REVIEW_THRESHOLD: float = 0.50
+    AMBIGUITY_MARGIN: float = 0.05
+    TOP_K_CANDIDATES: int = 3
+    MAX_PDF_PAGES: int = 20
+    TEXT_EXCERPT_CHARS: int = 4000
+
+    # API
+    DEFAULT_PAGE_SIZE: int = 50
+    MAX_PAGE_SIZE: int = 200
+    CORS_ORIGINS: list[str] = [
+        "http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:5174", "http://127.0.0.1:5174",
+    ]
+
+    # Engine worker
+    ENGINE_POLL_SECONDS: float = 2.0
+    ENGINE_HEARTBEAT_STALE_SECONDS: int = 30
+    SYNC_INTERVAL_SECONDS: int = 0  # 0 = no scheduled sync
+
+    # Connectors MCP server. Empty URL = the engine reads mounted folders directly.
+    CONNECTORS_MCP_URL: str = ""
+    CONNECTOR_CACHE_DIR: Path = VAR_DIR / "connector_cache"
+    CONNECTOR_TIMEOUT_SECONDS: float = 60.0
+
+    # Platform security. SECRET_KEY encrypts stored credentials (SSO, connectors) and signs sessions:
+    # set a long random value in every real deployment (python -c "import secrets;print(secrets.token_urlsafe(48))").
+    SECRET_KEY: str = "dev-only-change-me-dev-only-change-me-dev-only"
+    ADMIN_PUBLIC_URL: str = "http://localhost:8081"  # SSO redirect URIs are built from this
+    SESSION_HOURS: int = 10
+    SESSION_COOKIE_SECURE: bool = False  # True behind HTTPS
+
+    # Search service. Empty URL = no search service; the API answers listing searches from SQL.
+    SEARCH_SERVICE_URL: str = ""
+    SEARCH_TIMEOUT_SECONDS: float = 3.0
+
+
+SETTINGS = Settings()

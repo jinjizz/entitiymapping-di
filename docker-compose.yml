@@ -1,0 +1,198 @@
+# PropDocs: the whole distributed stack with one command.
+#   docker compose up -d --build
+#
+#   website   http://localhost:8080        public listings site (can reach /api/listings only)
+#   admin     http://localhost:8081        resolver console (review, jobs, audit, system, settings)
+#   backend   http://localhost:8000/docs   REST API (listings + admin)
+#   search    http://localhost:8100/docs   search service (OpenSearch facade)
+#   connectors http://localhost:8200/mcp   MCP server over the document repositories
+#   platform  http://localhost:8000/platform/mcp   read-only platform MCP (token from Settings -> MCP access)
+#
+# Services talk over the internal network by name; only the ports above are published, on 127.0.0.1.
+# Reset the demo data: docker compose run --rm -e PDR_FORCE_RESEED=1 bootstrap
+# Scale the engine:    docker compose up -d --scale engine=3   (jobs are claimed with SKIP LOCKED)
+
+name: propdocs
+
+x-python-env: &python-env
+  PDR_DATABASE_URL: postgresql+psycopg://propdocs:propdocs@postgres:5432/propdocs
+  PDR_SHARED_DRIVES_ROOT: /data/shared_drives
+  PDR_GROUND_TRUTH_PATH: /data/hidden/ground_truth.csv
+  PDR_DEMO_STATE_PATH: /data/demo_state.json
+  PDR_SEARCH_SERVICE_URL: http://search:8100
+  PDR_SYNC_INTERVAL_SECONDS: "300"
+  PDR_CONNECTORS_MCP_URL: http://connectors:8200/mcp
+  # Encrypts stored SSO / connector secrets and signs sessions. Set a random value in .env for real use.
+  PDR_SECRET_KEY: ${PDR_SECRET_KEY:-dev-only-propdocs-demo-secret-change-me}
+  PDR_ADMIN_PUBLIC_URL: ${PDR_ADMIN_PUBLIC_URL:-http://localhost:8081}
+
+x-engine-env: &engine-env
+  <<: *python-env
+  PDR_CONNECTOR_CACHE_DIR: /data/connector_cache
+
+x-engine: &engine
+  build:
+    context: .
+    dockerfile: services/engine/Dockerfile
+  image: propdocs-engine:1.0.0
+  environment: *engine-env
+  volumes:
+    - corpus:/data
+
+services:
+  # ---- infrastructure -------------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: propdocs
+      POSTGRES_USER: propdocs
+      POSTGRES_PASSWORD: propdocs
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U propdocs -d propdocs"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  opensearch:
+    image: opensearchproject/opensearch:2.19.1
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes:
+      - osdata:/usr/share/opensearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  # ---- search service: owns the OpenSearch index ------------------------------------------------
+  search:
+    build:
+      context: .
+      dockerfile: services/search/Dockerfile
+    image: propdocs-search:1.0.0
+    environment:
+      PDR_DATABASE_URL: postgresql+psycopg://propdocs:propdocs@postgres:5432/propdocs
+      PDR_OPENSEARCH_URL: http://opensearch:9200
+    ports:
+      - "127.0.0.1:8100:8100"
+    depends_on:
+      postgres: { condition: service_healthy }
+      opensearch: { condition: service_healthy }
+    restart: unless-stopped
+
+  # ---- connectors: repositories as MCP tools (the only service with source access) -----------------
+  connectors:
+    build:
+      context: .
+      dockerfile: services/connectors/Dockerfile
+    image: propdocs-connectors:1.0.0
+    environment:
+      PDR_CONNECTOR_ROOT: /data/shared_drives
+      # Reads console connections (CONNECTIONS) and writes the call log; the only service that decrypts
+      # repository credentials.
+      PDR_DATABASE_URL: postgresql+psycopg://propdocs:propdocs@postgres:5432/propdocs
+      PDR_SECRET_KEY: ${PDR_SECRET_KEY:-dev-only-propdocs-demo-secret-change-me}
+    volumes:
+      - corpus:/data:ro
+    ports:
+      - "127.0.0.1:8200:8200"
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: unless-stopped
+
+  # ---- one-shot: create schema, seed the demo corpus once, run the first pipeline, build the index --
+  # ---- standalone provider MCP servers (opt-in: docker compose --profile cloud up) ---------------------
+  # Each runs one provider as its own MCP server, next to the repository; PropDocs connects to it as
+  # "Any MCP server". Credentials come from .env (see each provider's README) and never reach the database.
+  sharepoint-mcp:
+    profiles: ["cloud"]
+    image: propdocs-connectors:1.0.0
+    command: ["python", "-m", "propdocs_connectors.providers.sharepoint"]
+    env_file: [{path: .env, required: false}]
+    environment:
+      SHAREPOINT_MCP_HOST: 0.0.0.0
+      SHAREPOINT_MCP_PORT: "8301"
+    ports:
+      - "127.0.0.1:8301:8301"
+    healthcheck: {disable: true}
+
+  gdrive-mcp:
+    profiles: ["cloud"]
+    image: propdocs-connectors:1.0.0
+    command: ["python", "-m", "propdocs_connectors.providers.google_drive"]
+    env_file: [{path: .env, required: false}]
+    environment:
+      GDRIVE_MCP_HOST: 0.0.0.0
+      GDRIVE_MCP_PORT: "8302"
+    ports:
+      - "127.0.0.1:8302:8302"
+    healthcheck: {disable: true}
+
+  bootstrap:
+    <<: *engine
+    command: ["python", "-m", "propdocs_engine.cli.bootstrap"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      search: { condition: service_healthy }
+      connectors: { condition: service_healthy }
+    restart: "no"
+
+  # ---- entity-resolution engine: claims jobs from the queue ------------------------------------
+  engine:
+    <<: *engine
+    depends_on:
+      bootstrap: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  # ---- backend API ------------------------------------------------------------------------------
+  backend:
+    build:
+      context: .
+      dockerfile: services/backend/Dockerfile
+    image: propdocs-backend:1.0.0
+    environment: *python-env
+    volumes:
+      - corpus:/data:ro
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      bootstrap: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  # ---- frontends ---------------------------------------------------------------------------------
+  website:
+    build:
+      context: .
+      dockerfile: services/website/Dockerfile
+    image: propdocs-website:1.0.0
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      backend: { condition: service_healthy }
+    restart: unless-stopped
+
+  admin:
+    build:
+      context: .
+      dockerfile: services/admin/Dockerfile
+      args:
+        VITE_WEBSITE_URL: http://localhost:8080
+    image: propdocs-admin:1.0.0
+    ports:
+      - "127.0.0.1:8081:80"
+    depends_on:
+      backend: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  osdata:
+  corpus:

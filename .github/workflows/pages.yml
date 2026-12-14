@@ -1,8 +1,9 @@
 name: Deploy project page
 
-# Manual for now: GitHub Pages needs a public repository (or a paid plan for a private one). Once Pages is
-# enabled with "GitHub Actions" as the source, add a push trigger on site/** to deploy on every change.
 on:
+  push:
+    branches: [main]
+    paths: ["site/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:

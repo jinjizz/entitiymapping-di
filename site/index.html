@@ -21,10 +21,11 @@
         inset 0 1px 0 rgb(255 255 255 / .24), inset 0 -6px 12px rgb(7 13 36 / .18);
       --ease: cubic-bezier(.22, 1, .36, 1);
     }
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; min-width: 0; }
     html { scroll-behavior: smooth; }
     body { margin: 0; background: var(--canvas); color: var(--ink); font: 16px/1.6 "Geist", system-ui, sans-serif;
-      -webkit-font-smoothing: antialiased; }
+      -webkit-font-smoothing: antialiased; overflow-x: clip; }
+    img { max-width: 100%; }
     a { color: inherit; }
     .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
     .eyebrow { font-size: 11px; font-weight: 500; letter-spacing: 1px; text-transform: uppercase; color: var(--primary); }
@@ -57,7 +58,7 @@
     .hero h1 span { color: var(--primary); }
     .hero p.lead { font-size: 19px; max-width: 680px; margin: 22px auto 0; }
     .hero .actions { display: flex; justify-content: center; gap: 12px; margin-top: 32px; flex-wrap: wrap; }
-    .pill { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; border-radius: 999px;
+    .pill { display: inline-flex; max-width: 100%; text-align: left; align-items: center; gap: 8px; height: 28px; padding: 0 12px; border-radius: 999px;
       background: var(--surface); box-shadow: var(--sh-bevel); font-size: 13px; color: var(--ink-2); }
     .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px rgb(22 163 74 / .15); }
 
@@ -118,7 +119,20 @@
       .grid-2 { grid-template-columns: 1fr; }
       nav { display: none; }
     }
-    @media (max-width: 560px) { .stats, .flow, .grid-3 { grid-template-columns: 1fr; } }
+    @media (max-width: 560px) {
+      .stats, .flow, .grid-3 { grid-template-columns: 1fr; }
+      .wrap { padding: 0 16px; }
+      section { padding: 64px 0; }
+      .hero { padding: 64px 0 40px; }
+      .hero p.lead { font-size: 17px; }
+      .pill { height: auto; padding: 6px 12px; line-height: 1.4; }
+      .shot { margin-top: 40px; border-radius: 12px; }
+      th, td { padding: 12px 14px; }
+      td:last-child { white-space: normal; }
+      pre { font-size: 12.5px; padding: 18px; }
+      .btn { flex: 1 1 100%; justify-content: center; }
+      footer .wrap { flex-direction: column; }
+    }
   </style>
 </head>
 <body>

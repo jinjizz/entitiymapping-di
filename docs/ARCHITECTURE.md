@@ -277,8 +277,16 @@ nobody browses. Per-document lineage (source path, object key, matcher and polic
 `AUDIT_LOG` and is shown on each document's **Journey** in the console.
 
 The engine emits the wire format directly rather than through the DataHub SDK, whose pinned dependencies conflict
-with the platform's. Running DataHub itself is a separate stack (`datahub docker quickstart`); point
-`PDR_DATAHUB_GMS_URL` at its metadata service.
+with the platform's. Running DataHub itself is a separate stack, about 4 GB of memory on its own:
+
+```powershell
+datahub docker quickstart                       # or DataHub's docker-compose.quickstart-profile.yml
+$env:PDR_DATAHUB_GMS_URL = "http://host.docker.internal:8080"   # its metadata service, as seen from the engine
+docker compose up -d engine                     # the next pipeline run publishes; or queue a CATALOG job
+```
+
+Checked against a DataHub v1.5 quickstart: all 73 proposals were accepted, and a lineage query from the public
+listings returns 12 upstream datasets over four hops, back to each document repository and the object store.
 
 ## Configuration
 

@@ -2,35 +2,23 @@ import { Check, ChevronDown, CircleCheck, Globe, Lock, Trash2, Undo2 } from 'luc
 import { useState } from 'react'
 
 import type { Candidate, DocumentDetail } from '@propdocs/shared/api/types'
-import { cx, formatDateTime, formatScore, titleCase } from '@propdocs/shared/lib/format'
-import { Badge, ScoreBar, StatusBadge } from '@propdocs/shared/ui/Badge'
+import { cx, formatDateTime, titleCase } from '@propdocs/shared/lib/format'
+import { Badge, StatusBadge } from '@propdocs/shared/ui/Badge'
 import { Button } from '@propdocs/shared/ui/Button'
 import { DocTypeIcon, docTypeLabel } from '@propdocs/shared/ui/DocType'
 import { Kbd } from '@propdocs/shared/ui/Feedback'
 import { useToast } from '@propdocs/shared/ui/Toast'
 
 import { useAssign, useDiscard } from '../api/hooks'
+import { BandBadge, EvidenceList, evidenceLines, matchBand, WhyDetails } from './Evidence'
 import { PropertyPicker } from './PropertyPicker'
 
 const DISCARD_REASONS = ['Not a property document', 'Duplicate of another file', 'Wrong or outdated version', 'Unreadable']
 const DECIDED = new Set(['APPROVED', 'DISCARDED', 'SUPERSEDED', 'SOURCE_REMOVED', 'ERROR'])
 
-/** Splits a reason like "CODE_EXACT(FILENAME) + ADDR 1.00 + ZIP_MATCH" into readable evidence chips. */
-function Evidence({ reason }: { reason: string }) {
-  return (
-    <div className="mt-2 flex flex-wrap gap-1">
-      {reason.split(' + ').map((part) => (
-        <span key={part} className="rounded bg-ink/5 px-1.5 py-0.5 font-mono text-[10.5px] text-ink-2">
-          {part}
-        </span>
-      ))}
-    </div>
-  )
-}
-
 function CandidateCard({
-  candidate, assigned, busy, onAssign,
-}: { candidate: Candidate; assigned: boolean; busy: boolean; onAssign: () => void }) {
+  candidate, others, assigned, busy, onAssign,
+}: { candidate: Candidate; others: Candidate[]; assigned: boolean; busy: boolean; onAssign: () => void }) {
   return (
     <li className={cx('rounded-lg p-3 ring-1', assigned ? 'bg-ok-soft/60 ring-ok/30' : 'bg-surface ring-line')}>
       <div className="flex items-start justify-between gap-3">
@@ -41,9 +29,10 @@ function CandidateCard({
           </p>
           <p className="mt-0.5 font-mono text-[11px] text-muted">{candidate.property_code}</p>
         </div>
-        <ScoreBar score={candidate.score} />
+        <BandBadge band={matchBand(candidate, others)} />
       </div>
-      <Evidence reason={candidate.reason} />
+      <EvidenceList lines={evidenceLines(candidate, others)} />
+      <WhyDetails candidate={candidate} />
       <div className="mt-3 flex items-center justify-between">
         {assigned ? (
           <span className="flex items-center gap-1 text-xs font-medium text-ok">
@@ -117,14 +106,14 @@ export function DecisionPanel({ detail, onDecided }: { detail: DocumentDetail; o
           )}
           {detail.assignment && (
             <span className="text-xs text-muted">
-              by {detail.assignment.method === 'HUMAN' ? 'reviewer' : 'engine'} · {formatScore(detail.assignment.score)}
+              {detail.assignment.method === 'HUMAN' ? 'confirmed by a reviewer' : 'matched automatically'}
             </span>
           )}
         </div>
       </div>
 
       <section className="space-y-3 p-5">
-        <h4 className="eyebrow text-muted">Candidate properties</h4>
+        <h4 className="eyebrow text-muted">Which property is this?</h4>
         {detail.candidates.length === 0 ? (
           <p className="rounded-lg bg-canvas p-3 text-sm text-muted">The engine found no candidate. Assign manually or discard.</p>
         ) : (
@@ -133,6 +122,7 @@ export function DecisionPanel({ detail, onDecided }: { detail: DocumentDetail; o
               <CandidateCard
                 key={c.rank}
                 candidate={c}
+                others={detail.candidates}
                 busy={busy}
                 assigned={detail.assignment?.property_id === c.property_id && doc.status !== 'DISCARDED'}
                 onAssign={() => doAssign(c.property_id, c.rank === 1 ? 'Match approved' : 'Mapping corrected')}

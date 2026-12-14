@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 
 import type { DocumentRow, Page } from '@propdocs/shared/api/types'
 import { cx, formatNumber, formatRelative } from '@propdocs/shared/lib/format'
-import { ScoreBar, StatusBadge } from '@propdocs/shared/ui/Badge'
+import { StatusBadge } from '@propdocs/shared/ui/Badge'
 import { Button } from '@propdocs/shared/ui/Button'
 import { DocTypeIcon, docTypeLabel } from '@propdocs/shared/ui/DocType'
 import { EmptyState, Skeleton } from '@propdocs/shared/ui/Feedback'
@@ -13,6 +13,7 @@ import { useToast } from '@propdocs/shared/ui/Toast'
 
 import { useBulk } from '../api/hooks'
 import type { BulkAction } from '../api/hooks'
+import { ScoreBandBadge } from './Evidence'
 
 export const PAGE_SIZES = [25, 50, 100]
 
@@ -95,7 +96,7 @@ export function DocumentsTable({ data, loading, selectedId, onOpen, onPage, onPa
               <th className="px-3 py-2.5 font-medium">Type</th>
               <th className="px-3 py-2.5 font-medium">Status</th>
               <th className="px-3 py-2.5 font-medium">Top match</th>
-              <th className="px-3 py-2.5 font-medium">Score</th>
+              <th className="px-3 py-2.5 font-medium">Match</th>
               <th className="px-3 py-2.5 text-right font-medium">Updated</th>
             </tr>
           </thead>
@@ -137,7 +138,7 @@ export function DocumentsTable({ data, loading, selectedId, onOpen, onPage, onPa
                       <p className="font-mono text-xs text-ink">{row.top_property_code ?? '—'}</p>
                       {row.top_reason && <p className="max-w-56 truncate text-[11px] text-muted" title={row.top_reason}>{row.top_reason}</p>}
                     </td>
-                    <td className="px-3 py-3"><ScoreBar score={row.top_score} /></td>
+                    <td className="px-3 py-3"><ScoreBandBadge score={row.top_score} /></td>
                     <td className="px-3 py-3 text-right text-xs whitespace-nowrap text-muted">{formatRelative(row.updated_at)}</td>
                   </tr>
                 ))}

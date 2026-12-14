@@ -1,0 +1,155 @@
+import { ChevronDown, CircleAlert, CircleCheck, CircleHelp } from 'lucide-react'
+import { useState } from 'react'
+
+import type { Candidate } from '@propdocs/shared/api/types'
+import { cx } from '@propdocs/shared/lib/format'
+import { Badge } from '@propdocs/shared/ui/Badge'
+
+/**
+ * The reviewer's view of a match: a band in words and the sentences that decide it. Reviewers are property
+ * people, not data scientists, so the default shows evidence, never a score. The numbers stay one click away
+ * behind "Why this match", for whoever tunes the matcher.
+ */
+
+type Tone = 'ok' | 'warn' | 'bad'
+interface Band {
+  label: string
+  tone: Tone
+}
+interface Line {
+  text: string
+  tone: Tone
+}
+
+const STRONG_ADDRESS = 0.75
+const WEAK_ADDRESS = 0.25
+
+const f = (c: Candidate) => c.features as {
+  code?: string | null
+  code_location?: string | null
+  address?: number
+  zip?: string
+  alias?: boolean
+  duplicate?: boolean
+  match_weight?: { signal: string; label: string; level: string; bits: number }[]
+  total_bits?: number
+}
+
+/** Plain-language band. A conflicting signal outranks a high score: the folder says one thing, the text another. */
+export function matchBand(candidate: Candidate, others: Candidate[]): Band {
+  if (folderDisagrees(candidate, others)) return { label: 'Conflicts with its folder', tone: 'bad' }
+  if (candidate.score >= 0.9) return { label: 'Strong match', tone: 'ok' }
+  if (candidate.score >= 0.5) return { label: 'Needs a look', tone: 'warn' }
+  return { label: 'Weak match', tone: 'bad' }
+}
+
+/** Filed under one property's folder, while another candidate's address is what the document actually says. */
+function folderDisagrees(candidate: Candidate, others: Candidate[]): Candidate | undefined {
+  const features = f(candidate)
+  if (features.code_location !== 'FOLDER' || (features.address ?? 0) >= STRONG_ADDRESS) return undefined
+  return others.find((o) => o.property_id !== candidate.property_id && (f(o).address ?? 0) >= STRONG_ADDRESS)
+}
+
+/** The sentences a reviewer can check against the PDF in a few seconds, strongest first. */
+export function evidenceLines(candidate: Candidate, others: Candidate[]): Line[] {
+  const features = f(candidate)
+  const code = candidate.property_code ?? 'this property'
+  const lines: Line[] = []
+  const rival = folderDisagrees(candidate, others)
+  if (rival) {
+    lines.push({ text: `Saved in ${code}'s folder, but the address inside matches ${rival.address ?? rival.property_code}.`, tone: 'bad' })
+  }
+  if (features.duplicate) lines.push({ text: 'An identical copy of this file was already approved for this property.', tone: 'ok' })
+  if (features.alias) lines.push({ text: 'A reviewer matched a file like this to this property before.', tone: 'ok' })
+  if (features.code === 'CODE_EXACT') {
+    const where = { FILENAME: 'the file name', FOLDER: 'the folder name', TEXT: 'the document text' }[features.code_location ?? 'TEXT']
+    lines.push({ text: `Property code ${code} appears in ${where}.`, tone: 'ok' })
+  } else if (features.code === 'PARCEL_EXACT') {
+    lines.push({ text: "The property's parcel number appears in the document.", tone: 'ok' })
+  } else if (features.code === 'CODE_NEAR') {
+    lines.push({ text: `A code one typo away from ${code} appears; check it is the same property.`, tone: 'warn' })
+  }
+  const address = features.address ?? 0
+  if (address >= 0.95) lines.push({ text: 'The street address inside the document matches.', tone: 'ok' })
+  else if (address >= STRONG_ADDRESS) lines.push({ text: 'The street address inside the document mostly matches.', tone: 'ok' })
+  else if (address >= WEAK_ADDRESS) lines.push({ text: 'The street address only partly matches.', tone: 'warn' })
+  else if (!features.code && !features.alias) lines.push({ text: 'No code and no matching address were found.', tone: 'bad' })
+  if (features.zip === 'ZIP_MATCH') lines.push({ text: 'Same postcode.', tone: 'ok' })
+  else if (features.zip === 'ZIP_MISMATCH') lines.push({ text: 'The postcode in the document is different.', tone: 'bad' })
+  return lines
+}
+
+const ICON = { ok: CircleCheck, warn: CircleHelp, bad: CircleAlert }
+const ICON_TONE = { ok: 'text-ok', warn: 'text-warn', bad: 'text-bad' }
+/** A band from a score alone, for lists where per-signal evidence is not loaded. */
+export function scoreBand(score: number | null): Band | null {
+  if (score === null) return null
+  if (score >= 0.9) return { label: 'Strong match', tone: 'ok' }
+  if (score >= 0.5) return { label: 'Needs a look', tone: 'warn' }
+  return { label: 'Weak match', tone: 'bad' }
+}
+
+export function ScoreBandBadge({ score }: { score: number | null }) {
+  const band = scoreBand(score)
+  return band ? <BandBadge band={band} /> : <span className="text-xs text-subtle">—</span>
+}
+
+export function BandBadge({ band }: { band: Band }) {
+  return <Badge tone={band.tone} dot>{band.label}</Badge>
+}
+
+export function EvidenceList({ lines }: { lines: Line[] }) {
+  return (
+    <ul className="mt-2 space-y-1">
+      {lines.map((line) => {
+        const Icon = ICON[line.tone]
+        return (
+          <li key={line.text} className="flex gap-1.5 text-[12.5px] leading-snug text-ink-2">
+            <Icon className={cx('mt-0.5 size-3.5 shrink-0', ICON_TONE[line.tone])} aria-hidden />
+            {line.text}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+/** For calibration and audits: the match weight of each signal in bits, or the rule score and its terms. */
+export function WhyDetails({ candidate }: { candidate: Candidate }) {
+  const [open, setOpen] = useState(false)
+  const weights = f(candidate).match_weight
+  return (
+    <div className="mt-2">
+      <button type="button" onClick={() => setOpen((v) => !v)} className="flex items-center gap-1 text-[11px] text-subtle hover:text-ink-2">
+        Why this match
+        <ChevronDown className={cx('size-3 transition-transform', open && 'rotate-180')} aria-hidden />
+      </button>
+      {open && (
+        <div className="mt-1.5 rounded-lg bg-canvas p-2.5 text-[11px] text-ink-2 shadow-card">
+          <p className="mb-1.5 text-muted">
+            Score {candidate.score.toFixed(4)}
+            {weights ? ` · ${f(candidate).total_bits?.toFixed(1)} bits of evidence (probabilistic matcher)` : ' (rule matcher)'}
+          </p>
+          {weights ? (
+            <table className="w-full tabular">
+              <tbody>
+                {weights.map((w) => (
+                  <tr key={w.signal}>
+                    <td className="py-0.5 pr-2">{w.label}</td>
+                    <td className="py-0.5 pr-2 text-muted">{w.level}</td>
+                    <td className={cx('py-0.5 text-right font-mono', w.bits > 0 ? 'text-ok' : w.bits < 0 ? 'text-bad' : 'text-subtle')}>
+                      {w.bits > 0 ? '+' : ''}
+                      {w.bits.toFixed(1)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p className="font-mono">{candidate.reason}</p>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

@@ -60,6 +60,16 @@ class Settings(BaseSettings):
     SESSION_HOURS: int = 10
     SESSION_COOKIE_SECURE: bool = False  # True behind HTTPS
 
+    # Object storage for document bytes (see propdocs_core.storage): none | local | s3.
+    OBJECT_STORE: str = "none"
+    OBJECT_STORE_DIR: Path = VAR_DIR / "objects"
+    S3_ENDPOINT: str = "localhost:9000"  # host:port, no scheme
+    S3_ACCESS_KEY: str = ""
+    S3_SECRET_KEY: str = ""
+    S3_BUCKET: str = "propdocs-documents"
+    S3_SECURE: bool = False  # True for TLS endpoints such as AWS S3
+    S3_REGION: str = ""
+
     # Search service. Empty URL = no search service; the API answers listing searches from SQL.
     SEARCH_SERVICE_URL: str = ""
     SEARCH_TIMEOUT_SECONDS: float = 3.0

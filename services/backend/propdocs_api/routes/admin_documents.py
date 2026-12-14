@@ -1,7 +1,7 @@
 """Admin document queue: paginated listing, detail, and HITL decisions."""
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -19,8 +19,8 @@ from propdocs_api.schemas.dto import (
 )
 from propdocs_api.search import refresh_properties
 from propdocs_api.services import review
+from propdocs_api.services.files import pdf_response
 from propdocs_api.services.queries import document_rows_stmt, paginate, to_row
-from propdocs_core.connectors.registry import build_connector
 from propdocs_core.db import get_session
 from propdocs_core.models import Assignment, AuditLog, Document, MatchCandidate, Property, Source
 
@@ -83,12 +83,11 @@ def get_document(document_id: int, session: Session = Depends(get_session)) -> D
 
 
 @ROUTER.get("/{document_id}/file")
-def document_file(document_id: int, session: Session = Depends(get_session)) -> FileResponse:
+def document_file(document_id: int, session: Session = Depends(get_session)) -> Response:
     doc = session.get(Document, document_id)
     if doc is None:
         raise HTTPException(404, "document not found")
-    path = build_connector(session.get(Source, doc.source_id)).local_path(doc.rel_path)
-    return FileResponse(path, media_type="application/pdf", content_disposition_type="inline")
+    return pdf_response(session, doc)
 
 
 @ROUTER.post("/{document_id}/assign", response_model=DocumentDetail)

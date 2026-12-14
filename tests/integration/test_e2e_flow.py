@@ -37,7 +37,9 @@ def test_gap_is_filled_after_human_approval_and_revoked_when_source_disappears(c
     detail = client.post(f"/api/admin/documents/{doc_id}/assign", json={"actor": "tester"}).json()
     assert detail["assignment"]["is_published"] and detail["assignment"]["is_human_verified"]
     assert [d["id"] for d in client.get(f"/api/listings/properties/{demo_id}").json()["documents"]] == [doc_id]
-    assert client.get(f"/api/listings/documents/{doc_id}/file").status_code == 200
+    served = client.get(f"/api/listings/documents/{doc_id}/file")
+    assert served.status_code == 200 and served.content.startswith(b"%PDF")
+    assert served.headers["x-served-from"] == "local"  # bytes come from the object store, not the share
 
     metrics = client.get("/api/admin/metrics").json()
     assert metrics["published_without_approval"] == 0 and metrics["aliases_learned"] >= 1

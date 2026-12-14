@@ -1,7 +1,7 @@
 # Repository-wide tool configuration. Each Python unit has its own pyproject.toml for packaging.
 
 [tool.pytest.ini_options]
-testpaths = ["services/engine/tests", "services/search/tests", "services/connectors/tests", "tests/integration"]
+testpaths = ["libs/core/tests", "services/engine/tests", "services/search/tests", "services/connectors/tests", "tests/integration"]
 filterwarnings = ["ignore::DeprecationWarning"]
 
 [tool.ruff]

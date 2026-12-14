@@ -33,7 +33,8 @@ def _directory(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"access_token": "graph", "expires_in": 3600})
     now = int(time.time())
     token = jwt.encode({"iss": ISSUER, "aud": CLIENT_ID, "iat": now, "exp": now + 600, "nonce": STATE["nonce"],
-                        "tid": STATE["tid"], "sub": "s-1", "oid": "o-1", "email": STATE["email"], "name": "Northgate Admin"},
+                        "tid": STATE["tid"], "sub": "s-1", "oid": "o-1", "email": STATE["email"],
+                        "name": "Northgate Admin"},
                        KEY, algorithm="RS256", headers={"kid": "k1"})
     return httpx.Response(200, json={"id_token": token, "access_token": "x"})
 

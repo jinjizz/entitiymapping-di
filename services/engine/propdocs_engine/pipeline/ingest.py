@@ -11,6 +11,7 @@ from propdocs_core.config import SETTINGS
 from propdocs_core.constants import ENGINE_ACTOR, AuditAction, DocStatus, MatchMethod
 from propdocs_core.models import AuditLog, Connection, Document, Source
 from propdocs_core.publish import refresh_publication
+from propdocs_core.storage import ObjectStoreError, get_object_store
 from propdocs_engine.connectors import build_connector
 from propdocs_engine.pdf import classify_doc_type, extract_pdf
 from propdocs_engine.pdf.extractor import ERROR_NO_TEXT_LAYER
@@ -58,15 +59,28 @@ def sync_sources(session: Session) -> int:
     return seen
 
 
+def _archive(store, doc: Document, path) -> None:
+    """Copy the bytes into the object store under their sha256. A store outage must not stop extraction:
+    readers fall back to the source, and the next run archives what was missed."""
+    try:
+        store.put_file(doc.sha256, path)
+    except (ObjectStoreError, OSError) as exc:
+        LOG.warning("object store write failed for document %s: %s", doc.id, exc)
+
+
 def extract_new(session: Session, progress: Progress | None = None) -> tuple[int, int]:
     """Run the PDF engine on NEW documents. Returns (processed, errors)."""
     sources = {s.id: build_connector(s) for s in session.scalars(select(Source))}
     ids = session.scalars(select(Document.id).where(Document.status == DocStatus.NEW)).all()
     processed = errors = 0
+    store = get_object_store()
     for start in range(0, len(ids), BATCH_SIZE):
         batch = session.scalars(select(Document).where(Document.id.in_(ids[start : start + BATCH_SIZE]))).all()
         for doc in batch:
-            result = extract_pdf(sources[doc.source_id].local_path(doc.rel_path))
+            path = sources[doc.source_id].local_path(doc.rel_path)
+            if store is not None:
+                _archive(store, doc, path)
+            result = extract_pdf(path)
             doc.page_count = result.page_count
             doc.text_excerpt = result.text[: SETTINGS.TEXT_EXCERPT_CHARS]
             doc.doc_type = classify_doc_type(doc.file_name, result.text)

@@ -33,6 +33,7 @@ x-python-env: &python-env
   PDR_S3_SECRET_KEY: ${PDR_S3_SECRET_KEY:-dev-only-minio-secret-change-me}
   # Airflow owns the schedule and calls the internal API with this token; the engine executes.
   PDR_SCHEDULER: airflow
+  PDR_AIRFLOW_URL: http://airflow:8080
   PDR_SYNC_INTERVAL_SECONDS: "900"  # expected cadence, used by the source-freshness check
   PDR_SERVICE_TOKEN: ${PDR_SERVICE_TOKEN:-dev-only-orchestrator-token-change-me}
   # Data catalogue: metadata proposals are always written to this file (load it with `datahub ingest`), and

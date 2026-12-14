@@ -74,6 +74,7 @@ class Settings(BaseSettings):
     # SERVICE_TOKEN authenticates Airflow on the internal API (empty = internal API off).
     SCHEDULER: str = "engine"
     SERVICE_TOKEN: str = ""
+    AIRFLOW_URL: str = ""  # for the system page's health check, e.g. http://airflow:8080
 
     # Data catalogue (DataHub). Either or both: the metadata service URL, and/or a JSON file of proposals.
     DATAHUB_GMS_URL: str = ""

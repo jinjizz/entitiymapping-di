@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session
@@ -17,6 +18,7 @@ from propdocs_core.db import ENGINE, get_session
 from propdocs_core.jobs import enqueue_job
 from propdocs_core.models import Assignment, AuditLog, Document, EngineHeartbeat, Job, MatchCandidate, Property, Source
 from propdocs_core.publish import published_counts
+from propdocs_core.storage import get_object_store
 
 ROUTER = APIRouter(prefix="/api/admin", tags=["admin-ops"])
 
@@ -134,6 +136,24 @@ def start_job(kind: str, session: Session = Depends(get_session)) -> JobOut:
     return JobOut.model_validate(session.get(Job, job_id))
 
 
+def _storage_health() -> dict:
+    store = get_object_store()
+    return store.health() if store else {"kind": "none", "ok": True, "location": "read from the sources"}
+
+
+def _orchestrator_health() -> dict:
+    """Who schedules the pipeline, and when it is Airflow, whether its scheduler is alive."""
+    if SETTINGS.SCHEDULER != "airflow" or not SETTINGS.AIRFLOW_URL:
+        return {"scheduler": SETTINGS.SCHEDULER, "healthy": True, "detail": "engine schedules its own syncs"}
+    try:
+        body = httpx.get(f"{SETTINGS.AIRFLOW_URL}/api/v2/monitor/health", timeout=3).json()
+        healthy = body.get("scheduler", {}).get("status") == "healthy"
+        return {"scheduler": "airflow", "healthy": healthy, "detail": "scheduler healthy" if healthy
+                else "scheduler not healthy"}
+    except (httpx.HTTPError, ValueError) as exc:
+        return {"scheduler": "airflow", "healthy": False, "detail": str(exc)[:200]}
+
+
 @ROUTER.get("/system")
 def system_status(session: Session = Depends(get_session)) -> dict:
     """Health of every moving part, for the console's status page and the top-bar indicator."""
@@ -158,5 +178,7 @@ def system_status(session: Session = Depends(get_session)) -> dict:
         "engine": {"mode": "WORKER", "healthy": engine_healthy, "workers": workers, "queued_jobs": queued,
                    "sync_interval_seconds": SETTINGS.SYNC_INTERVAL_SECONDS},
         "search": search_client.health(),
+        "storage": _storage_health(),
+        "orchestrator": _orchestrator_health(),
         "checked_at": now,
     }

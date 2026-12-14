@@ -203,6 +203,8 @@ export interface SystemStatus {
     sync_interval_seconds: number
   }
   search: { backend: string; healthy: boolean; detail: string }
+  storage?: { kind: string; ok: boolean; location: string; error?: string }
+  orchestrator?: { scheduler: string; healthy: boolean; detail: string }
   checked_at: string
 }
 

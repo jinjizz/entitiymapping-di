@@ -255,6 +255,31 @@ property. The machine ranks; the person confirms.
 
 A blocking failure fails the job, so the Airflow run turns red where the whole team can see it.
 
+## Metadata catalogue (DataHub)
+
+After the quality gate, the pipeline DAG runs `publish_metadata` (the `CATALOG` job, `propdocs_engine/catalog.py`).
+It describes the platform in DataHub's own wire format, Metadata Change Proposals:
+
+- **Datasets:** each document repository, the object store, nine Postgres tables, the listing index and the public
+  listings, each with a description, a technical owner and custom properties (file counts, last sync, rows).
+- **Schemas:** generated from the ORM models, so the catalogue cannot drift from the database.
+- **Row counts** as dataset profiles, refreshed every run.
+- **Glossary:** Property, Document, Match, Match confidence, Human approval, attached to the tables they describe.
+- **Lineage:** repositories → object store → `DOCUMENTS` → `MATCH_CANDIDATES` (with `PROPERTIES`, `ALIASES`,
+  `MATCH_MODELS`) → `ASSIGNMENTS` (with human decisions from `AUDIT_LOG`) → listing index → public listings.
+
+The proposals are sent to DataHub's metadata service when `PDR_DATAHUB_GMS_URL` is set, and are always written to
+`PDR_CATALOG_FILE`, which `datahub ingest` can load into any DataHub later. Every aspect is an upsert, so running it
+on every pipeline run is safe.
+
+Individual PDFs are deliberately not catalogue entities. At enterprise scale that would be millions of entities
+nobody browses. Per-document lineage (source path, object key, matcher and policy versions, every decision) lives in
+`AUDIT_LOG` and is shown on each document's **Journey** in the console.
+
+The engine emits the wire format directly rather than through the DataHub SDK, whose pinned dependencies conflict
+with the platform's. Running DataHub itself is a separate stack (`datahub docker quickstart`); point
+`PDR_DATAHUB_GMS_URL` at its metadata service.
+
 ## Configuration
 
 Three layers, each where it belongs:
@@ -310,6 +335,6 @@ Three layers, each where it belongs:
 - **OCR** for scanned PDFs at the existing `NO_TEXT_LAYER` plug point.
 - **Incremental sync** with Graph delta and Drive changes tokens.
 - **pgvector** in the same Postgres for near-duplicate detection and "ask the documents" retrieval.
-- **Metadata catalogue:** publish datasets, schemas, owners and lineage (sources → object store → documents →
-  assignments → listings) to an open-source catalogue such as DataHub, with the quality checks as assertions.
+- **Catalogue, deeper:** the quality checks as DataHub assertions, and Airflow's DataHub plugin for task-level
+  lineage.
 - **Four-eyes approval** for sensitive document types.

@@ -25,6 +25,8 @@ calibrated threshold or a human approval. That rule is enforced server-side and 
 - **Orchestrated, not cron'd:** Airflow schedules the pipeline and the weekly retraining, retries failures and
   fails the run when a data-quality invariant breaks; engine workers do the work.
 - **Content-addressed storage:** every file is stored once in MinIO (any S3 API) under its sha256.
+- **Catalogued:** every run publishes datasets, schemas, owners, a glossary and lineage in DataHub's format;
+  each document's own journey (source, object key, matcher version, decision) is one click away in the console.
 - **Any source:** SharePoint, Google Drive, network shares or any MCP server, behind one small contract.
 - **The matcher is replaceable:** the master list, scorer and thresholds are interfaces, so the same pipeline maps
   documents to tenants, assets, contracts or any other entity list.
@@ -221,6 +223,6 @@ AGENTS.md                    working rules for anyone (person or agent) changing
 - **OCR:** add OCR for scans (ocrmypdf/Tesseract) at the existing `NO_TEXT_LAYER` plug point.
 - **Semantic layer:** pgvector in the same Postgres for near-duplicate detection and retrieval, kept out of the
   match decision.
-- **Catalogue:** publish datasets, owners and lineage to DataHub, with the quality checks as assertions.
+- **Catalogue:** the quality checks as DataHub assertions, and Airflow's DataHub plugin for task-level lineage.
 - **Scale:** the engine is a horizontally scalable worker on a Postgres queue, ingest is batched and hash-incremental,
   and search is a projection that can be rebuilt at any time.

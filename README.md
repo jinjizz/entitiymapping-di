@@ -19,18 +19,26 @@ calibrated threshold or a human approval. That rule is enforced server-side and 
   ZIP, so cost grows with documents, not documents × entities.
 - **Incremental by content hash:** unchanged files are never re-read; byte-identical copies inherit a verified match.
 - **Horizontal workers:** the engine claims jobs with `FOR UPDATE SKIP LOCKED`, so `--scale engine=N` just works.
-- **Learns from reviewers:** every correction becomes a scoped alias and new calibration data, so the share of
-  documents matched automatically rises over time without lowering precision.
+- **Learns from reviewers:** every correction becomes a scoped alias and a training label. A Fellegi-Sunter
+  matcher learns how much each clue is worth, and goes live only if it beats the current matcher on documents it
+  has never seen (95% vs 40% automated at 100% precision on the synthetic held-out set).
+- **Orchestrated, not cron'd:** Airflow schedules the pipeline and the weekly retraining, retries failures and
+  fails the run when a data-quality invariant breaks; engine workers do the work.
+- **Content-addressed storage:** every file is stored once in MinIO (any S3 API) under its sha256.
 - **Any source:** SharePoint, Google Drive, network shares or any MCP server, behind one small contract.
 - **The matcher is replaceable:** the master list, scorer and thresholds are interfaces, so the same pipeline maps
   documents to tenants, assets, contracts or any other entity list.
 
 ## Architecture
 
-Eight long-running containers, six of them our own services, plus a one-shot `bootstrap` that seeds the demo. Two
+The full design, with diagrams, the matching maths and the trade-offs, is in
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+Ten long-running containers, seven of them our own services, plus one-shot `bootstrap` and `airflow-db` steps. Two
 optional MCP servers (SharePoint, Google Drive) start with `--profile cloud`. Each service is its own folder under
 `services/` with its own Dockerfile, package and README. The Python services share one library, `libs/core`, which holds the domain model
-and the contracts between them.
+and the contracts between them. Airflow (not drawn) queues stages through the backend; the engine stores document
+bytes in MinIO, from which the backend streams PDFs.
 
 ```
   public :8080 ──► website ──(/api/listings/* only)──┐        ┌── admin ◄── reviewers :8081
@@ -54,10 +62,12 @@ and the contracts between them.
 | `website` | `services/website` | Public listings SPA. Its nginx forwards `/api/listings/*` only, so admin routes do not exist on the public origin. |
 | `admin` | `services/admin` | Review console: focus and batch review, documents, coverage, connectors, website editor, jobs, model, audit, system status, settings. Ctrl/⌘ K jumps anywhere. |
 | `backend` | `services/backend` | FastAPI. Read models, review decisions, job enqueueing. Never runs pipeline code. Stateless, 2 workers. |
-| `engine` | `services/engine` | Entity-resolution worker. Claims jobs (`FOR UPDATE SKIP LOCKED`, so `--scale engine=N` works), syncs sources every 5 minutes, heartbeats. Also runs the one-shot `bootstrap`. |
+| `engine` | `services/engine` | Entity-resolution worker: sync, archive, extract, match, route, train, quality checks. Claims jobs (`FOR UPDATE SKIP LOCKED`, so `--scale engine=N` works) and heartbeats. Also runs the one-shot `bootstrap`. |
 | `connectors` | `services/connectors` | MCP server over the document repositories (`list_sources`, `list_files`, `fetch_file`, `test_source`, `discover_server`). The only service with source access; one JSON log line per call. The engine reads sources through it. |
 | `search` | `services/search` | Owns the OpenSearch index: listing search, full rebuild, per-property refresh. If it or OpenSearch is down, the backend answers from SQL. |
-| `postgres` | `postgres:16-alpine` | System of record and the job queue. |
+| `orchestrator` | `services/orchestrator` | Apache Airflow 3 with two DAGs: the pipeline every 15 minutes (sync and read, match, quality gate) and weekly retraining. Each task queues an engine job on the backend's internal API and waits for it. |
+| `postgres` | `postgres:16-alpine` | System of record and the job queue (Airflow keeps its metadata in a separate database on the same server). |
+| `minio` | MinIO (S3 API) | Original document bytes, stored once per sha256. The API streams PDFs from it. |
 | `opensearch` | `opensearchproject/opensearch:2.19.1` | Typo-tolerant listing index (a rebuildable projection of Postgres). |
 
 ## Run it
@@ -73,6 +83,8 @@ docker compose up -d --build        # or: scripts\run_demo.ps1
 | http://localhost:8080 | Public listings site |
 | http://localhost:8081 | Admin console |
 | http://localhost:8000/docs | API reference (OpenAPI) |
+| http://localhost:8090 | Airflow: DAGs, runs, task logs |
+| http://localhost:9001 | MinIO console (user `propdocs`, password from `PDR_S3_SECRET_KEY`) |
 
 Reset the demo data at any time (about 6 seconds):
 
@@ -106,7 +118,9 @@ npm run typecheck          # both web apps and the shared UI kit
 3. Refresh the website: the brochure is listed, verified, and opens.
 4. Batch mode: 50 per page, select all, bulk approve or discard.
 5. Run second pass: re-scores the open queue with learned aliases and byte-identical copies of verified files.
-6. Audit log, Matching model (threshold curve with held-out check), System status.
+6. Matching: which matcher is live and how it did on unseen documents, Retrain now, data-quality checks, and the
+   settings an operator can change. Then Airflow (http://localhost:8090) for the DAG runs.
+7. Audit log, System status.
 
 ## Platform (console → Settings, Connectors, Website editor)
 
@@ -162,6 +176,11 @@ npm run typecheck          # both web apps and the shared UI kit
 | Near-miss code (1 edit / transposition / look-alike) | 0.55 + 0.25 × address similarity |
 | Address only | 0.80 × address similarity × ZIP factor |
 
+That is the rule matcher (`rules-v1`). The learned matcher scores the same candidate pairs with Fellegi-Sunter
+match weights (`log2(m/u)` per signal level, learned from reviewer decisions) and calibrates its own threshold;
+it goes live only through a champion/challenger comparison on held-out documents. Every decision records the
+matcher and policy version. Details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#entity-resolution).
+
 Candidates are blocked by code, parcel, alias and ZIP, so a document is never scored against every property.
 Scans with no text layer are capped at human review. The 0.85 auto-accept threshold is chosen on a calibration
 split and checked on a 20% held-out split. On the synthetic set it reaches 100% held-out precision and automates
@@ -173,7 +192,9 @@ split and checked on a 20% held-out split. On the synthetic set it reaches 100% 
 libs/core/propdocs_core      shared library: settings, constants, db, ORM models, connectors, text normalisation,
                              publication policy, job-queue contract, search contract + HTTP client
 services/backend             propdocs_api: routes, schemas, queries, review decisions, metrics, evaluation
-services/engine              propdocs_engine: worker, pipeline (ingest, resolve), pdf, matching, seed, cli
+services/engine              propdocs_engine: worker, pipeline (ingest, resolve, train, quality), pdf, matching
+                             (rules, Fellegi-Sunter), seed, cli
+services/orchestrator        Airflow image and DAGs (pipeline, learning); talks to the engine only through jobs
 services/search              propdocs_search: FastAPI facade over the OpenSearch index
 services/connectors          propdocs_connectors: MCP server exposing the document repositories
 services/website             public listings (React 19, Vite, Tailwind v4, TanStack Query)
@@ -184,6 +205,7 @@ packages/shared              design tokens, UI primitives, API client and types 
 templates/mcp                copy-ready starting points for a platform tool, a provider and a source server
 tests/integration            cross-service tests (seed -> pipeline -> review -> publish through the API)
 deploy/nginx                 shared nginx security headers
+docs/ARCHITECTURE.md         how it all works: diagrams, matching maths, orchestration, scale, limits
 docs/MCP_GUIDE.md            both MCP servers, how to add a tool or a repository, the security model
 docs/SWAP_GUIDE.md           each piece, its interface, and what you would replace it with
 site/                        the project page (static HTML), deployed to GitHub Pages by .github/workflows/pages.yml
@@ -196,8 +218,9 @@ AGENTS.md                    working rules for anyone (person or agent) changing
   HTTPS, and turn on "sign-in required". Add four-eyes approval for sensitive document types.
 - **Connectors:** the SharePoint and Drive providers do full listings today; switch them to Graph delta and Drive
   changes tokens for large libraries.
-- **Storage:** store the original files in object storage, keyed by sha256.
 - **OCR:** add OCR for scans (ocrmypdf/Tesseract) at the existing `NO_TEXT_LAYER` plug point.
-- **Calibration:** fit a calibration model on reviewer decisions once there are enough labels.
+- **Semantic layer:** pgvector in the same Postgres for near-duplicate detection and retrieval, kept out of the
+  match decision.
+- **Catalogue:** publish datasets, owners and lineage to DataHub, with the quality checks as assertions.
 - **Scale:** the engine is a horizontally scalable worker on a Postgres queue, ingest is batched and hash-incremental,
   and search is a projection that can be rebuilt at any time.

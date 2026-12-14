@@ -1,0 +1,170 @@
+/* PropDocs design tokens, shared by the website and the admin console.
+ *
+ * The visual language is a "lit surface": depth comes from light, not borders. Every raised
+ * thing (a button, the active sidebar row, a card) is a stack of box-shadows that fakes an object lit from above:
+ * an outer ring for the edge, a highlight on the top edge, a shaded underside. Borders stay only where they are
+ * structure: dividers, inputs, tables. Each recipe is written once as a `--shadow-*` token; components use the
+ * name and never re-type the stack.
+ *
+ * Grays are one cool, ink-based ladder (ink → ink-2 → muted → subtle → line-strong → line → canvas), so every
+ * gray in either app maps to a step. Text is a deep navy ink rather than black. The console uses the product
+ * blue; the public website overrides `primary` with the Northgate brand (see services/website/src/index.css). */
+
+@theme {
+  --color-ink: #0a1024;
+  --color-ink-2: #2e364a;
+  --color-muted: #667085;
+  --color-subtle: #98a2b3;
+  --color-line: #e5e8f0;
+  --color-line-strong: #cdd3e0;
+  --color-canvas: #fbfbfd;
+  --color-surface: #ffffff;
+  --color-sidebar: #f4f5f8;
+  --color-hover: rgb(10 16 36 / 0.04);
+
+  --color-night: #0e2238;
+  --color-night-2: #15304d;
+  --color-night-3: #1d3b5c;
+  --color-copper: #c0612b;
+  --color-copper-dark: #9f4e21;
+  --color-copper-soft: #fbf0e8;
+
+  --color-primary: #1447e6;
+  --color-primary-dark: #193cb8;
+  --color-primary-hover: #2456f0;
+  --color-primary-soft: #eef3fe;
+
+  --color-ok: #16a34a;
+  --color-ok-soft: #ecf8f0;
+  --color-warn: #d97706;
+  --color-warn-soft: #fdf5e7;
+  --color-bad: #d92d20;
+  --color-bad-soft: #fdeeec;
+
+  --font-sans: "Geist Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Geist Variable", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+
+  /* Primary button: dark brand edge, small drop, a brand-tinted glow, a top highlight, a shaded bottom. */
+  --shadow-primary:
+    0 0 0 1px var(--color-primary-dark), 0 1px 2px rgb(10 16 36 / 0.18),
+    0 6px 14px -4px color-mix(in srgb, var(--color-primary) 45%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.24),
+    inset 0 0 0 1px rgb(255 255 255 / 0.1), inset 0 -6px 12px rgb(7 13 36 / 0.18);
+  /* Default raised: secondary buttons, the active sidebar row, chips, segmented tabs. */
+  --shadow-bevel: 0 0 0 1px rgb(10 16 36 / 0.09), 0 1px 2px rgb(10 16 36 / 0.06), inset 0 -1px 0 rgb(10 16 36 / 0.05);
+  /* Selected: brand ring and a white top highlight on a tinted fill. */
+  --shadow-raise-active:
+    0 0 0 1px color-mix(in srgb, var(--color-primary) 32%, transparent),
+    0 1px 2px color-mix(in srgb, var(--color-primary) 14%, transparent), inset 0 1px 0 #fff;
+  --shadow-card: 0 0 0 1px rgb(10 16 36 / 0.07), 0 1px 2px rgb(10 16 36 / 0.04);
+  /* The main pane beside the sidebar: the card ring plus a long soft drop. */
+  --shadow-panel: 0 0 0 1px rgb(10 16 36 / 0.07), 0 1px 2px rgb(10 16 36 / 0.04), 0 12px 32px -12px rgb(10 16 36 / 0.1);
+  --shadow-tile: 0 0 0 1px rgb(10 16 36 / 0.08);
+  --shadow-subtle: 0 0 0 1px rgb(10 16 36 / 0.09);
+  --shadow-badge: inset 0 0 0 0.5px rgb(10 16 36 / 0.12), 0 0 0 0.5px rgb(255 255 255 / 0.8);
+  --shadow-soft: 0 0 0 1px rgb(10 16 36 / 0.06), 0 12px 32px -16px rgb(10 16 36 / 0.18);
+  --shadow-pop: 0 0 0 1px rgb(10 16 36 / 0.08), 0 2px 4px rgb(10 16 36 / 0.04), 0 32px 80px -24px rgb(7 13 36 / 0.45);
+
+  /* One curve family everywhere: power3-out for entering or hovering, press for the 0.96 scale on click. */
+  --ease-power3-out: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-power4-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-press: cubic-bezier(0.23, 1, 0.32, 1);
+
+  --animate-fade-in: fade-in 160ms var(--ease-power3-out);
+  --animate-slide-in: slide-in 220ms var(--ease-power3-out);
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes slide-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--color-ink) 18%, transparent) transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--color-primary) 60%, transparent);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--color-primary-soft);
+  }
+}
+
+/* Section labels: they organise without competing with what they label. */
+@utility eyebrow {
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 500;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The press feedback every pressable shares. 0.96 exactly: below 0.95 reads as exaggerated. */
+@utility pressable {
+  transition-property: background-color, color, box-shadow, border-color, transform;
+  transition-duration: 150ms;
+  transition-timing-function: var(--ease-power3-out);
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    transform: scale(0.96);
+  }
+}
+
+/* A one-shot entrance for rare moments (sign-in, a page's hero): fade up 10px with a blur that clears.
+ * Siblings stagger through `--d`. Never on anything the user triggers repeatedly. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+    filter: blur(4px);
+  }
+}
+
+@utility rise-in {
+  animation: rise-in 700ms var(--ease-power4-out) both;
+  animation-delay: var(--d, 0ms);
+}
+
+/* A quiet dot grid for brand-level backdrops, faded towards the edges so it reads as texture. */
+@utility dot-grid {
+  background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--color-ink) 9%, transparent) 1px,
+    transparent 0);
+  background-size: 20px 20px;
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}

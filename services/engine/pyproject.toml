@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "propdocs-engine"
+version = "1.0.0"
+description = "PropDocs entity-resolution engine: ingest, PDF extraction, matching, routing."
+requires-python = ">=3.11"
+dependencies = [
+    "propdocs-core",
+    "pandas==3.0.5",
+    "rapidfuzz==3.14.7",
+    "pypdfium2==5.15.2",
+    "pypdf==7.3.1",
+    "fpdf2==2.9.0",
+    "mcp==2.3.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["propdocs_engine*"]
+
+[tool.setuptools.package-data]
+"propdocs_engine" = ["seed/data/*.csv", "seed/data/*.md"]

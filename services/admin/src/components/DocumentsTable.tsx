@@ -138,7 +138,7 @@ export function DocumentsTable({ data, loading, selectedId, onOpen, onPage, onPa
                       <p className="font-mono text-xs text-ink">{row.top_property_code ?? '—'}</p>
                       {row.top_reason && <p className="max-w-56 truncate text-[11px] text-muted" title={row.top_reason}>{row.top_reason}</p>}
                     </td>
-                    <td className="px-3 py-3"><ScoreBandBadge score={row.top_score} /></td>
+                    <td className="px-3 py-3"><ScoreBandBadge score={row.top_score} status={row.status} /></td>
                     <td className="px-3 py-3 text-right text-xs whitespace-nowrap text-muted">{formatRelative(row.updated_at)}</td>
                   </tr>
                 ))}

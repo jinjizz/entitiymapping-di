@@ -23,6 +23,7 @@ interface Line {
 
 const STRONG_ADDRESS = 0.75
 const WEAK_ADDRESS = 0.25
+const CLOSE_CALL = 0.05 // the engine's ambiguity margin: closer than this, a person decides
 
 const f = (c: Candidate) => c.features as {
   code?: string | null
@@ -38,6 +39,10 @@ const f = (c: Candidate) => c.features as {
 /** Plain-language band. A conflicting signal outranks a high score: the folder says one thing, the text another. */
 export function matchBand(candidate: Candidate, others: Candidate[]): Band {
   if (folderDisagrees(candidate, others)) return { label: 'Conflicts with its folder', tone: 'bad' }
+  const rivals = others.filter((o) => o.property_id !== candidate.property_id && o.score >= 0.5)
+  if (candidate.score >= 0.5 && rivals.some((o) => Math.abs(o.score - candidate.score) < CLOSE_CALL)) {
+    return { label: 'Two properties fit', tone: 'warn' }
+  }
   if (candidate.score >= 0.9) return { label: 'Strong match', tone: 'ok' }
   if (candidate.score >= 0.5) return { label: 'Needs a look', tone: 'warn' }
   return { label: 'Weak match', tone: 'bad' }
@@ -58,6 +63,10 @@ export function evidenceLines(candidate: Candidate, others: Candidate[]): Line[]
   const rival = folderDisagrees(candidate, others)
   if (rival) {
     lines.push({ text: `Saved in ${code}'s folder, but the address inside matches ${rival.address ?? rival.property_code}.`, tone: 'bad' })
+  }
+  const close = others.find((o) => o.property_id !== candidate.property_id && o.score >= 0.5 && Math.abs(o.score - candidate.score) < CLOSE_CALL)
+  if (close && candidate.score >= 0.5) {
+    lines.push({ text: `${close.address ?? close.property_code} fits about as well; check which one the document names.`, tone: 'warn' })
   }
   if (features.duplicate) lines.push({ text: 'An identical copy of this file was already approved for this property.', tone: 'ok' })
   if (features.alias) lines.push({ text: 'A reviewer matched a file like this to this property before.', tone: 'ok' })
@@ -82,15 +91,17 @@ export function evidenceLines(candidate: Candidate, others: Candidate[]): Line[]
 const ICON = { ok: CircleCheck, warn: CircleHelp, bad: CircleAlert }
 const ICON_TONE = { ok: 'text-ok', warn: 'text-warn', bad: 'text-bad' }
 /** A band from a score alone, for lists where per-signal evidence is not loaded. */
-export function scoreBand(score: number | null): Band | null {
+export function scoreBand(score: number | null, status?: string): Band | null {
+  if (status === 'CONFLICT') return { label: 'Conflict', tone: 'bad' }
   if (score === null) return null
+  if (status === 'NEEDS_REVIEW' && score >= 0.9) return { label: 'Close call', tone: 'warn' }
   if (score >= 0.9) return { label: 'Strong match', tone: 'ok' }
   if (score >= 0.5) return { label: 'Needs a look', tone: 'warn' }
   return { label: 'Weak match', tone: 'bad' }
 }
 
-export function ScoreBandBadge({ score }: { score: number | null }) {
-  const band = scoreBand(score)
+export function ScoreBandBadge({ score, status }: { score: number | null; status?: string }) {
+  const band = scoreBand(score, status)
   return band ? <BandBadge band={band} /> : <span className="text-xs text-subtle">—</span>
 }
 

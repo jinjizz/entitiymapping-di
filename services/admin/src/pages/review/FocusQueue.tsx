@@ -92,7 +92,7 @@ export function FocusQueue({ statuses, q, onQ }: { statuses: DocStatus[]; q: str
                 <p className="truncate text-[11px] text-muted">{row.source_name} / {row.folder || '(root)'}</p>
                 <div className="mt-1.5 flex items-center justify-between gap-2">
                   <span className="font-mono text-[11px] text-ink-2">{row.top_property_code ?? 'no candidate'}</span>
-                  <ScoreBandBadge score={row.top_score} />
+                  <ScoreBandBadge score={row.top_score} status={row.status} />
                 </div>
                 {row.status === 'CONFLICT' && <p className="mt-1 text-[11px] font-medium text-bad">Conflict: competing document</p>}
               </button>

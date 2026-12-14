@@ -2,12 +2,16 @@ import { FlaskConical } from 'lucide-react'
 
 import { formatPercent, titleCase } from '@propdocs/shared/lib/format'
 import { Badge } from '@propdocs/shared/ui/Badge'
-import { Card, CardBody, CardHeader, DefinitionList, Stat } from '@propdocs/shared/ui/Card'
+import { Card, CardBody, CardHeader, Stat } from '@propdocs/shared/ui/Card'
 import { EmptyState, ErrorState, Skeleton } from '@propdocs/shared/ui/Feedback'
 
-import { useEvaluation, useSettings } from '../api/hooks'
+import { useEvaluation } from '../api/hooks'
+import { useMatchers } from '../api/matching'
 import { ThresholdChart } from '../components/ThresholdChart'
 import { PageHeader } from '../layout/AppShell'
+import { MatcherCard } from './model/MatcherCard'
+import { QualityCard } from './model/QualityCard'
+import { SettingsCard } from './model/SettingsCard'
 
 const ROUTING = [
   { band: 'Score ≥ auto threshold, clear winner', route: 'Auto-accepted (published if public type)', tone: 'ok' as const },
@@ -17,23 +21,31 @@ const ROUTING = [
   { band: 'Below review threshold', route: 'Rejected, kept for audit', tone: 'neutral' as const },
 ]
 
-function formatSetting(value: number | string | string[]): string {
-  return Array.isArray(value) ? value.map(titleCase).join(', ') : String(value)
-}
-
 export function ModelPage() {
   const evaluation = useEvaluation()
-  const settings = useSettings()
+  const matchers = useMatchers()
+  const learnedLive = matchers.data?.models.find((m) => m.is_active)
   const data = evaluation.data
   const holdout = data?.holdout_at_live
 
   return (
     <>
       <PageHeader
-        title="Matching model"
-        description="Deterministic, explainable scoring: blocking by code, parcel, alias and ZIP, then fuzzy address similarity. Thresholds are calibrated, not guessed."
+        title="Matching"
+        description="How documents are matched to properties, how well it is working, and the settings you can change."
       />
-      {evaluation.isError ? (
+      <div className="mb-4 grid gap-4 xl:grid-cols-2">
+        <MatcherCard />
+        <QualityCard />
+      </div>
+      <h3 className="eyebrow mt-8 mb-3 text-muted">For analysts: calibration curve of the rule matcher</h3>
+      {learnedLive ? (
+        <p className="rounded-lg bg-canvas p-4 text-sm text-ink-2 shadow-card">
+          The learned matcher is live. It sets its own auto-publish threshold ({learnedLive.threshold?.toFixed(4) ?? '—'}),
+          calibrated on reviewed documents and checked on documents it never saw, so this curve does not apply.
+          Switch back to the rule matcher to see it.
+        </p>
+      ) : evaluation.isError ? (
         <ErrorState error={evaluation.error} onRetry={() => evaluation.refetch()} />
       ) : !data ? (
         <Skeleton className="h-80" />
@@ -75,14 +87,7 @@ export function ModelPage() {
             ))}
           </ul>
         </Card>
-        <Card>
-          <CardHeader title="Configuration" description="Overridable per environment via PDR_* variables" />
-          <CardBody>
-            {settings.data ? (
-              <DefinitionList items={Object.entries(settings.data).map(([k, v]) => [k, <span key={k} className="font-mono text-xs">{formatSetting(v)}</span>])} />
-            ) : <Skeleton className="h-48" />}
-          </CardBody>
-        </Card>
+        <SettingsCard />
       </div>
     </>
   )

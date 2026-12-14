@@ -60,7 +60,7 @@ const ROUTER = createBrowserRouter([
       { path: '/website', element: <WebsiteEditorPage />, handle: { title: 'Website editor', fullBleed: true } },
       { path: '/settings', element: <SettingsPage />, handle: { title: 'Settings' } },
       { path: '/jobs', element: <JobsPage />, handle: { title: 'Jobs' } },
-      { path: '/model', element: <ModelPage />, handle: { title: 'Matching model' } },
+      { path: '/model', element: <ModelPage />, handle: { title: 'Matching' } },
       { path: '/audit', element: <AuditPage />, handle: { title: 'Audit log' } },
       { path: '/system', element: <SystemPage />, handle: { title: 'System status' } },
       { path: '*', element: <OverviewPage />, handle: { title: 'Overview' } },

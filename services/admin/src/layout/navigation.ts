@@ -37,7 +37,7 @@ export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
     title: 'Engine',
     items: [
       { to: '/jobs', label: 'Jobs', icon: Workflow, keywords: 'pipeline runs' },
-      { to: '/model', label: 'Matching model', icon: Gauge, keywords: 'threshold calibration' },
+      { to: '/model', label: 'Matching', icon: Gauge, keywords: 'threshold calibration settings retrain quality model' },
     ],
   },
   {

@@ -80,6 +80,8 @@ class JobKind(StrEnum):
     INGEST = "INGEST"
     RESOLVE = "RESOLVE"
     PIPELINE = "PIPELINE"
+    TRAIN = "TRAIN"  # fit a matching model, promote it only if it beats the live one
+    QUALITY = "QUALITY"  # data-quality checks over the corpus and the publication rule
 
 
 class JobStatus(StrEnum):

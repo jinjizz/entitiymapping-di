@@ -43,6 +43,7 @@
     nav a { padding: 6px 12px; border-radius: 999px; font-size: 14px; color: var(--muted); text-decoration: none;
       transition: background .15s var(--ease), color .15s var(--ease); }
     nav a:hover { background: rgb(10 16 36 / .04); color: var(--ink); }
+    .note { margin-top: 14px; font-size: 14px; color: var(--muted); max-width: 760px; }
     .btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 999px;
       font-size: 14px; font-weight: 500; text-decoration: none; transition: transform .15s var(--ease), background .15s; }
     .btn:active { transform: scale(.96); }
@@ -145,6 +146,7 @@
       <nav aria-label="Sections">
         <a href="#how">How it works</a>
         <a href="#scale">Scale</a>
+        <a href="#platform">Platform</a>
         <a href="#product">Product</a>
         <a href="#mcp">MCP</a>
         <a href="#run">Run it</a>
@@ -171,7 +173,7 @@
     <section style="padding-top:24px">
       <div class="wrap stats">
         <div class="stat"><b>0</b><span>documents published without a confident match or a human approval</span></div>
-        <div class="stat"><b>0.85</b><span>auto-accept threshold, chosen on a calibration split and checked on held-out data</span></div>
+        <div class="stat"><b>95%</b><span>of unseen documents matched without a person at 100% precision, up from 40% with fixed rules (synthetic held-out set)</span></div>
         <div class="stat"><b>N×</b><span>engine workers scale horizontally on a Postgres job queue</span></div>
         <div class="stat"><b>4</b><span>source types behind one contract: SharePoint, Drive, shares, any MCP server</span></div>
       </div>
@@ -210,9 +212,9 @@
           <div class="card"><div class="icon"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></div>
             <h3>Horizontal workers</h3><p>The engine claims jobs with <code>FOR UPDATE SKIP LOCKED</code>, so adding workers is a scale flag, not a redesign.</p></div>
           <div class="card"><div class="icon"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 20v-6M6 20V10M18 20V4"/></svg></div>
-            <h3>Calibrated, not guessed</h3><p>The auto-accept threshold is chosen on a calibration split and verified on held-out data, then recomputed from reviewer decisions.</p></div>
+            <h3>Calibrated, not guessed</h3><p>Each matcher's auto-accept threshold is chosen on a calibration split and verified on held-out data, then recomputed from reviewer decisions.</p></div>
           <div class="card"><div class="icon"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 3l2.5 5 5.5.8-4 3.9.9 5.5L12 15.6 7.1 18.2l.9-5.5-4-3.9 5.5-.8z"/></svg></div>
-            <h3>Learns from every decision</h3><p>Corrections become scoped aliases, so the share of documents matched automatically rises without lowering precision.</p></div>
+            <h3>Learns from every decision</h3><p>Corrections become aliases and training labels. A Fellegi-Sunter matcher learns what each clue is worth and goes live only if it beats the current one on documents it has never seen.</p></div>
           <div class="card"><div class="icon"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 7h8M8 12h8M8 17h5M5 3h14v18H5z"/></svg></div>
             <h3>Any entity list</h3><p>Master list, scorer and thresholds are interfaces. The same pipeline maps documents to tenants, assets, contracts or anything else.</p></div>
         </div>
@@ -223,11 +225,13 @@
       <div class="wrap">
         <div class="section-head">
           <span class="eyebrow">Matching</span>
-          <h2>Every score is explainable</h2>
-          <p>Signals are simple, stacked and visible to the reviewer, so a person can always see why a document landed where it did.</p>
+          <h2>Every decision is explainable</h2>
+          <p>Candidates are compared signal by signal. The learned matcher gives each signal level a match weight in
+            bits, <code>log2(m / u)</code>: how much more often it appears in true matches than in non-matches. Reviewers
+            see the evidence in sentences; the bits are one click away.</p>
         </div>
         <table>
-          <thead><tr><th>Signal</th><th>Score</th></tr></thead>
+          <thead><tr><th>Signal</th><th>Rule matcher score</th></tr></thead>
           <tbody>
             <tr><td>Copy of a human-verified file (same sha256)</td><td>0.97</td></tr>
             <tr><td>Alias confirmed by a reviewer, scoped to document type</td><td>0.95</td></tr>
@@ -236,14 +240,42 @@
             <tr><td>Address only</td><td>0.80 × address × postcode</td></tr>
           </tbody>
         </table>
+        <p class="note">Every engine decision records the matcher version and the threshold policy it was made with,
+          so an audit can answer "why did the system say this in March" after any number of retrains.</p>
       </div>
     </section>
 
-    <section id="product" class="tinted gallery">
+    <section id="platform" class="tinted">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="eyebrow">Data platform</span>
+          <h2>Orchestrated, stored once, checked and catalogued</h2>
+          <p>Open-source parts, each doing one job, each replaceable.</p>
+        </div>
+        <div class="grid-3">
+          <div class="card"><h3>Airflow orchestrates</h3><p>The pipeline runs every 15 minutes and the matcher retrains weekly. Each task queues an engine job and waits for it, so Airflow owns schedule, retries and history while workers do the work.</p></div>
+          <div class="card"><h3>MinIO stores each file once</h3><p>Original bytes are kept under their sha256 in any S3-compatible store. The same file in two repositories is stored once; the key can never go stale.</p></div>
+          <div class="card"><h3>A quality gate that can say no</h3><p>After every run: only approved documents are public, one owner per document, unreadable files, review backlog, storage coverage, source freshness. A broken invariant fails the run.</p></div>
+          <div class="card"><h3>Champion and challenger</h3><p>Models live in a registry. A retrained matcher is compared with the live one on held-out documents and promoted only if it automates more without losing precision. Rollback is one click.</p></div>
+          <div class="card"><h3>Catalogued for DataHub</h3><p>Every run publishes datasets, schemas from the ORM, owners, a glossary and lineage from repository to public listing, in DataHub's own metadata format.</p></div>
+          <div class="card"><h3>Settings without a deploy</h3><p>Thresholds, candidate counts and cadence are edited in the console with plain labels, validated, logged and applied from the next job. Infrastructure stays read-only.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="product" class="gallery">
       <div class="wrap">
         <div class="section-head">
           <span class="eyebrow">Product</span>
           <h2>A console built for reviewers, a site built for the public</h2>
+        </div>
+        <figure><div class="frame"><img src="assets/console-review.jpg" alt="Review queue with the PDF beside plain-language evidence" loading="lazy"></div>
+          <figcaption><b>Review in plain language.</b> A band in words and the sentences that decide it, next to the PDF. The machine ranks; the person confirms.</figcaption></figure>
+        <div class="grid-2" style="margin:16px 0">
+          <figure><div class="frame"><img src="assets/console-matching.jpg" alt="Matching page with the live matcher, data quality and settings" loading="lazy"></div>
+            <figcaption><b>Matching.</b> Which matcher is live and how it did on unseen documents, quality checks, and settings.</figcaption></figure>
+          <figure><div class="frame"><img src="assets/airflow-pipeline.jpg" alt="Airflow pipeline DAG runs" loading="lazy"></div>
+            <figcaption><b>Airflow.</b> Sync and read, match, quality gate, publish metadata: every 15 minutes.</figcaption></figure>
         </div>
         <div class="grid-2">
           <figure><div class="frame"><img src="assets/console-discover.jpg" alt="Discover tools on any MCP server" loading="lazy"></div>
@@ -258,7 +290,7 @@
       </div>
     </section>
 
-    <section id="mcp">
+    <section id="mcp" class="tinted">
       <div class="wrap grid-2" style="align-items:center;gap:48px">
         <div class="section-head" style="margin:0">
           <span class="eyebrow">MCP native</span>
@@ -282,6 +314,20 @@ search_properties(query, limit)
 property_documents(property_id)
 review_queue(limit)
 explain_document(document_id)</pre>
+      </div>
+    </section>
+
+    <section id="next">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="eyebrow">What's next</span>
+          <h2>Roadmap</h2>
+        </div>
+        <div class="grid-3">
+          <div class="card"><h3>OCR for scans</h3><p>ocrmypdf or a cloud OCR at the existing no-text-layer plug point, so scans stop waiting for a person by default.</p></div>
+          <div class="card"><h3>Incremental sync</h3><p>Graph delta queries and the Drive changes API instead of full listings, for libraries with millions of files.</p></div>
+          <div class="card"><h3>pgvector, outside the decision</h3><p>Embeddings in the same Postgres for near-duplicates and "ask the documents". Matching stays explainable; vectors may suggest candidates, never decide.</p></div>
+        </div>
       </div>
     </section>
 

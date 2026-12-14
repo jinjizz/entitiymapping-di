@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "propdocs-api"
+version = "1.0.0"
+description = "PropDocs backend API: listings and the admin console API."
+requires-python = ">=3.11"
+dependencies = [
+    "propdocs-core",
+    "fastapi==0.115.6",
+    "uvicorn[standard]==0.48.0",
+    "python-multipart==0.0.29",
+    "mcp==2.3.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["propdocs_api*"]

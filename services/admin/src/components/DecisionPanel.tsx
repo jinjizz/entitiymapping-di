@@ -11,6 +11,7 @@ import { useToast } from '@propdocs/shared/ui/Toast'
 
 import { useAssign, useDiscard } from '../api/hooks'
 import { BandBadge, EvidenceList, evidenceLines, matchBand, WhyDetails } from './Evidence'
+import { Journey } from './Journey'
 import { PropertyPicker } from './PropertyPicker'
 
 const DISCARD_REASONS = ['Not a property document', 'Duplicate of another file', 'Wrong or outdated version', 'Unreadable']
@@ -173,6 +174,11 @@ export function DecisionPanel({ detail, onDecided }: { detail: DocumentDetail; o
             {detail.text_excerpt || '(no text layer)'}
           </pre>
         )}
+      </section>
+
+      <section className="border-t border-line p-5">
+        <h4 className="eyebrow text-muted">Journey</h4>
+        <Journey detail={detail} />
       </section>
 
       <section className="border-t border-line p-5">

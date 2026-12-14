@@ -85,6 +85,20 @@ class AuditOut(Orm):
     score: float | None
     note: str | None
     created_at: datetime
+    model_version: str | None = None
+    policy_version: str | None = None
+
+
+class Lineage(BaseModel):
+    """Where a document came from and what happened to it, for the console's journey view."""
+
+    source: str
+    source_kind: str
+    sha256: str
+    stored_in: str | None  # object store kind when it holds the bytes, else None (read from the source)
+    object_key: str | None
+    model_version: str | None
+    policy_version: str | None
 
 
 class DocumentDetail(BaseModel):
@@ -95,6 +109,7 @@ class DocumentDetail(BaseModel):
     candidates: list[CandidateOut]
     assignment: AssignmentOut | None
     audit: list[AuditOut]
+    lineage: Lineage | None = None
 
 
 class AssignIn(BaseModel):

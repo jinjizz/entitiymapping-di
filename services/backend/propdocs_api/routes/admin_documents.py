@@ -16,6 +16,7 @@ from propdocs_api.schemas.dto import (
     DiscardIn,
     DocumentDetail,
     DocumentRow,
+    Lineage,
 )
 from propdocs_api.search import refresh_properties
 from propdocs_api.services import review
@@ -23,6 +24,7 @@ from propdocs_api.services.files import pdf_response
 from propdocs_api.services.queries import document_rows_stmt, paginate, to_row
 from propdocs_core.db import get_session
 from propdocs_core.models import Assignment, AuditLog, Document, MatchCandidate, Property, Source
+from propdocs_core.storage import ObjectStoreError, get_object_store, object_key
 
 ROUTER = APIRouter(prefix="/api/admin/documents", tags=["admin-documents"])
 
@@ -51,6 +53,21 @@ def list_documents(
     return Page(items=[to_row(*r) for r in rows], total=total, page=params.page, page_size=params.page_size)
 
 
+def _key(sha256: str) -> str | None:
+    try:
+        return object_key(sha256)
+    except ValueError:
+        return None
+
+
+def _stored_in(sha256: str) -> str | None:
+    store = get_object_store()
+    try:
+        return store.kind if store is not None and _key(sha256) and store.exists(sha256) else None
+    except ObjectStoreError:
+        return None
+
+
 def _detail(session: Session, document_id: int) -> DocumentDetail:
     doc = session.get(Document, document_id)
     if doc is None:
@@ -69,11 +86,17 @@ def _detail(session: Session, document_id: int) -> DocumentDetail:
     top_reason = candidates[0].reason if candidates else None
     assignment = session.scalar(select(Assignment).where(Assignment.document_id == document_id))
     audit = session.scalars(select(AuditLog).where(AuditLog.document_id == document_id).order_by(AuditLog.id)).all()
+    engine_decision = next((a for a in reversed(audit) if a.model_version), None)
     return DocumentDetail(
         document=to_row(doc, source.name, top_code, top_reason), rel_path=doc.rel_path, page_count=doc.page_count,
         text_excerpt=doc.text_excerpt, candidates=candidates,
         assignment=AssignmentOut.model_validate(assignment) if assignment else None,
         audit=[AuditOut.model_validate(a) for a in audit],
+        lineage=Lineage(source=source.name, source_kind=source.kind, sha256=doc.sha256,
+                        stored_in=_stored_in(doc.sha256), object_key=_key(doc.sha256),
+                        model_version=engine_decision.model_version if engine_decision
+                        else (cands[0][0].features or {}).get("matcher") if cands else None,
+                        policy_version=engine_decision.policy_version if engine_decision else None),
     )
 
 

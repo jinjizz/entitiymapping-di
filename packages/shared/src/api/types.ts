@@ -124,6 +124,17 @@ export interface DocumentDetail {
   candidates: Candidate[]
   assignment: Assignment | null
   audit: AuditEntry[]
+  lineage?: Lineage | null
+}
+
+export interface Lineage {
+  source: string
+  source_kind: string
+  sha256: string
+  stored_in: string | null
+  object_key: string | null
+  model_version: string | null
+  policy_version: string | null
 }
 
 export interface Metrics {

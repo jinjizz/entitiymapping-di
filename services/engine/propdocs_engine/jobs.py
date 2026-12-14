@@ -3,6 +3,7 @@
 import logging
 from datetime import UTC, datetime
 
+from propdocs_core import runtime
 from propdocs_core.constants import JobKind, JobStatus
 from propdocs_core.db import session_scope
 from propdocs_core.models import Job
@@ -37,6 +38,8 @@ def run_job(job_id: int, kind: JobKind) -> None:
             TRAIN (fit a model, promote it if better, re-score the open queue) or QUALITY (checks).
     """
     _update(job_id, status=JobStatus.RUNNING)
+    with session_scope() as session:
+        runtime.apply(session, force=True)  # thresholds edited in the console apply from this job on
 
     def progress(done: int, total: int) -> None:
         _update(job_id, done=done, total=total)

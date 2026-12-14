@@ -70,6 +70,11 @@ class Settings(BaseSettings):
     S3_SECURE: bool = False  # True for TLS endpoints such as AWS S3
     S3_REGION: str = ""
 
+    # Orchestration. SCHEDULER=airflow hands the schedule to Airflow (the engine stops self-scheduling);
+    # SERVICE_TOKEN authenticates Airflow on the internal API (empty = internal API off).
+    SCHEDULER: str = "engine"
+    SERVICE_TOKEN: str = ""
+
     # Search service. Empty URL = no search service; the API answers listing searches from SQL.
     SEARCH_SERVICE_URL: str = ""
     SEARCH_TIMEOUT_SECONDS: float = 3.0

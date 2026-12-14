@@ -85,6 +85,7 @@ class JobKind(StrEnum):
     PIPELINE = "PIPELINE"
     TRAIN = "TRAIN"  # fit a matching model, promote it only if it beats the live one
     QUALITY = "QUALITY"  # data-quality checks over the corpus and the publication rule
+    CATALOG = "CATALOG"  # publish datasets, schemas and lineage to the data catalogue
 
 
 class JobStatus(StrEnum):

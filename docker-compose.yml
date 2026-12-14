@@ -35,6 +35,11 @@ x-python-env: &python-env
   PDR_SCHEDULER: airflow
   PDR_SYNC_INTERVAL_SECONDS: "900"  # expected cadence, used by the source-freshness check
   PDR_SERVICE_TOKEN: ${PDR_SERVICE_TOKEN:-dev-only-orchestrator-token-change-me}
+  # Data catalogue: metadata proposals are always written to this file (load it with `datahub ingest`), and
+  # also sent to DataHub when its metadata service URL is set, e.g. http://host.docker.internal:8080.
+  PDR_CATALOG_FILE: /data/catalog/propdocs_metadata.json
+  PDR_DATAHUB_GMS_URL: ${PDR_DATAHUB_GMS_URL:-}
+  PDR_DATAHUB_TOKEN: ${PDR_DATAHUB_TOKEN:-}
 
 x-engine-env: &engine-env
   <<: *python-env

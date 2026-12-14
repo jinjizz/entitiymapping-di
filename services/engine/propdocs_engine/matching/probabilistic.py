@@ -31,5 +31,5 @@ class ProbabilisticScorer:
         top = [r for r in breakdown if r["signal"] != "prior" and r["bits"] != 0][:REASON_SIGNALS]
         reason = f"{total:+.1f} bits: " + ", ".join(f"{r['label']} {r['bits']:+.1f}" for r in top)
         features = {**candidate.features, "match_weight": breakdown, "total_bits": round(total, 2),
-                    "rules_score": candidate.score}
+                    "rules_score": candidate.score, "matcher": self.version}
         return Candidate(candidate.property_id, round(probability, 4), reason[:REASON_MAX_CHARS], features)

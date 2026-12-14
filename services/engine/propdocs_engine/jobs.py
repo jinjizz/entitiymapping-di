@@ -8,6 +8,7 @@ from propdocs_core.constants import JobKind, JobStatus
 from propdocs_core.db import session_scope
 from propdocs_core.models import Job
 from propdocs_core.search import request_reindex
+from propdocs_engine.catalog import publish_catalog
 from propdocs_engine.pipeline.ingest import extract_new, sync_sources
 from propdocs_engine.pipeline.quality import run_checks
 from propdocs_engine.pipeline.resolve import build_rule_scorer, resolve_pending
@@ -62,6 +63,9 @@ def run_job(job_id: int, kind: JobKind) -> None:
                 if result["promoted"]:
                     outcome = resolve_pending(session, progress, open_queue=True)
                     message.append(f"re-scored open queue, cleared {outcome['cleared_from_queue']}")
+            if kind == JobKind.CATALOG:
+                result = publish_catalog(session)
+                message.append(f"{result['proposals']} metadata proposals: " + (result.get("skipped") or "published"))
             if kind == JobKind.QUALITY:
                 result = run_checks(session)
                 message.append(f"{len(result['checks'])} checks, {len(result['warnings'])} warnings")

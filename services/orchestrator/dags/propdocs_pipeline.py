@@ -1,4 +1,4 @@
-"""PropDocs pipeline, every 15 minutes: sync sources → read documents → match to properties → quality gate.
+"""PropDocs pipeline, every 15 minutes: sync → read documents → match to properties → quality gate → catalogue.
 
 Each task is one engine job. Airflow adds the schedule, retries, run history, and a failed quality gate that
 stops the run where everyone can see it; the engine workers do the work and scale on their own.
@@ -40,7 +40,12 @@ def propdocs_pipeline() -> None:
         """Blocking checks (publication rule, single owner) fail the run; warnings are reported."""
         return run_stage("QUALITY")
 
-    ingest() >> resolve() >> quality()
+    @task(task_id="publish_metadata")
+    def catalog() -> dict:
+        """Upsert datasets, schemas, owners, glossary terms and lineage into the data catalogue (DataHub)."""
+        return run_stage("CATALOG")
+
+    ingest() >> resolve() >> quality() >> catalog()
 
 
 propdocs_pipeline()

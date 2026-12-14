@@ -75,6 +75,11 @@ class Settings(BaseSettings):
     SCHEDULER: str = "engine"
     SERVICE_TOKEN: str = ""
 
+    # Data catalogue (DataHub). Either or both: the metadata service URL, and/or a JSON file of proposals.
+    DATAHUB_GMS_URL: str = ""
+    DATAHUB_TOKEN: str = ""
+    CATALOG_FILE: str = ""
+
     # Search service. Empty URL = no search service; the API answers listing searches from SQL.
     SEARCH_SERVICE_URL: str = ""
     SEARCH_TIMEOUT_SECONDS: float = 3.0

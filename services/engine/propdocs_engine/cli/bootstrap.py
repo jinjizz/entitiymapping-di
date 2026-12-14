@@ -15,6 +15,7 @@ from propdocs_core.logs import configure_logging
 from propdocs_core.models import Property
 from propdocs_core.search import request_reindex
 from propdocs_engine.cli import run_pipeline, seed_all
+from propdocs_engine.pipeline.ingest import archive_backfill
 
 LOG = logging.getLogger("bootstrap")
 DB_WAIT_SECONDS = 60
@@ -41,7 +42,9 @@ def main() -> None:
     with session_scope() as session:
         seeded = (session.scalar(select(func.count()).select_from(Property)) or 0) > 0
     if seeded and os.environ.get("PDR_FORCE_RESEED") != "1":
-        LOG.info("database already seeded; rebuilding search index only")
+        LOG.info("database already seeded; backfilling object storage and rebuilding the search index")
+        with session_scope() as session:
+            archive_backfill(session)
         request_reindex()
         return
     seed_all.main()

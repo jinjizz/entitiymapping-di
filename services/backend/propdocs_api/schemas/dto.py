@@ -123,3 +123,4 @@ class JobOut(Orm):
     message: str | None
     created_at: datetime
     finished_at: datetime | None
+    result: dict | None = None

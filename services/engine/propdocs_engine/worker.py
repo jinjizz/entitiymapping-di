@@ -65,6 +65,8 @@ class EngineWorker:
     def schedule_sync(self) -> None:
         """Periodic re-sync of every source, so new or changed files flow in without anyone clicking."""
         interval = SETTINGS.SYNC_INTERVAL_SECONDS
+        if SETTINGS.SCHEDULER == "airflow":
+            return  # Airflow owns the schedule; the engine only executes
         if interval <= 0 or time.monotonic() - self.last_scheduled < interval:
             return
         self.last_scheduled = time.monotonic()

@@ -1,0 +1,9 @@
+# Local development: every Python unit installed in editable mode, plus test and lint tools.
+#   python -m pip install -r requirements-dev.txt
+-e libs/core
+-e services/backend
+-e services/engine
+-e services/search
+-e services/connectors
+pytest==9.1.1
+ruff==0.14.10

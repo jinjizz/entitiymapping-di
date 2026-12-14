@@ -1,0 +1,20 @@
+# Repository-wide tool configuration. Each Python unit has its own pyproject.toml for packaging.
+
+[tool.pytest.ini_options]
+testpaths = ["services/engine/tests", "services/search/tests", "services/connectors/tests", "tests/integration"]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "N"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI declares dependencies and parameters as default arguments; that is the framework's idiom, not a bug.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Body", "fastapi.Path", "fastapi.Header",
+                          "fastapi.Cookie", "fastapi.File", "fastapi.Form", "fastapi.Security"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["propdocs_core", "propdocs_api", "propdocs_engine", "propdocs_search", "propdocs_connectors"]

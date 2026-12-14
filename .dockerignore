@@ -1,0 +1,12 @@
+# Build context is the repository root; keep it small and free of local state.
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+**/__pycache__
+**/*.egg-info
+**/.pytest_cache
+**/.ruff_cache
+**/tests
+var
+backend
+.git

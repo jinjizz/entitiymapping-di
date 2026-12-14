@@ -1,0 +1,26 @@
+{
+  "name": "propdocs",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "services/website", "services/admin"
+  ],
+  "scripts": {
+    "dev:website": "npm run dev -w @propdocs/website",
+    "dev:admin": "npm run dev -w @propdocs/admin",
+    "build": "npm run build -w @propdocs/website && npm run build -w @propdocs/admin",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.0"
+  }
+}

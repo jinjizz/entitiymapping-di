@@ -67,3 +67,24 @@ def test_quality_gate_passes_and_reports_in_plain_language() -> None:
     assert checks["publication_rule"]["passed"] and checks["publication_rule"]["value"] == 0
     assert checks["single_owner"]["passed"]
     assert all(c["detail"] and c["title"] for c in checks.values())
+
+
+def test_quality_gate_fails_the_job_when_the_publication_rule_breaks() -> None:
+    from propdocs_core.constants import DocStatus
+    from propdocs_core.models import Assignment, Document
+    from propdocs_core.publish import refresh_publication
+
+    with session_scope() as session:
+        doc = session.scalar(select(Document).where(Document.status == DocStatus.NEEDS_REVIEW).limit(1))
+        top = session.scalar(select(MatchCandidate).where(MatchCandidate.document_id == doc.id,
+                                                          MatchCandidate.rank == 1))
+        session.add(Assignment(document_id=doc.id, property_id=top.property_id, method="AUTO", is_published=True))
+    job = _run(JobKind.QUALITY)
+    try:
+        assert job.status == JobStatus.FAILED and "publication_rule" in job.message
+        failed = {c["key"]: c for c in job.result["checks"]}["publication_rule"]
+        assert not failed["passed"] and failed["value"] == 1
+    finally:
+        with session_scope() as session:
+            session.query(Assignment).filter(Assignment.document_id == doc.id).delete()
+            refresh_publication(session)

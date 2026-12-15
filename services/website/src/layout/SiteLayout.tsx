@@ -4,9 +4,10 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 
 import { cx } from '@propdocs/shared/lib/format'
 
-import { IS_PREVIEW, useSiteContent } from '../api/site'
+import { IS_PREVIEW, useFill, useSiteContent } from '../api/site'
 import { NavSearch } from '../components/NavSearch'
 import { PHOTOS } from '../lib/photos'
+import { usePreviewEditing } from '../lib/preview'
 
 export function Logo({ inverted = false }: { inverted?: boolean }) {
   return (
@@ -28,10 +29,10 @@ export function Logo({ inverted = false }: { inverted?: boolean }) {
 }
 
 const NAV = [
-  { to: '/', label: 'Properties', hash: '' },
-  { to: '/#markets', label: 'Markets', hash: '#markets' },
-  { to: '/#approach', label: 'Our approach', hash: '#approach' },
-  { to: '/#contact', label: 'Contact', hash: '#contact' },
+  { to: '/', label: 'Properties' },
+  { to: '/markets', label: 'Markets' },
+  { to: '/about', label: 'About' },
+  { to: '/contact', label: 'Contact' },
 ]
 
 function ScrollManager() {
@@ -91,10 +92,10 @@ function Header() {
                 key={item.label}
                 to={item.to}
                 end
-                className={() =>
+                className={({ isActive }) =>
                   cx(
                     'rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors',
-                    pathname === '/' && hash === item.hash ? 'text-ink' : 'text-muted hover:text-ink',
+                    isActive ? 'text-ink' : 'text-muted hover:text-ink',
                   )
                 }
               >
@@ -102,7 +103,7 @@ function Header() {
               </NavLink>
             ))}
             <Link
-              to="/#contact"
+              to="/contact"
               className="ml-3 inline-flex h-10 items-center gap-1.5 rounded-full bg-night px-4 text-sm font-semibold whitespace-nowrap text-white shadow-card transition hover:bg-night-3"
             >
               Talk to leasing <ArrowUpRight className="size-4" aria-hidden />
@@ -137,7 +138,7 @@ function Footer() {
   const site = useSiteContent()
   const contact = site?.company.contact
   return (
-    <footer id="contact" className="scroll-mt-20 bg-night text-white">
+    <footer id="contact" data-edit="company.footer" className="scroll-mt-20 bg-night text-white">
       <div className="mx-auto grid max-w-7xl gap-12 px-4 py-16 sm:px-6 md:grid-cols-[1.5fr_1fr_1fr_1fr] lg:px-8">
         <div>
           <Logo inverted />
@@ -145,7 +146,7 @@ function Footer() {
         </div>
         <div>
           <p className="eyebrow text-white/45">Leasing</p>
-          <ul className="mt-4 space-y-3 text-sm text-white/80">
+          <ul data-edit="company.contact" className="mt-4 space-y-3 text-sm text-white/80">
             <li>
               <a href={`mailto:${contact?.email ?? ''}`} className="flex items-center gap-2.5 hover:text-white">
                 <Mail className="size-4 text-copper" aria-hidden /> {contact?.email}
@@ -170,6 +171,9 @@ function Footer() {
         <div>
           <p className="eyebrow text-white/45">Explore</p>
           <ul className="mt-4 space-y-3 text-sm text-white/80">
+            <li><Link to="/about" className="hover:text-white">About Northgate</Link></li>
+            <li><Link to="/markets" className="hover:text-white">All markets</Link></li>
+            <li><Link to="/contact" className="hover:text-white">Talk to leasing</Link></li>
             <li><Link to="/?docs=with#results" className="hover:text-white">Properties with documents</Link></li>
             <li><Link to="/?sort=SIZE_DESC#results" className="hover:text-white">Largest buildings</Link></li>
             <li><Link to="/?sort=NEWEST#results" className="hover:text-white">Newest construction</Link></li>
@@ -189,7 +193,29 @@ function Footer() {
   )
 }
 
+function Announcement() {
+  const site = useSiteContent()
+  const fill = useFill()
+  const bar = site?.company.announcement
+  if (!bar?.text) return null
+  const text = fill(bar.text)
+  return (
+    <div data-edit="company.announcement" className="bg-night px-4 py-2 text-center text-sm text-white/90">
+      {bar.link ? (
+        bar.link.startsWith('/') ? (
+          <Link to={bar.link} className="underline-offset-2 hover:underline">{text} →</Link>
+        ) : (
+          <a href={bar.link} target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">{text} →</a>
+        )
+      ) : (
+        text
+      )}
+    </div>
+  )
+}
+
 export function SiteLayout() {
+  usePreviewEditing()
   return (
     <div className="flex min-h-full flex-col bg-canvas">
       <ScrollManager />
@@ -198,6 +224,7 @@ export function SiteLayout() {
           PREVIEW · unpublished changes from the website editor
         </div>
       )}
+      <Announcement />
       <Header />
       <main className="flex-1">
         <Outlet />

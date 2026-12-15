@@ -12,3 +12,14 @@
   --color-primary-soft: #eaf1f8;
   --color-canvas: #f7f8fb;
 }
+
+/* Console editor preview: outline the editable parts and name them on hover. */
+.pdr-preview [data-edit] {
+  cursor: pointer;
+  outline: 2px dashed transparent;
+  outline-offset: -2px;
+  transition: outline-color 120ms;
+}
+.pdr-preview [data-edit]:hover {
+  outline-color: var(--color-copper);
+}

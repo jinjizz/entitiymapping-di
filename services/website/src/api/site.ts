@@ -1,20 +1,41 @@
 import { apiFetch } from '@propdocs/shared/api/client'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+
+import { formatNumber } from '@propdocs/shared/lib/format'
+
+import { useFacets } from './hooks'
 
 /** Editable words of the site, as published from the console's website editor. */
+interface Item {
+  title: string
+  body: string
+}
+
 export interface SiteContent {
   home: {
-    hero: { eyebrow: string; headline: string; subhead: string; search_placeholder: string }
-    pillars: { title: string; items: { title: string; body: string }[] }
+    hero: { eyebrow: string; headline: string; subhead: string; search_placeholder: string; image: string }
+    pillars: { title: string; items: Item[]; image: string; badge: string }
+    steps: { items: Item[] }
     markets: { title: string; intro: string }
-    cta: { title: string; body: string; button: string }
+    cta: { title: string; body: string; button: string; image: string }
+  }
+  about: {
+    hero: { eyebrow: string; headline: string; intro: string; image: string }
+    story: { title: string; body: string; image: string }
+    figures: { items: { value: string; label: string }[] }
+    values: { title: string; items: Item[] }
+  }
+  contact: {
+    hero: { title: string; intro: string }
+    form: { title: string; button: string; success_title: string; success_body: string; privacy: string }
   }
   property: {
     documents: { verified_badge: string; empty_title: string; empty_body: string }
     leasing: { title: string; body: string; button: string }
   }
   company: {
+    announcement: { text: string; link: string }
     contact: { email: string; phone: string; office: string; hours: string }
     footer: { blurb: string; notice: string }
   }
@@ -51,4 +72,23 @@ export function useSiteContent(): SiteContent | undefined {
   }, [live.data])
 
   return draft ?? live.data
+}
+
+/** Fills {placeholders} in editor text with live figures and contact details, so numbers never go stale. */
+export function useFill(): (text: string | undefined) => string {
+  const site = useSiteContent()
+  const facets = useFacets()
+  return useCallback(
+    (text: string | undefined) => {
+      const values: Record<string, string> = {
+        '{buildings}': facets.data ? formatNumber(facets.data.properties) : '—',
+        '{markets}': facets.data ? String(facets.data.cities.length) : '—',
+        '{documents}': facets.data ? formatNumber(facets.data.published_documents) : '—',
+        '{phone}': site?.company.contact.phone ?? '',
+        '{email}': site?.company.contact.email ?? '',
+      }
+      return (text ?? '').replace(/\{(buildings|markets|documents|phone|email)\}/g, (token) => values[token] ?? token)
+    },
+    [facets.data, site],
+  )
 }

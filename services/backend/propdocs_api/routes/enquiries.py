@@ -65,12 +65,21 @@ def _out(row: Enquiry) -> dict:
             "updated_at": row.updated_at}
 
 
+def _client_address(request: Request) -> str:
+    """The visitor's address. Our nginx appends it as the last X-Forwarded-For entry; earlier entries come from
+    the browser and are not trusted."""
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        return forwarded.split(",")[-1].strip()
+    return request.client.host if request.client else "unknown"
+
+
 @PUBLIC.post("", status_code=201)
 def submit(body: EnquiryIn, request: Request, session: Session = Depends(get_session)) -> dict:
     """Stores a contact-form message. A filled honeypot is accepted silently and dropped."""
     if body.website:
         return {"received": True}
-    _throttle(request.client.host if request.client else "unknown")
+    _throttle(_client_address(request))
     code = (body.property_code or "").strip() or None
     if code and session.scalar(select(Property.id).where(Property.property_code == code)) is None:
         code = None  # a stale or mistyped code must not block the message

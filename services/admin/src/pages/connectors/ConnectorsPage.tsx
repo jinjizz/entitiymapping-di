@@ -1,3 +1,4 @@
+import { Pagination } from '@propdocs/shared/ui/Pagination'
 import { FlaskConical, Plus, Power, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -113,7 +114,9 @@ function ConnectionCard({ row, expanded, onToggle }: { row: ConnectionRow; expan
 }
 
 function CallLog() {
-  const calls = useConnectorCalls()
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(25)
+  const calls = useConnectorCalls(page, pageSize)
   return (
     <Card className="overflow-hidden rounded-2xl">
       <div className="flex items-center justify-between border-b border-line px-5 py-4">
@@ -123,9 +126,9 @@ function CallLog() {
         </div>
         <Badge tone="info" dot>Live</Badge>
       </div>
-      <div className="max-h-[360px] overflow-y-auto">
+      <div>
         <table className="w-full text-sm">
-          <thead className="sticky top-0 bg-canvas text-left text-xs text-muted">
+          <thead className="bg-canvas text-left text-xs text-muted">
             <tr>
               <th className="px-5 py-2 font-medium">When</th>
               <th className="px-3 py-2 font-medium">Tool</th>
@@ -135,7 +138,7 @@ function CallLog() {
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {calls.data?.map((c) => (
+            {calls.data?.items.map((c) => (
               <tr key={c.id}>
                 <td className="px-5 py-2 whitespace-nowrap text-muted">{formatRelative(c.created_at)}</td>
                 <td className="px-3 py-2">
@@ -146,12 +149,23 @@ function CallLog() {
                 <td className="px-5 py-2 text-right text-muted tabular">{c.duration_ms.toFixed(0)}</td>
               </tr>
             ))}
-            {calls.data?.length === 0 && (
+            {calls.data?.items.length === 0 && (
               <tr><td colSpan={5} className="px-5 py-8 text-center text-muted">No calls yet. Run the pipeline or test a connector.</td></tr>
             )}
           </tbody>
         </table>
       </div>
+      {calls.data && calls.data.total > 0 && (
+        <Pagination
+          className="border-t border-line px-5 py-3"
+          page={page}
+          pageSize={pageSize}
+          total={calls.data.total}
+          onPage={setPage}
+          pageSizes={[10, 25, 50]}
+          onPageSize={(size) => { setPageSize(size); setPage(1) }}
+        />
+      )}
     </Card>
   )
 }

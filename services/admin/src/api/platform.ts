@@ -273,8 +273,19 @@ export function useRevokeToken() {
   })
 }
 
-export const useEvents = () =>
-  useQuery({ queryKey: ['events'], queryFn: () => apiFetch<PlatformEvent[]>('/api/admin/platform/events?limit=100') })
+export interface Paged<T> {
+  items: T[]
+  total: number
+  page: number
+  page_size: number
+}
+
+export const useEvents = (page = 1, pageSize = 25) =>
+  useQuery({
+    queryKey: ['events', page, pageSize],
+    queryFn: () => apiFetch<Paged<PlatformEvent>>(`/api/admin/platform/events?page=${page}&page_size=${pageSize}`),
+    placeholderData: (previous) => previous,
+  })
 
 export const useCatalog = () =>
   useQuery({ queryKey: ['catalog'], queryFn: () => apiFetch<CatalogEntry[]>('/api/admin/connections/catalog'), staleTime: Infinity })
@@ -282,8 +293,13 @@ export const useCatalog = () =>
 export const useConnections = () =>
   useQuery({ queryKey: ['connections'], queryFn: () => apiFetch<ConnectionRow[]>('/api/admin/connections'), refetchInterval: 10_000 })
 
-export const useConnectorCalls = () =>
-  useQuery({ queryKey: ['connector-calls'], queryFn: () => apiFetch<ConnectorCallRow[]>('/api/admin/connections/calls'), refetchInterval: 5_000 })
+export const useConnectorCalls = (page = 1, pageSize = 25) =>
+  useQuery({
+    queryKey: ['connector-calls', page, pageSize],
+    queryFn: () => apiFetch<Paged<ConnectorCallRow>>(`/api/admin/connections/calls?page=${page}&page_size=${pageSize}`),
+    placeholderData: (previous) => previous,
+    refetchInterval: page === 1 ? 5_000 : false,
+  })
 
 export function useCreateConnection() {
   const done = useInvalidate('connections', 'events')

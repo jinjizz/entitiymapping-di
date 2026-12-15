@@ -119,10 +119,18 @@ def list_audit(
                 page=params.page, page_size=params.page_size)
 
 
-@ROUTER.get("/jobs", response_model=list[JobOut])
-def list_jobs(limit: int = 20, session: Session = Depends(get_session)) -> list[JobOut]:
-    stmt = select(Job).order_by(Job.id.desc()).limit(min(limit, 200))
-    return [JobOut.model_validate(j) for j in session.scalars(stmt)]
+@ROUTER.get("/jobs", response_model=Page[JobOut])
+def list_jobs(kind: str | None = None, status: str | None = None, params: PageParams = Depends(),
+              session: Session = Depends(get_session)) -> Page[JobOut]:
+    """Runs, newest first, one page at a time; optionally one kind or one status."""
+    stmt = select(Job).order_by(Job.id.desc())
+    if kind:
+        stmt = stmt.where(Job.kind == kind)
+    if status:
+        stmt = stmt.where(Job.status == status)
+    rows, total = paginate(session, stmt, params)
+    return Page(items=[JobOut.model_validate(r[0]) for r in rows], total=total,
+                page=params.page, page_size=params.page_size)
 
 
 @ROUTER.post("/jobs/{kind}", response_model=JobOut)

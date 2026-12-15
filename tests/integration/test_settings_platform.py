@@ -140,7 +140,7 @@ def test_connections_need_a_passing_test(client: TestClient, monkeypatch: pytest
     assert client.put(f"/api/admin/connections/{created['id']}", json={"enabled": True}).json()["enabled"]
     names = [c["name"] for c in client.get("/api/admin/connections").json()]
     assert "Leasing SharePoint" in names
-    events = [e["action"] for e in client.get("/api/admin/platform/events").json()]
+    events = [e["action"] for e in client.get("/api/admin/platform/events").json()["items"]]
     assert {"CONNECTION_CREATED", "CONNECTION_TESTED", "SSO_UPDATED", "SIGN_IN"} <= set(events)
 
 

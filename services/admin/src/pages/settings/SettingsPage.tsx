@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { Pagination } from '@propdocs/shared/ui/Pagination'
 import { Bot, KeyRound, ScrollText, Users } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 
@@ -18,7 +20,9 @@ const TABS = [
 ] as const
 
 function ActivityTab() {
-  const events = useEvents()
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(25)
+  const events = useEvents(page, pageSize)
   return (
     <Card className="overflow-hidden rounded-2xl">
       <table className="w-full text-sm">
@@ -31,7 +35,7 @@ function ActivityTab() {
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
-          {events.data?.map((e) => (
+          {events.data?.items.map((e) => (
             <tr key={e.id}>
               <td className="px-6 py-2.5 whitespace-nowrap text-muted tabular">{formatDateTime(e.created_at)}</td>
               <td className="px-3 py-2.5 font-medium text-ink">{titleCase(e.action)}</td>
@@ -42,11 +46,22 @@ function ActivityTab() {
               </td>
             </tr>
           ))}
-          {events.data?.length === 0 && (
+          {events.data?.items.length === 0 && (
             <tr><td colSpan={4} className="px-6 py-8 text-center text-muted">No configuration changes yet.</td></tr>
           )}
         </tbody>
       </table>
+      {events.data && events.data.total > 0 && (
+        <Pagination
+          className="border-t border-line px-6 py-3"
+          page={page}
+          pageSize={pageSize}
+          total={events.data.total}
+          onPage={setPage}
+          pageSizes={[10, 25, 50]}
+          onPageSize={(size) => { setPageSize(size); setPage(1) }}
+        />
+      )}
     </Card>
   )
 }

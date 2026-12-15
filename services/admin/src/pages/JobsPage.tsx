@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { Pagination } from '@propdocs/shared/ui/Pagination'
 import { Play, RefreshCcw, Workflow } from 'lucide-react'
 
 import { formatDateTime, formatNumber, titleCase } from '@propdocs/shared/lib/format'
@@ -25,7 +27,9 @@ const JOB_KINDS: { kind: JobKind; title: string; description: string; icon: type
 ]
 
 export function JobsPage() {
-  const jobs = useJobs(50)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
+  const jobs = useJobs(page, pageSize)
   const system = useSystem()
   const start = useStartJob()
   const toast = useToast()
@@ -68,7 +72,7 @@ export function JobsPage() {
           <div className="p-5"><ErrorState error={jobs.error} /></div>
         ) : !jobs.data ? (
           <div className="space-y-2 p-5">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-10" />)}</div>
-        ) : jobs.data.length === 0 ? (
+        ) : jobs.data.items.length === 0 ? (
           <EmptyState title="No jobs yet" description="The initial load ran during bootstrap. Run a job above to see it here." />
         ) : (
           <table className="w-full text-sm">
@@ -82,7 +86,7 @@ export function JobsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {jobs.data.map((job) => (
+              {jobs.data.items.map((job) => (
                 <tr key={job.id}>
                   <td className="px-5 py-3"><span className="font-medium text-ink">{titleCase(job.kind)}</span> <span className="text-muted">#{job.id}</span></td>
                   <td className="px-3 py-3"><JobStatusBadge status={job.status} /></td>
@@ -98,6 +102,17 @@ export function JobsPage() {
               ))}
             </tbody>
           </table>
+        )}
+        {jobs.data && jobs.data.total > 0 && (
+          <Pagination
+            className="border-t border-line px-5 py-3"
+            page={page}
+            pageSize={pageSize}
+            total={jobs.data.total}
+            onPage={setPage}
+            pageSizes={[10, 20, 50]}
+            onPageSize={(size) => { setPageSize(size); setPage(1) }}
+          />
         )}
       </Card>
     </>

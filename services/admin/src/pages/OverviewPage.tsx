@@ -83,7 +83,7 @@ function DocTypes({ metrics }: { metrics: Metrics }) {
 export function OverviewPage() {
   const metrics = useMetrics()
   const sources = useSources()
-  const jobs = useJobs(6)
+  const jobs = useJobs(1, 6)
   const audit = useAudit(1, { method: 'HUMAN' })
   const m = metrics.data
 
@@ -134,8 +134,8 @@ export function OverviewPage() {
         <Card>
           <CardHeader title="Recent jobs" actions={<Link to="/jobs" className="text-sm font-medium text-primary hover:underline">All jobs</Link>} />
           <ul className="divide-y divide-line">
-            {jobs.data?.length === 0 && <li className="px-5 py-4 text-sm text-muted">No jobs yet. The initial load ran at bootstrap.</li>}
-            {jobs.data?.map((job) => (
+            {jobs.data?.items.length === 0 && <li className="px-5 py-4 text-sm text-muted">No jobs yet. The initial load ran at bootstrap.</li>}
+            {jobs.data?.items.map((job) => (
               <li key={job.id} className="flex items-center gap-3 px-5 py-3 text-sm">
                 <JobStatusBadge status={job.status} />
                 <span className="font-medium text-ink">{titleCase(job.kind)}</span>

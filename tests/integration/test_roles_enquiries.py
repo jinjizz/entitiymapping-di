@@ -71,8 +71,8 @@ def test_sign_out_ends_the_session_and_is_recorded(app, demo) -> None:  # noqa: 
     response = reviewer.post("/api/auth/logout")
     assert response.status_code == 303 and response.headers["location"].endswith("/signin?signed_out=1")
     assert reviewer.get("/api/auth/me").json()["signed_in"] is False
-    events = _as(app, "admin").get("/api/admin/platform/events").json()
-    assert any(e["action"] == "SIGN_OUT" for e in (events.get("items", events) if isinstance(events, dict) else events))
+    events = _as(app, "admin").get("/api/admin/platform/events", params={"action": "SIGN_OUT"}).json()
+    assert events["total"] >= 1 and events["items"][0]["action"] == "SIGN_OUT"
 
 
 def test_enquiry_reaches_the_inbox_and_moves_along(app) -> None:  # noqa: ANN001

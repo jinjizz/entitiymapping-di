@@ -30,7 +30,7 @@ def test_settings_are_editable_validated_and_resettable(client: TestClient) -> N
 
     client.put("/api/admin/matching/settings", json={"values": {"TOP_K_CANDIDATES": None}})
     assert SETTINGS.TOP_K_CANDIDATES == 3
-    events = client.get("/api/admin/platform/events").json()
+    events = client.get("/api/admin/platform/events").json()["items"]
     assert any(e["action"] == "SETTINGS_UPDATED" for e in events)
 
 

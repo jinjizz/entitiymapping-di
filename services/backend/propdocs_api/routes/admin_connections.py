@@ -17,6 +17,8 @@ from sqlalchemy.orm import Session
 
 from propdocs_api.identity.session import console_actor
 from propdocs_api.identity.store import record
+from propdocs_api.schemas.common import PageParams
+from propdocs_api.services.queries import paginate
 from propdocs_core.config import SETTINGS
 from propdocs_core.connectors.catalog import CATALOG, NAME_PATTERN, config_problems, secret_field
 from propdocs_core.constants import JobKind, PlatformAction
@@ -31,7 +33,6 @@ ROUTER = APIRouter(prefix="/api/admin/connections", tags=["admin-connections"])
 def connection_actor(actor: str = Depends(console_actor)) -> str:
     """Who changes connections. Roles are enforced by the router's area guard (administrators, documents managers)."""
     return actor or "admin@console"
-CALLS_SHOWN = 100
 
 
 class ConnectionIn(BaseModel):
@@ -183,10 +184,13 @@ def sync(_: str = Depends(connection_actor)) -> dict:
 
 
 @ROUTER.get("/calls")
-def calls(source: str | None = None, session: Session = Depends(get_session),
-          _: str = Depends(connection_actor)) -> list[dict]:
-    stmt = select(ConnectorCall).order_by(ConnectorCall.id.desc()).limit(CALLS_SHOWN)
+def calls(source: str | None = None, params: PageParams = Depends(), session: Session = Depends(get_session),
+          _: str = Depends(connection_actor)) -> dict:
+    """Every read the connectors made, newest first, one page at a time; optionally one source."""
+    stmt = select(ConnectorCall).order_by(ConnectorCall.id.desc())
     if source:
         stmt = stmt.where(ConnectorCall.source == source)
-    return [{"id": c.id, "tool": c.tool, "source": c.source, "outcome": c.outcome, "detail": c.detail,
-             "duration_ms": c.duration_ms, "created_at": c.created_at} for c in session.scalars(stmt)]
+    rows, total = paginate(session, stmt, params)
+    items = [{"id": c.id, "tool": c.tool, "source": c.source, "outcome": c.outcome, "detail": c.detail,
+              "duration_ms": c.duration_ms, "created_at": c.created_at} for (c,) in rows]
+    return {"items": items, "total": total, "page": params.page, "page_size": params.page_size}

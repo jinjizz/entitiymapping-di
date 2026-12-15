@@ -95,11 +95,11 @@ export function OverviewPage() {
   const invariantOk = m.published_without_approval === 0
   return (
     <>
-      <PageHeader title="Document lifecycle" description="Connect → Resolve → Review → Publish. Nothing reaches the public site without a calibrated match or a human approval." />
+      <PageHeader title="Where every document is" description="Collected → Matched → Reviewed → Published. Nothing reaches the website without a confident match or a person's approval." />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <StageCard step={1} icon={Cable} to="/sources" title="Connect" value={formatNumber(m.documents_total)} caption={`files from ${sources.data?.length ?? '—'} sources`} />
-        <StageCard step={2} icon={Cpu} to="/documents" title="Resolve" value={formatPercent(m.auto_match_rate)} caption="auto-matched above threshold" />
+        <StageCard step={2} icon={Cpu} to="/documents" title="Matched" value={formatPercent(m.auto_match_rate)} caption="matched confidently, no review needed" />
         <StageCard step={3} icon={ClipboardCheck} to="/review" title="Review" value={formatNumber(queue)} caption={queue ? `oldest waiting ${formatMinutes(m.review_queue_oldest_minutes)}` : 'queue is clear'} />
         <StageCard step={4} icon={Globe} to="/properties" title="Publish" value={formatNumber(m.published_documents)} caption="documents live on listings" />
       </div>

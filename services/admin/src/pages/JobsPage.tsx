@@ -21,9 +21,9 @@ export function JobStatusBadge({ status }: { status: string }) {
 }
 
 const JOB_KINDS: { kind: JobKind; title: string; description: string; icon: typeof Play }[] = [
-  { kind: 'PIPELINE', title: 'Full pipeline', description: 'Sync every source, extract new or changed PDFs, then resolve.', icon: Play },
-  { kind: 'INGEST', title: 'Sync and extract', description: 'Pick up new, changed and removed files without re-matching.', icon: Workflow },
-  { kind: 'RESOLVE', title: 'Second pass', description: 'Re-score open items with learned aliases and verified duplicates.', icon: RefreshCcw },
+  { kind: 'PIPELINE', title: 'Full run', description: 'Collect new and changed files from every source, read them, then match them to buildings.', icon: Play },
+  { kind: 'INGEST', title: 'Collect files only', description: 'Pick up new, changed and removed files without matching them again.', icon: Workflow },
+  { kind: 'RESOLVE', title: 'Match again', description: 'Look again at documents still waiting, using what reviewers have taught the system.', icon: RefreshCcw },
 ]
 
 export function JobsPage() {
@@ -67,7 +67,7 @@ export function JobsPage() {
         ))}
       </div>
       <Card>
-        <CardHeader title="History" description="Most recent first. Progress updates live while a job runs." />
+        <CardHeader title="History" description="Newest first. Progress updates live while a run is in progress." />
         {jobs.isError ? (
           <div className="p-5"><ErrorState error={jobs.error} /></div>
         ) : !jobs.data ? (

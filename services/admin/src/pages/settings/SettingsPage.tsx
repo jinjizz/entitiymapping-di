@@ -13,10 +13,10 @@ import { McpTab } from './McpTab'
 import { SsoTab } from './SsoTab'
 
 const TABS = [
-  { id: 'sso', label: 'Single sign-on', icon: KeyRound },
+  { id: 'sso', label: 'Company sign-in', icon: KeyRound },
   { id: 'access', label: 'Access & people', icon: Users },
-  { id: 'mcp', label: 'MCP access', icon: Bot },
-  { id: 'activity', label: 'Change log', icon: ScrollText },
+  { id: 'mcp', label: 'Access keys for AI tools', icon: Bot },
+  { id: 'activity', label: 'Settings history', icon: ScrollText },
 ] as const
 
 function ActivityTab() {

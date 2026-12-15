@@ -121,8 +121,8 @@ function CallLog() {
     <Card className="overflow-hidden rounded-2xl">
       <div className="flex items-center justify-between border-b border-line px-5 py-4">
         <div>
-          <h3 className="font-medium text-ink">MCP call log</h3>
-          <p className="text-sm text-muted">Every tool call the connectors service served: what was read, from where, how long.</p>
+          <h3 className="font-medium text-ink">Every read from your sources</h3>
+          <p className="text-sm text-muted">What was read, from which source, and how long it took. Nothing is ever written back.</p>
         </div>
         <Badge tone="info" dot>Live</Badge>
       </div>

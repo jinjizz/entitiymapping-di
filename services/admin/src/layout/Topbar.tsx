@@ -110,12 +110,12 @@ export function Topbar({ title }: { title: string }) {
           loading={startJob.isPending}
           onClick={() =>
             startJob.mutate('PIPELINE', {
-              onSuccess: (job) => toast.push('info', `Pipeline job #${job.id} queued`, 'Sync, extract and resolve across all sources.'),
-              onError: (error) => toast.push('bad', 'Could not start pipeline', error.message),
+              onSuccess: (job) => toast.push('info', `Run #${job.id} started`, 'Collecting, reading and matching documents from every source.'),
+              onError: (error) => toast.push('bad', 'Could not start the run', error.message),
             })
           }
         >
-          Run pipeline
+          Run now
         </Button>
         )}
         <ActorMenu />

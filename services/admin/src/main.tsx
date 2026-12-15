@@ -1,7 +1,7 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { RouterProvider, createBrowserRouter } from 'react-router-dom'
+import { Navigate, RouterProvider, createBrowserRouter } from 'react-router-dom'
 
 import { ApiError } from '@propdocs/shared/api/client'
 import { RouteError } from '@propdocs/shared/ui/RouteError'
@@ -21,7 +21,6 @@ import { ModelPage } from './pages/ModelPage'
 import { OverviewPage } from './pages/OverviewPage'
 import { PropertiesPage } from './pages/PropertiesPage'
 import { SignInPage } from './pages/SignInPage'
-import { SourcesPage } from './pages/SourcesPage'
 import { SystemPage } from './pages/SystemPage'
 import { ConnectorsPage } from './pages/connectors/ConnectorsPage'
 import { ReviewPage } from './pages/review/ReviewPage'
@@ -57,7 +56,8 @@ const ROUTER = createBrowserRouter([
       { path: '/review', element: <ReviewPage />, handle: { title: 'Review queue', fullBleed: true } },
       { path: '/documents', element: <DocumentsPage />, handle: { title: 'Documents' } },
       { path: '/properties', element: <PropertiesPage />, handle: { title: 'Properties' } },
-      { path: '/sources', element: <SourcesPage />, handle: { title: 'Sources' } },
+      // Old address of the connections page; links and bookmarks still point here.
+      { path: '/sources', element: <Navigate to="/connectors" replace /> },
       { path: '/connectors', element: <ConnectorsPage />, handle: { title: 'Connectors' } },
       { path: '/website', element: <WebsiteEditorPage />, handle: { title: 'Website editor', fullBleed: true } },
       { path: '/enquiries', element: <EnquiriesPage />, handle: { title: 'Enquiries' } },
@@ -67,7 +67,7 @@ const ROUTER = createBrowserRouter([
       { path: '/model', element: <ModelPage />, handle: { title: 'Matching' } },
       { path: '/audit', element: <AuditPage />, handle: { title: 'Activity log' } },
       { path: '/system', element: <SystemPage />, handle: { title: 'System status' } },
-      { path: '*', element: <OverviewPage />, handle: { title: 'Overview' } },
+      { path: '*', element: <Navigate to="/" replace /> },
     ],
   },
 ])

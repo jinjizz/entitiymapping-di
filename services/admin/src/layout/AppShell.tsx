@@ -39,7 +39,8 @@ function Guarded() {
   if (!ready) return <div className="p-10"><Spinner /></div>
   if (me?.sign_in_required && !me.signed_in) return <Navigate to="/signin" replace />
   const role = me?.user?.role
-  if (!role || canOpen(pathname, me)) return <Outlet />
+  // A path with no page guide is a redirect or an unknown address, not a page someone lacks the role for.
+  if (!role || !pageGuide(pathname) || canOpen(pathname, me)) return <Outlet />
   if (pathname === '/') return <Navigate to={homeFor(me)} replace />
   return <NoAccess path={pathname} role={role} home={homeFor(me)} />
 }

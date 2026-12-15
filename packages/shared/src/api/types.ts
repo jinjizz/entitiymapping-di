@@ -41,6 +41,7 @@ export interface Property {
   lat: number
   long: number
   full_address: string
+  is_listed?: boolean
 }
 
 export interface ListingCard extends Property {

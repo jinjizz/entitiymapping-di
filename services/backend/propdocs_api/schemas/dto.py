@@ -21,6 +21,7 @@ class PropertyOut(Orm):
     lat: float
     long: float
     full_address: str
+    is_listed: bool = True
 
 
 class ListingCard(PropertyOut):

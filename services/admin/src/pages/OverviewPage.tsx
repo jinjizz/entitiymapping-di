@@ -1,139 +1,105 @@
-import { ArrowRight, Cable, ClipboardCheck, Cpu, Globe, ShieldCheck } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { ShieldCheck } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 
-import type { Metrics } from '@propdocs/shared/api/types'
 import { cx, formatMinutes, formatNumber, formatPercent, formatRelative, titleCase } from '@propdocs/shared/lib/format'
-import { Badge, STATUS_TONE } from '@propdocs/shared/ui/Badge'
-import { Card, CardBody, CardHeader, Stat } from '@propdocs/shared/ui/Card'
-import { docTypeLabel } from '@propdocs/shared/ui/DocType'
-import { ErrorState, ProgressBar, Skeleton } from '@propdocs/shared/ui/Feedback'
+import { Badge } from '@propdocs/shared/ui/Badge'
+import { Card, CardBody, CardHeader } from '@propdocs/shared/ui/Card'
+import { ErrorState, Skeleton } from '@propdocs/shared/ui/Feedback'
+import { SegmentedControl } from '@propdocs/shared/ui/Form'
 
 import { useAccess } from '../api/access'
-import { useAudit, useJobs, useMetrics, useSources } from '../api/hooks'
-import { JobStatusBadge } from './JobsPage'
+import { useAudit, useJobs, useMetrics } from '../api/hooks'
+import { useOverview } from '../api/overview'
 import { PageHeader } from '../layout/AppShell'
+import { JobStatusBadge } from './JobsPage'
+import { DocTypes, StatusDistribution } from './overview/Breakdown'
+import { DecisionsChart } from './overview/DecisionsChart'
+import { ProcessFlow } from './overview/ProcessFlow'
 
-const FILL: Record<string, string> = { ok: 'bg-ok', warn: 'bg-warn', bad: 'bg-bad', info: 'bg-primary', neutral: 'bg-subtle', brand: 'bg-copper' }
+type Tab = 'flow' | 'documents' | 'activity'
 
-function StageCard({ step, icon: Icon, title, value, caption, to }: {
-  step: number; icon: LucideIcon; title: string; value: string; caption: string; to: string
-}) {
+/** One headline number: what it is, the number, and one line saying what it means for the business. */
+function Kpi({ label, value, note, tone, to }: { label: string; value: string; note: ReactNode; tone?: 'ok' | 'warn' | 'bad'; to: string }) {
   return (
-    <Link to={to} className="group relative flex flex-col rounded-xl bg-surface p-5 shadow-card transition hover:ring-primary/40">
-      <div className="flex items-center gap-2">
-        <span className="flex size-8 items-center justify-center rounded-lg bg-primary-soft text-primary"><Icon className="size-4" aria-hidden /></span>
-        <span className="text-xs font-medium text-muted">Stage {step}</span>
-        <ArrowRight className="ml-auto size-4 text-subtle transition group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden />
-      </div>
-      <p className="mt-4 text-sm font-medium text-ink">{title}</p>
-      <p className="mt-1 text-2xl font-medium tracking-tight text-ink tabular">{value}</p>
-      <p className="mt-1 text-xs text-muted">{caption}</p>
+    <Link to={to} className="flex flex-col rounded-xl bg-surface p-5 shadow-card transition hover:ring-1 hover:ring-primary/30">
+      <span className="text-[13px] font-medium text-muted">{label}</span>
+      <span className={cx('mt-2 text-3xl font-medium tracking-tight tabular',
+        tone === 'ok' ? 'text-ok' : tone === 'warn' ? 'text-warn' : tone === 'bad' ? 'text-bad' : 'text-ink')}>{value}</span>
+      <span className="mt-1.5 text-xs leading-5 text-muted">{note}</span>
     </Link>
   )
 }
 
-function StatusDistribution({ metrics }: { metrics: Metrics }) {
-  const entries = Object.entries(metrics.by_status).sort((a, b) => b[1] - a[1])
-  const total = metrics.documents_total || 1
-  return (
-    <Card>
-      <CardHeader title="Documents by status" description={`${formatNumber(metrics.documents_total)} documents across all sources`} />
-      <CardBody>
-        <div className="flex h-3 overflow-hidden rounded-full bg-ink/5">
-          {entries.map(([status, n]) => (
-            <div key={status} title={`${titleCase(status)}: ${n}`} className={FILL[STATUS_TONE[status as keyof typeof STATUS_TONE] ?? 'neutral']} style={{ width: `${(n / total) * 100}%` }} />
-          ))}
-        </div>
-        <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
-          {entries.map(([status, n]) => (
-            <li key={status}>
-              <Link to={status === 'NEEDS_REVIEW' || status === 'CONFLICT' ? '/review' : '/documents'} className="flex items-center gap-2 rounded px-1 hover:bg-hover">
-                <span className={cx('size-2 rounded-full', FILL[STATUS_TONE[status as keyof typeof STATUS_TONE] ?? 'neutral'])} aria-hidden />
-                <span className="flex-1 text-ink-2">{titleCase(status)}</span>
-                <span className="font-medium text-ink tabular">{formatNumber(n)}</span>
-                <span className="w-10 text-right text-xs text-muted tabular">{formatPercent(n / total)}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </CardBody>
-    </Card>
-  )
-}
-
-function DocTypes({ metrics }: { metrics: Metrics }) {
-  const entries = Object.entries(metrics.by_doc_type).sort((a, b) => b[1] - a[1])
-  const max = Math.max(1, ...entries.map(([, n]) => n))
-  return (
-    <Card>
-      <CardHeader title="Document types" description="As classified by the PDF engine" />
-      <CardBody className="space-y-2.5">
-        {entries.map(([type, n]) => (
-          <div key={type} className="grid grid-cols-[150px_1fr_40px] items-center gap-3 text-sm">
-            <span className="truncate text-ink-2">{docTypeLabel(type)}</span>
-            <ProgressBar value={n / max} tone="info" />
-            <span className="text-right font-medium text-ink tabular">{n}</span>
-          </div>
-        ))}
-      </CardBody>
-    </Card>
-  )
-}
-
 export function OverviewPage() {
+  const overview = useOverview()
   const metrics = useMetrics()
-  const sources = useSources()
   const jobs = useJobs(1, 6)
   const { can } = useAccess()
   const isAdmin = can('platform')
   const audit = useAudit(1, { method: 'HUMAN' }, isAdmin)
+  const [params, setParams] = useSearchParams()
+  const tab = (params.get('tab') as Tab | null) ?? 'flow'
+  const o = overview.data
   const m = metrics.data
 
-  if (metrics.isError) return <ErrorState error={metrics.error} onRetry={() => metrics.refetch()} />
-  if (!m) return <div className="grid gap-4 md:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-32" />)}</div>
+  if (overview.isError) return <ErrorState error={overview.error} onRetry={() => overview.refetch()} />
+  if (!o || !m) return <div className="grid gap-4 md:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-32" />)}</div>
 
-  const queue = (m.by_status.NEEDS_REVIEW ?? 0) + (m.by_status.CONFLICT ?? 0)
-  const coverage = m.listed_properties ? m.properties_with_public_docs / m.listed_properties : 0
-  const invariantOk = m.published_without_approval === 0
+  const safe = o.risk.published_without_approval === 0
   return (
     <>
-      <PageHeader title="Where every document is" description="Collected → Matched → Reviewed → Published. Nothing reaches the website without a confident match or a person's approval." />
+      <PageHeader title="Overview" description="How complete the website is, how much of the filing runs itself, and what is waiting on people." />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <StageCard step={1} icon={Cable} to="/connectors" title="Connect" value={formatNumber(m.documents_total)} caption={`files from ${sources.data?.length ?? '—'} sources`} />
-        <StageCard step={2} icon={Cpu} to="/documents" title="Matched" value={formatPercent(m.auto_match_rate)} caption="matched confidently, no review needed" />
-        <StageCard step={3} icon={ClipboardCheck} to="/review" title="Review" value={formatNumber(queue)} caption={queue ? `oldest waiting ${formatMinutes(m.review_queue_oldest_minutes)}` : 'queue is clear'} />
-        <StageCard step={4} icon={Globe} to="/properties" title="Publish" value={formatNumber(m.published_documents)} caption="documents live on listings" />
+        <Kpi label="Listings with documents" to="/properties" tone="ok"
+          value={o.website.coverage === null ? '—' : formatPercent(o.website.coverage)}
+          note={<>{formatNumber(o.website.with_public_documents)} of {formatNumber(o.website.listed)} listed buildings show a brochure, plan or photo</>} />
+        <Kpi label="Filed without a person" to="/matching"
+          value={formatPercent(o.automation.rate)}
+          note={<>{formatNumber(o.automation.filed_automatically)} of {formatNumber(o.automation.documents)} documents{o.automation.correction_rate !== null && <> · people changed {formatPercent(o.automation.correction_rate)} of the suggestions they checked</>}</>} />
+        <Kpi label="Waiting for a person" to="/review" tone={o.risk.waiting_for_people ? 'warn' : 'ok'}
+          value={formatNumber(o.risk.waiting_for_people)}
+          note={o.risk.waiting_for_people ? <>oldest has waited {formatMinutes(o.risk.oldest_wait_minutes)}</> : 'nothing is waiting'} />
+        <Kpi label="Website enquiries" to="/enquiries"
+          value={formatNumber(o.website.enquiries_week)}
+          note={<>this week · {formatNumber(o.website.enquiries_new)} not yet answered</>} />
       </div>
 
-      <div className={cx('mt-4 flex items-center gap-3 rounded-xl px-5 py-3.5 text-sm ring-1', invariantOk ? 'bg-ok-soft text-ok ring-ok/20' : 'bg-bad-soft text-bad ring-bad/30')}>
+      <div className={cx('mt-4 flex items-center gap-3 rounded-xl px-5 py-3 text-sm ring-1', safe ? 'bg-ok-soft text-ok ring-ok/20' : 'bg-bad-soft text-bad ring-bad/30')}>
         <ShieldCheck className="size-5 shrink-0" aria-hidden />
         <p className="flex-1">
-          <span className="font-medium">Publication invariant {invariantOk ? 'holds' : 'VIOLATED'}:</span>{' '}
-          {invariantOk ? 'every public document is accepted and of a public type.' : `${m.published_without_approval} public documents lack approval or are internal types.`}
+          <span className="font-medium">{safe ? 'Nothing is public without approval.' : 'Documents are public without approval.'}</span>{' '}
+          {safe ? 'Every document on the website was matched confidently or approved by a person, and is a public type.'
+            : `${o.risk.published_without_approval} need attention now.`}
         </p>
-        <Badge tone={invariantOk ? 'ok' : 'bad'}>{m.published_without_approval} violations</Badge>
+        <Badge tone={safe ? 'ok' : 'bad'}>{o.risk.published_without_approval} exceptions</Badge>
       </div>
 
-      <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Listing gaps" value={formatNumber(m.listing_gaps)} tone="warn" hint={`of ${formatNumber(m.listed_properties)} listed properties have no public document`} />
-        <Card className="p-5">
-          <p className="text-sm font-medium text-muted">Listing coverage</p>
-          <p className="mt-2 text-3xl font-medium tracking-tight text-ok tabular">{formatPercent(coverage)}</p>
-          <ProgressBar value={coverage} tone="ok" className="mt-3" />
-          <p className="mt-2 text-xs text-muted">{formatNumber(m.properties_with_public_docs)} properties with documents</p>
-        </Card>
-        <Stat label="Human decisions" value={formatNumber(m.human_decisions)} tone="info" hint={`${formatNumber(m.aliases_learned)} aliases learned from corrections`} />
-        <Stat label="Unreadable files" value={formatNumber(m.by_status.ERROR ?? 0)} tone="bad" hint="corrupt, truncated or not really PDFs" />
+      <div className="mt-6 flex items-center justify-between gap-3">
+        <SegmentedControl<Tab> value={tab} onChange={(t) => setParams(t === 'flow' ? {} : { tab: t }, { replace: true })}
+          options={[{ value: 'flow', label: 'Process' }, { value: 'documents', label: 'Documents' }, { value: 'activity', label: 'Activity' }]} />
+        <span className="text-xs text-subtle">{formatNumber(o.risk.unreadable)} unreadable files ({formatPercent(o.risk.unreadable_share ?? 0)})</span>
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-2">
-        <StatusDistribution metrics={m} />
-        <DocTypes metrics={m} />
-      </div>
-
-      <div className="mt-4 grid gap-4 xl:grid-cols-2">
+      <div className="mt-4">
+        {tab === 'flow' && (
+          <div className="space-y-4">
+            <ProcessFlow metrics={m} />
+            <Card>
+              <CardHeader title="Decisions, last 14 days" description="Each document filed, by the system on its own or by a person after a check." />
+              <CardBody><DecisionsChart trend={o.trend} /></CardBody>
+            </Card>
+          </div>
+        )}
+        {tab === 'documents' && (
+          <div className="grid gap-4 xl:grid-cols-2">
+            <StatusDistribution metrics={m} />
+            <DocTypes metrics={m} />
+          </div>
+        )}
+        {tab === 'activity' && (
+          <div className="grid gap-4 xl:grid-cols-2">
         <Card>
           <CardHeader title="Recent jobs" actions={<Link to="/jobs" className="text-sm font-medium text-primary hover:underline">All jobs</Link>} />
           <ul className="divide-y divide-line">
@@ -162,6 +128,8 @@ export function OverviewPage() {
             ))}
           </ul>
         </Card>
+        )}
+          </div>
         )}
       </div>
     </>

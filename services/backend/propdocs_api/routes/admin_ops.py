@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from propdocs_api.identity.roles import area_guard
 from propdocs_api.schemas.common import Page, PageParams
 from propdocs_api.schemas.dto import AuditOut, JobOut, PropertyOut
-from propdocs_api.services import evaluation, metrics
+from propdocs_api.services import evaluation, executive, metrics
 from propdocs_api.services.queries import paginate
 from propdocs_core import search as search_client
 from propdocs_core.config import SETTINGS
@@ -29,6 +29,12 @@ ADMIN_ONLY = area_guard("platform")
 @ROUTER.get("/metrics")
 def get_metrics(session: Session = Depends(get_session)) -> dict:
     return metrics.dashboard(session)
+
+
+@ROUTER.get("/overview")
+def get_overview(session: Session = Depends(get_session)) -> dict:
+    """The Overview's KPIs: website coverage, automation, risk, and a fortnight of decisions."""
+    return executive.overview(session, metrics.dashboard(session))
 
 
 @ROUTER.get("/evaluation")

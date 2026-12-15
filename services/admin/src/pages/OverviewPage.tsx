@@ -55,7 +55,7 @@ export function OverviewPage() {
         <Kpi label="Listings with documents" to="/properties" tone="ok"
           value={o.website.coverage === null ? '—' : formatPercent(o.website.coverage)}
           note={<>{formatNumber(o.website.with_public_documents)} of {formatNumber(o.website.listed)} listed buildings show a brochure, plan or photo</>} />
-        <Kpi label="Filed without a person" to="/matching"
+        <Kpi label="Filed without a person" to="/model"
           value={formatPercent(o.automation.rate)}
           note={<>{formatNumber(o.automation.filed_automatically)} of {formatNumber(o.automation.documents)} documents{o.automation.correction_rate !== null && <> · people changed {formatPercent(o.automation.correction_rate)} of the suggestions they checked</>}</>} />
         <Kpi label="Waiting for a person" to="/review" tone={o.risk.waiting_for_people ? 'warn' : 'ok'}

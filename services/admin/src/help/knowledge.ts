@@ -45,6 +45,8 @@ export interface PageGuide {
   purpose: string
   youCan: string[]
   roles: RoleId[]
+  /** The page's tabs, in order, each with one line on what it holds. */
+  tabs?: [string, string][]
   tip?: string
 }
 
@@ -55,24 +57,29 @@ export const PAGES: PageGuide[] = [
   {
     path: '/',
     title: 'Overview',
-    purpose: 'A summary of where every document is: waiting for review, published, or set aside.',
-    youCan: ['See how many documents are waiting for a person', 'Jump to the review queue', 'Spot a run that failed'],
-    roles: DOCS,
+    purpose: 'The state of the business in four numbers: how many listings show documents, how much filing runs on its own, what is waiting for a person, and new enquiries.',
+    youCan: ['Click any number to open the page behind it', 'Check that nothing is public without approval (the green banner)',
+      'Follow a document from collected to published'],
+    roles: ALL,
+    tabs: [['Process', 'The five steps every document goes through, with a count at each, and decisions per day for two weeks'],
+      ['Documents', 'Documents by status and by type'], ['Activity', 'Recent runs, and for administrators recent decisions by people']],
+    tip: 'Every number is counted from what the system recorded. Nothing on this page is an estimate.',
   },
   {
     path: '/review',
     title: 'Review queue',
     purpose: 'Documents the system was not sure about. A person decides which building each one belongs to.',
-    youCan: ['Confirm the suggested building', 'Pick a different building', 'Discard a document that should not be published',
-      'Open “Why this match” to see the evidence'],
+    youCan: ['Confirm the suggested building, or pick a different one', 'Point at a building’s name to see its photo and details',
+      'Discard a document that should not be published', 'Open “Why this match” to see the evidence'],
     roles: DOCS,
-    tip: 'Nothing here is public until you confirm it. Your name is recorded on every decision.',
+    tip: 'Nothing here is public until you confirm it. Your name is recorded on every decision. Press A to approve.',
   },
   {
     path: '/documents',
     title: 'Documents',
     purpose: 'Every file found in the connected sources, with its status and the building it belongs to.',
-    youCan: ['Search and filter documents', 'Open a document and follow its journey to the website', 'Decide several at once'],
+    youCan: ['Search and filter, then page through the results at the top of the list', 'Open a document to read it and see the buildings it may belong to',
+      'Decide several at once'],
     roles: DOCS,
   },
   {
@@ -80,26 +87,30 @@ export const PAGES: PageGuide[] = [
     title: 'Properties',
     purpose: 'Every building, what visitors see about it, and the documents attached to it.',
     youCan: ['Add a building or edit its details', 'Take a building off the website or put it back',
-      'See its documents and attach one', 'Find buildings that still have no public documents'],
+      'Open a building to read its documents in a small viewer', 'Attach a suggested document with one click, or search for any other',
+      'Find buildings that still have no public documents'],
     roles: ALL,
-    tip: 'Attaching a document counts as a person’s approval. Only brochures, flyers, plans and photos ever go public.',
+    tip: 'Attaching a document counts as a person’s approval. Only brochures, flyers, plans and photos ever go public; leases and reports stay internal.',
   },
   {
     path: '/connectors',
     title: 'Connections',
-    purpose: 'Where documents come from: SharePoint, Google Drive, file shares or another system.',
-    youCan: ['Add a source and test it before it is used', 'Start a sync', 'See every read the system made'],
+    purpose: 'Where documents come from: SharePoint, Google Drive, file shares or any system that speaks MCP.',
+    youCan: ['Add a source and test it before it is used', 'Switch a source on or off', 'Start a sync'],
     roles: DOCS,
+    tabs: [['Sources', 'Each connected place, its status and how many documents came from it'],
+      ['Read log', 'Every read the system made from your sources, page by page']],
     tip: 'A source is used only after its test passes. Passwords and keys are stored encrypted and never shown again.',
   },
   {
     path: '/website',
     title: 'Website editor',
-    purpose: 'Change the words and photos on the public website, preview them, then publish.',
-    youCan: ['Click a part of the page to edit it', 'Preview on computer, tablet or phone', 'Review every change before publishing',
-      'Restore an earlier version'],
+    purpose: 'Change the words and photos on the public website. The page sits on the left like a document; its fields open on the right.',
+    youCan: ['Point at a part of the page to see its name; click it to edit only that part', 'Click a heading or sentence and type over it',
+      'Preview on computer, tablet or phone', 'Review every change, then publish', 'Restore an earlier version'],
     roles: ['ADMIN', 'WEBSITE_EDITOR'],
-    tip: 'Saving keeps a draft only you and other editors see. Visitors see changes only after Publish.',
+    tabs: [['Visual', 'Edit by clicking the page itself'], ['List', 'Every part of the page as a form, top to bottom']],
+    tip: 'Saving keeps a draft only editors see. Visitors see changes only after Publish.',
   },
   {
     path: '/enquiries',
@@ -111,17 +122,23 @@ export const PAGES: PageGuide[] = [
   {
     path: '/jobs',
     title: 'Runs',
-    purpose: 'Each time the system syncs, reads, matches or checks documents, it is a run. This is their history.',
-    youCan: ['See which runs passed or failed and why', 'Start a run by hand'],
+    purpose: 'Each time the system collects, reads, matches or checks documents, that is a run. This is their history.',
+    youCan: ['Start a full run, a collection only, or a fresh match of what is waiting', 'See which runs passed or failed and why',
+      'Pause or resume the schedule'],
     roles: DOCS,
+    tabs: [['Engine jobs', 'Runs started here or by the schedule, with live progress'],
+      ['Scheduled (Airflow)', 'The automatic schedule: each run and its steps, run now, pause or resume']],
   },
   {
     path: '/model',
     title: 'Matching',
     purpose: 'How the system decides which building a document belongs to, and how well it is doing.',
-    youCan: ['See the live matcher in plain words', 'Retrain it or switch back', 'Change when a person must check a match',
-      'Read the data-quality checks'],
+    youCan: ['See how a document is decided, step by step', 'See which matcher is live; retrain it or switch back',
+      'Change when a person must check a match', 'Read the data-quality checks'],
     roles: DOCS,
+    tabs: [['How it works', 'The decision drawn out, the live matcher, and data quality'],
+      ['Settings', 'Thresholds and timings you can change, each explained'],
+      ['Calibration', 'For analysts: how accuracy changes with the auto-file threshold']],
     tip: 'A new matcher goes live only if it beats the current one on documents it has never seen.',
   },
   {
@@ -134,7 +151,7 @@ export const PAGES: PageGuide[] = [
   {
     path: '/system',
     title: 'System status',
-    purpose: 'Whether each part of the system is running: database, search, storage, scheduler.',
+    purpose: 'Whether each part of the system is running: database, search, storage, scheduler and engine.',
     youCan: ['See what is healthy and what needs attention'],
     roles: ['ADMIN'],
   },
@@ -142,8 +159,10 @@ export const PAGES: PageGuide[] = [
     path: '/settings',
     title: 'Settings',
     purpose: 'Company sign-in, who has access and in which role, and access keys for other tools.',
-    youCan: ['Set up Microsoft or Google sign-in', 'Change someone’s role or remove their access', 'Create or revoke access keys'],
+    youCan: ['Set up Microsoft or Google sign-in and test it', 'Change someone’s role or remove their access', 'Create or revoke access keys'],
     roles: ['ADMIN'],
+    tabs: [['Company sign-in', 'Microsoft and Google: paste the details, test, switch on'], ['Access & people', 'Who can sign in and their role'],
+      ['Access keys for AI tools', 'Keys for assistants that read the data'], ['Settings history', 'Every settings change']],
   },
   {
     path: '/help',

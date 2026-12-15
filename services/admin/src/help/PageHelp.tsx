@@ -1,5 +1,6 @@
-import { CircleHelp, Lightbulb, UserCheck, X } from 'lucide-react'
+import { CircleHelp, Lightbulb, PanelsTopLeft, UserCheck, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'react-router-dom'
 
 import { cx } from '@propdocs/shared/lib/format'
@@ -33,7 +34,8 @@ export function PageHelp() {
       >
         <CircleHelp className="size-4" aria-hidden /> About this page
       </button>
-      {open && (
+      {/* Portalled to the body: the top bar's backdrop blur would otherwise trap this fixed panel inside the bar. */}
+      {open && createPortal(
         <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={`About ${guide.title}`}>
           <button type="button" aria-label="Close" className="absolute inset-0 animate-fade-in bg-ink/20" onClick={() => setOpen(false)} />
           <aside className="relative flex h-full w-full max-w-md animate-slide-in flex-col overflow-y-auto bg-surface shadow-pop">
@@ -58,6 +60,21 @@ export function PageHelp() {
                   ))}
                 </ul>
               </section>
+              {guide.tabs && (
+                <section>
+                  <h3 className="flex items-center gap-1.5 text-sm font-medium text-ink">
+                    <PanelsTopLeft className="size-4 text-subtle" aria-hidden /> Tabs on this page
+                  </h3>
+                  <dl className="mt-2 divide-y divide-line overflow-hidden rounded-xl ring-1 ring-line">
+                    {guide.tabs.map(([name, what]) => (
+                      <div key={name} className="px-3.5 py-2.5">
+                        <dt className="text-sm font-medium text-ink">{name}</dt>
+                        <dd className="mt-0.5 text-xs leading-5 text-muted">{what}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+              )}
               <section>
                 <h3 className="flex items-center gap-1.5 text-sm font-medium text-ink">
                   <UserCheck className="size-4 text-subtle" aria-hidden /> Who uses it
@@ -87,7 +104,8 @@ export function PageHelp() {
               </Link>
             </div>
           </aside>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   )

@@ -89,6 +89,12 @@ export function HelpPage() {
                 <div>
                   <p className="text-xs font-medium tracking-wide text-subtle uppercase">Who uses it</p>
                   <p className="mt-2 text-sm text-ink-2">{page.roles.map(roleLabel).join(', ')}</p>
+                  {page.tabs && (
+                    <>
+                      <p className="mt-4 text-xs font-medium tracking-wide text-subtle uppercase">Tabs</p>
+                      <p className="mt-2 text-sm text-ink-2">{page.tabs.map(([name]) => name).join(' · ')}</p>
+                    </>
+                  )}
                   {(!user || page.roles.includes(user.role as never)) && (
                     <Link to={page.path} className="mt-3 inline-block text-sm font-medium text-primary hover:underline">Open {page.title} →</Link>
                   )}

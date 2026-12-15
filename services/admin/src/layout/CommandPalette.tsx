@@ -7,7 +7,8 @@ import { useNavigate } from 'react-router-dom'
 import { useToast } from '@propdocs/shared/ui/Toast'
 
 import { useStartJob } from '../api/hooks'
-import { NAV_SECTIONS } from './navigation'
+import { useMe } from '../api/platform'
+import { visibleSections } from './navigation'
 
 /* Ctrl/⌘ K: jump anywhere, run the common actions (cmdk). Opened from the keyboard or from
  * the sidebar's search button through a window event, so nothing has to thread state through the tree. */
@@ -44,6 +45,7 @@ export function CommandPalette() {
   const navigate = useNavigate()
   const startJob = useStartJob()
   const toast = useToast()
+  const sections = visibleSections(useMe().data)
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -102,7 +104,7 @@ export function CommandPalette() {
                    onSelect={() => { setOpen(false); action.run() }} />
             ))}
           </Command.Group>
-          {NAV_SECTIONS.map((section) => (
+          {sections.map((section) => (
             <Command.Group key={section.title} heading={section.title}
                            className="[&_[cmdk-group-heading]]:eyebrow [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:pb-2 [&_[cmdk-group-heading]]:text-subtle">
               {section.items.map((item) => (

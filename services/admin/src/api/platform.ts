@@ -52,13 +52,17 @@ export interface SessionUser {
   email: string
   name: string | null
   role: string
+  role_label: string
   provider: string
 }
+
+export type Area = 'documents' | 'matching' | 'operations' | 'connections' | 'website' | 'enquiries' | 'platform'
 
 export interface Me {
   signed_in: boolean
   sign_in_required: boolean
   user: SessionUser | null
+  permissions: Record<Area, { read: boolean; write: boolean }>
 }
 
 export interface ProviderView {
@@ -148,8 +152,10 @@ export interface ConnectorCallRow {
 export interface SiteField {
   key: string
   label: string
-  kind: 'text' | 'textarea' | 'email' | 'phone' | 'url' | 'list'
+  kind: 'text' | 'textarea' | 'rich' | 'email' | 'phone' | 'url' | 'image' | 'list'
   max: number
+  optional?: boolean
+  help?: string
   min?: number
   max_items?: number
   item_fields?: SiteField[]
@@ -181,10 +187,24 @@ const patch = <T>(path: string, body: unknown) => apiFetch<T>(path, { method: 'P
 
 export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => apiFetch<Me>('/api/auth/me'), staleTime: 30_000 })
 
+export interface DemoRole {
+  role: string
+  name: string
+  email: string
+  label: string
+  summary: string
+}
+
+export interface AuthProviders {
+  providers: { id: string; name: string }[]
+  sign_in_required: boolean
+  demo_roles: DemoRole[]
+}
+
 export const useAuthProviders = () =>
   useQuery({
     queryKey: ['auth-providers'],
-    queryFn: () => apiFetch<{ providers: { id: string; name: string }[]; sign_in_required: boolean }>('/api/auth/providers'),
+    queryFn: () => apiFetch<AuthProviders>('/api/auth/providers'),
   })
 
 export const useIdentity = () =>

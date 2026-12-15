@@ -1,11 +1,12 @@
-import { Search } from 'lucide-react'
-import { NavLink } from 'react-router-dom'
+import { LogIn, LogOut, Search } from 'lucide-react'
+import { Link, NavLink } from 'react-router-dom'
 
 import { cx, formatNumber } from '@propdocs/shared/lib/format'
 
+import { useAccess, useEnquiries } from '../api/access'
 import { useMetrics } from '../api/hooks'
 import { openCommandPalette } from './CommandPalette'
-import { NAV_SECTIONS } from './navigation'
+import { visibleSections } from './navigation'
 
 /* Inset sidebar: it sits on the app's gray, and the active row is a raised white tile (shadow-bevel)
  * rather than a coloured fill, so the page panel stays the brightest thing on screen. */
@@ -20,9 +21,41 @@ function BrandMark() {
   )
 }
 
+/** Who is signed in, their role, and a real Sign out (a POST, so a link prefetch can never sign anyone out). */
+function UserCard() {
+  const { user, ready } = useAccess()
+  if (!ready) return null
+  if (!user) {
+    return (
+      <Link to="/signin" className="pressable mx-3 mb-3 flex items-center gap-2 rounded-xl bg-surface/70 px-3 py-2.5 text-sm text-ink-2 shadow-tile hover:bg-surface">
+        <LogIn className="size-4 text-subtle" aria-hidden /> Sign in
+      </Link>
+    )
+  }
+  return (
+    <div className="mx-3 mb-3 flex items-center gap-2.5 rounded-xl bg-surface/80 p-2.5 shadow-tile">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-medium text-white">
+        {(user.name ?? user.email).slice(0, 1).toUpperCase()}
+      </span>
+      <span className="min-w-0 flex-1 leading-tight">
+        <span className="block truncate text-sm font-medium text-ink">{user.name ?? user.email}</span>
+        <span className="block truncate text-[11px] text-muted">{user.role_label}</span>
+      </span>
+      <form method="post" action="/api/auth/logout">
+        <button type="submit" className="pressable flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-muted hover:bg-hover hover:text-ink" title="Sign out">
+          <LogOut className="size-3.5" aria-hidden /> Sign out
+        </button>
+      </form>
+    </div>
+  )
+}
+
 export function Sidebar() {
-  const metrics = useMetrics()
+  const { me, can } = useAccess()
+  const metrics = useMetrics(can('documents'))
+  const enquiries = useEnquiries('NEW', can('enquiries'))
   const queue = (metrics.data?.by_status.NEEDS_REVIEW ?? 0) + (metrics.data?.by_status.CONFLICT ?? 0)
+  const newEnquiries = enquiries.data?.counts.NEW ?? 0
   return (
     <aside className="flex w-64 shrink-0 flex-col text-muted">
       <div className="flex items-center gap-2.5 px-4 pt-4 pb-3">
@@ -44,7 +77,7 @@ export function Sidebar() {
         </button>
       </div>
       <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-3" aria-label="Console">
-        {NAV_SECTIONS.map((section) => (
+        {visibleSections(me).map((section) => (
           <div key={section.title}>
             <p className="eyebrow mb-2 px-2.5 text-subtle">{section.title}</p>
             <ul className="space-y-0.5">
@@ -67,6 +100,11 @@ export function Sidebar() {
                           aria-hidden
                         />
                         <span className="flex-1 truncate">{item.label}</span>
+                        {item.badge === 'enquiries' && newEnquiries > 0 && (
+                          <span className="rounded-full bg-primary-soft px-1.5 py-0.5 text-[11px] leading-none font-medium text-primary tabular">
+                            {formatNumber(newEnquiries)}
+                          </span>
+                        )}
                         {item.badge === 'review' && queue > 0 && (
                           <span className="rounded-full bg-warn-soft px-1.5 py-0.5 text-[11px] leading-none font-medium text-[#b45309] tabular shadow-[inset_0_0_0_0.5px_rgb(217_119_6/0.35)]">
                             {formatNumber(queue)}
@@ -81,7 +119,7 @@ export function Sidebar() {
           </div>
         ))}
       </nav>
-      <div className="px-5 py-4 text-[11px] text-subtle">PropDocs Resolver · v1.2</div>
+      <UserCard />
     </aside>
   )
 }

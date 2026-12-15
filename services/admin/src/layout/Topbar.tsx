@@ -1,4 +1,4 @@
-import { ChevronDown, ExternalLink, LogIn, LogOut, Play, UserRound } from 'lucide-react'
+import { ChevronDown, ExternalLink, LogIn, Play, UserRound } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
@@ -9,7 +9,9 @@ import { Input } from '@propdocs/shared/ui/Form'
 import { useToast } from '@propdocs/shared/ui/Toast'
 
 import { useStartJob, useSystem } from '../api/hooks'
+import { useAccess } from '../api/access'
 import { useMe } from '../api/platform'
+import { PageHelp } from '../help/PageHelp'
 
 const WEBSITE_URL = import.meta.env.VITE_WEBSITE_URL ?? 'http://localhost:8080'
 
@@ -30,25 +32,6 @@ function HealthPill() {
   )
 }
 
-function SignedInMenu({ email, name, role }: { email: string; name: string | null; role: string }) {
-  return (
-    <div className="flex items-center gap-2">
-      <span className="flex size-8 items-center justify-center rounded-full bg-primary text-xs font-medium text-white shadow-primary">
-        {(name ?? email).slice(0, 1).toUpperCase()}
-      </span>
-      <span className="hidden leading-tight md:block">
-        <span className="block max-w-44 truncate text-sm font-medium text-ink">{name ?? email}</span>
-        <span className="block text-[11px] text-muted">{role.toLowerCase()} · SSO</span>
-      </span>
-      <form method="post" action="/api/auth/logout">
-        <button type="submit" className="rounded-md p-1.5 text-subtle hover:bg-hover hover:text-ink" aria-label="Sign out" title="Sign out">
-          <LogOut className="size-4" />
-        </button>
-      </form>
-    </div>
-  )
-}
-
 function ActorMenu() {
   const me = useMe()
   const [open, setOpen] = useState(false)
@@ -61,7 +44,7 @@ function ActorMenu() {
     document.addEventListener('mousedown', close)
     return () => document.removeEventListener('mousedown', close)
   }, [])
-  if (me.data?.user) return <SignedInMenu {...me.data.user} />
+  if (me.data?.user) return null // the sidebar shows who is signed in, with Sign out
   return (
     <div ref={ref} className="relative">
       <button
@@ -104,10 +87,12 @@ function ActorMenu() {
 export function Topbar({ title }: { title: string }) {
   const startJob = useStartJob()
   const toast = useToast()
+  const { can } = useAccess()
   return (
     <header className="sticky top-0 z-20 flex h-12 shrink-0 items-center justify-between gap-4 bg-surface/80 px-5 shadow-[inset_0_-1px_0_var(--color-line)] backdrop-blur">
       <h1 className="truncate text-sm font-medium text-ink">{title}</h1>
       <div className="flex items-center gap-2">
+        <PageHelp />
         <HealthPill />
         <a
           href={WEBSITE_URL}
@@ -117,6 +102,7 @@ export function Topbar({ title }: { title: string }) {
         >
           Public site <ExternalLink className="size-3.5" aria-hidden />
         </a>
+        {can('operations', 'write') && (
         <Button
           size="sm"
           variant="primary"
@@ -131,6 +117,7 @@ export function Topbar({ title }: { title: string }) {
         >
           Run pipeline
         </Button>
+        )}
         <ActorMenu />
       </div>
     </header>

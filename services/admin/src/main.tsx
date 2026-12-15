@@ -14,6 +14,8 @@ import './index.css'
 import { AppShell } from './layout/AppShell'
 import { AuditPage } from './pages/AuditPage'
 import { DocumentsPage } from './pages/DocumentsPage'
+import { EnquiriesPage } from './pages/EnquiriesPage'
+import { HelpPage } from './pages/HelpPage'
 import { JobsPage } from './pages/JobsPage'
 import { ModelPage } from './pages/ModelPage'
 import { OverviewPage } from './pages/OverviewPage'
@@ -58,10 +60,12 @@ const ROUTER = createBrowserRouter([
       { path: '/sources', element: <SourcesPage />, handle: { title: 'Sources' } },
       { path: '/connectors', element: <ConnectorsPage />, handle: { title: 'Connectors' } },
       { path: '/website', element: <WebsiteEditorPage />, handle: { title: 'Website editor', fullBleed: true } },
+      { path: '/enquiries', element: <EnquiriesPage />, handle: { title: 'Enquiries' } },
+      { path: '/help', element: <HelpPage />, handle: { title: 'Help centre' } },
       { path: '/settings', element: <SettingsPage />, handle: { title: 'Settings' } },
-      { path: '/jobs', element: <JobsPage />, handle: { title: 'Jobs' } },
+      { path: '/jobs', element: <JobsPage />, handle: { title: 'Runs' } },
       { path: '/model', element: <ModelPage />, handle: { title: 'Matching' } },
-      { path: '/audit', element: <AuditPage />, handle: { title: 'Audit log' } },
+      { path: '/audit', element: <AuditPage />, handle: { title: 'Activity log' } },
       { path: '/system', element: <SystemPage />, handle: { title: 'System status' } },
       { path: '*', element: <OverviewPage />, handle: { title: 'Overview' } },
     ],

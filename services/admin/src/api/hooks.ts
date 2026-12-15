@@ -26,8 +26,8 @@ export interface BulkResult {
 
 const LIVE_MS = 5_000
 
-export function useMetrics() {
-  return useQuery({ queryKey: ['metrics'], queryFn: () => apiFetch<Metrics>('/api/admin/metrics'), refetchInterval: LIVE_MS })
+export function useMetrics(enabled = true) {
+  return useQuery({ queryKey: ['metrics'], queryFn: () => apiFetch<Metrics>('/api/admin/metrics'), refetchInterval: LIVE_MS, enabled })
 }
 
 export function useSystem() {

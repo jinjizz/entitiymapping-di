@@ -21,7 +21,7 @@ ADMIN = APIRouter(prefix="/api/admin/enquiries", tags=["admin-enquiries"])
 
 MAX_PER_WINDOW = 5
 WINDOW_SECONDS = 600
-PAGE_SIZE = 50
+PAGE_SIZE = 25
 _RECENT: dict[str, deque[float]] = defaultdict(deque)
 
 
@@ -82,13 +82,17 @@ def submit(body: EnquiryIn, request: Request, session: Session = Depends(get_ses
 
 
 @ADMIN.get("")
-def list_enquiries(status: str | None = Query(None), session: Session = Depends(get_session)) -> dict:
-    """Newest first, optionally one status; with counts per status for the inbox tabs."""
-    stmt = select(Enquiry).order_by(Enquiry.created_at.desc()).limit(PAGE_SIZE)
+def list_enquiries(status: str | None = Query(None), page: int = Query(1, ge=1),
+                   page_size: int = Query(PAGE_SIZE, ge=5, le=100), session: Session = Depends(get_session)) -> dict:
+    """Newest first, one page at a time, optionally one status; with counts per status for the inbox tabs."""
+    stmt = select(Enquiry)
     if status:
         stmt = stmt.where(Enquiry.status == status)
+    total = session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    rows = session.scalars(stmt.order_by(Enquiry.created_at.desc(), Enquiry.id.desc())
+                           .offset((page - 1) * page_size).limit(page_size))
     counts = dict(session.execute(select(Enquiry.status, func.count()).group_by(Enquiry.status)).all())
-    return {"items": [_out(r) for r in session.scalars(stmt)],
+    return {"items": [_out(r) for r in rows], "total": total, "page": page, "page_size": page_size,
             "counts": {s.value: counts.get(s.value, 0) for s in EnquiryStatus}}
 
 

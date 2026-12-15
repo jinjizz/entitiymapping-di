@@ -31,6 +31,44 @@ calibrated threshold or a human approval. That rule is enforced server-side and 
 - **The matcher is replaceable:** the master list, scorer and thresholds are interfaces, so the same pipeline maps
   documents to tenants, assets, contracts or any other entity list.
 
+## How the whole solution works
+
+```
+ 1 Collect   connectors read SharePoint, Google Drive, shared folders or any MCP server (read-only, every call logged)
+ 2 Read      the engine stores each file once by content hash and pulls out its text, codes and addresses
+ 3 Match     each document is scored against the buildings that share a code, parcel, alias or ZIP
+ 4 Decide    a confident match is filed automatically; anything less waits in the review queue for a person
+ 5 Publish   the website shows only documents that passed step 4, and every decision is in the activity log
+ 6 Learn     reviewer decisions become aliases and training labels; a better matcher goes live only if it wins
+```
+
+Three audiences use it, each with its own front door:
+
+| Who | Where | What they do |
+|---|---|---|
+| Visitors (tenants, brokers) | Public website, :8080 | Search buildings, filter by market, open verified documents, send an enquiry or book a tour |
+| Staff | Admin console, :8081 | Review matches, manage sources and runs, edit the website, answer enquiries; each role sees only its own work |
+| AI assistants | Platform MCP server, :8000/platform/mcp | Look up buildings, documents and the review queue, read-only, with an access key |
+
+## Sign in (demo)
+
+The local stack turns on **one-click demo sign-in** (`PDR_DEMO_LOGIN=true` in `docker-compose.yml`). Open
+http://localhost:8081, pick a role and you are in: no passwords. Each card signs in as a fictional person:
+
+| Role | Signs in as | Lands on | Can use |
+|---|---|---|---|
+| Administrator | Alex Admin · `admin@northgate.example` | Overview | Everything, including sign-in, people, access keys and settings |
+| Documents manager | Dana Documents · `document.manager@northgate.example` | Overview | Sources, runs, matching settings, documents and the review queue |
+| Reviewer | Riley Reviewer · `reviewer@northgate.example` | Review queue | Approve, correct or discard uncertain matches; browse documents and buildings |
+| Website editor | Wren Website · `website.editor@northgate.example` | Website editor | Words and photos of the public site, and website enquiries |
+
+*Sign out* is at the bottom of the sidebar. Each role is enforced by the backend, not just hidden in the menu: a
+reviewer calling a website or settings route gets `403`. Every console page has **About this page** (top right),
+and the **Help centre** lists every role and every page with what it is for and who can open it.
+
+> Demo sign-in is for local use only. Leave `PDR_DEMO_LOGIN` unset in any shared or production deployment;
+> people then sign in with Microsoft Entra ID or Google Workspace and an administrator gives them a role.
+
 ## Architecture
 
 The full design, with diagrams, the matching maths and the trade-offs, is in
@@ -61,8 +99,8 @@ bytes in MinIO, from which the backend streams PDFs.
 
 | Service | Folder | Role |
 |---|---|---|
-| `website` | `services/website` | Public listings SPA. Its nginx forwards `/api/listings/*` only, so admin routes do not exist on the public origin. |
-| `admin` | `services/admin` | Review console: focus and batch review, documents, coverage, connectors, website editor, jobs, model, audit, system status, settings. Ctrl/⌘ K jumps anywhere. |
+| `website` | `services/website` | Public site: property search, markets, building pages with verified documents, About and Contact with a working enquiry form. Its nginx forwards `/api/listings/*` only, so admin routes do not exist on the public origin. |
+| `admin` | `services/admin` | Staff console, filtered by role: review queue, documents, buildings, sources, runs, matching, website editor, enquiries, activity log, system status, settings and a help centre. Ctrl/⌘ K jumps anywhere. |
 | `backend` | `services/backend` | FastAPI. Read models, review decisions, job enqueueing. Never runs pipeline code. Stateless, 2 workers. |
 | `engine` | `services/engine` | Entity-resolution worker: sync, archive, extract, match, route, train, quality checks. Claims jobs (`FOR UPDATE SKIP LOCKED`, so `--scale engine=N` works) and heartbeats. Also runs the one-shot `bootstrap`. |
 | `connectors` | `services/connectors` | MCP server over the document repositories (`list_sources`, `list_files`, `fetch_file`, `test_source`, `discover_server`). The only service with source access; one JSON log line per call. The engine reads sources through it. |
@@ -82,8 +120,8 @@ docker compose up -d --build        # or: scripts\run_demo.ps1
 
 | URL | What |
 |---|---|
-| http://localhost:8080 | Public listings site |
-| http://localhost:8081 | Admin console |
+| http://localhost:8080 | Public website (Properties, Markets, About, Contact) |
+| http://localhost:8081 | Staff console (one-click demo sign-in, see above) |
 | http://localhost:8000/docs | API reference (OpenAPI) |
 | http://localhost:8090 | Airflow: DAGs, runs, task logs |
 | http://localhost:9001 | MinIO console (user `propdocs`, password from `PDR_S3_SECRET_KEY`) |
@@ -114,15 +152,30 @@ npm run typecheck          # both web apps and the shared UI kit
 
 ## Demo walkthrough
 
+**As a reviewer** (sign in as *Reviewer*)
+
 1. Website: open `19726 10th St SE`. It shows "Documents are being prepared".
-2. Admin → Review queue (Focus): the brochure for that address was filed under `Google Drive - Marketing/Old`
-   with no property code. Score 0.80, so it waits for a human. The PDF is beside the candidates; press `A` to approve.
+2. Review queue (Focus): the brochure for that address was filed under `Google Drive - Marketing/Old` with no
+   property code. Score 0.80, so it waits for a person. The PDF is beside the candidates; press `A` to approve.
 3. Refresh the website: the brochure is listed, verified, and opens.
-4. Batch mode: 50 per page, select all, bulk approve or discard.
-5. Run second pass: re-scores the open queue with learned aliases and byte-identical copies of verified files.
-6. Matching: which matcher is live and how it did on unseen documents, Retrain now, data-quality checks, and the
-   settings an operator can change. Then Airflow (http://localhost:8090) for the DAG runs.
-7. Audit log, System status.
+4. Batch mode: up to 50 per page, select all, approve or discard together.
+
+**As a documents manager** (sign out, then *Documents manager*)
+
+5. Runs: *Match again* looks at the open queue with learned aliases and copies of verified files.
+6. Matching: which matcher is live and how it did on unseen documents, *Retrain now*, data-quality checks and the
+   settings you can change. Then Airflow (http://localhost:8090) for the scheduled runs.
+7. Sources: test a connection, see every read it made, page by page.
+
+**As a website editor** (sign out, then *Website editor*)
+
+8. Website editor: click any outlined part of the preview to edit it, swap a photo, check the phone view,
+   *Review & publish* to see before and after, then publish. *Versions* restores any earlier version.
+9. On the website, *Contact* (or *Request a tour* on a building) sends an enquiry; it appears in **Enquiries**,
+   where it is marked contacted or closed with an internal note.
+
+**As an administrator**: Activity log, System status, and Settings (company sign-in, people and roles, access
+keys for AI tools, settings history).
 
 ## Platform (console → Settings, Connectors, Website editor)
 
@@ -144,8 +197,18 @@ npm run typecheck          # both web apps and the shared UI kit
   `explain_document`. Point Claude or any MCP client at it; it can look and explain, never approve or publish.
   How to add a tool, a repository or your own MCP server: [`docs/MCP_GUIDE.md`](docs/MCP_GUIDE.md), with
   copy-ready templates in [`templates/mcp/`](templates/mcp/).
-- **Website editor:** words and contact details of the public site, with a live preview, draft, publish, history and
-  restore. Layout and brand stay fixed by design. Every change is in Settings → Change log.
+- **Roles:** administrator, documents manager, reviewer, website editor (and read-only viewer for people signed in
+  through company sign-in before they are given a role). The backend checks the role on every console route, by
+  area (documents, matching, runs, sources, website, enquiries, platform) and by read or change.
+- **Website editor:** every page of the public site (home, about, contact, building pages, contact details,
+  footer and an optional announcement bar): plain text, rich text (bold, italic, links), photos from an approved
+  library, and lists you can add to, remove from and reorder. Click-to-edit preview at computer, tablet and phone
+  size; `{buildings}`, `{markets}`, `{documents}`, `{phone}` and `{email}` fill in live figures. Drafts, a
+  before-and-after review, publish, and restore any earlier version. Layout and brand stay fixed by design.
+- **Enquiries:** the website's contact form posts to `/api/listings/enquiries` (validated, rate-limited per
+  visitor, with a hidden field that drops bot submissions). Staff work them as New → Contacted → Closed.
+- **Lists page, never scroll forever:** documents, review queue, buildings, runs, activity, enquiries, settings
+  history and source reads are all served a page at a time with a total.
 
 ## Data
 
@@ -200,7 +263,8 @@ services/orchestrator        Airflow image and DAGs (pipeline, learning); talks 
 services/search              propdocs_search: FastAPI facade over the OpenSearch index
 services/connectors          propdocs_connectors: MCP server exposing the document repositories
 services/website             public listings (React 19, Vite, Tailwind v4, TanStack Query)
-services/admin               review console (same stack, plus a cmdk command palette)
+services/admin               staff console (same stack, plus a cmdk command palette, role-based navigation and a
+                             help centre in src/help/knowledge.ts)
 packages/shared              design tokens, UI primitives, API client and types for both frontends: a "lit surface"
                              language (depth from shadow stacks, not borders), Geist type, sonner toasts. The website
                              overrides the primary colour with the Northgate brand
@@ -216,8 +280,9 @@ AGENTS.md                    working rules for anyone (person or agent) changing
 
 ## Path to production
 
-- **Identity:** SSO is built in (above); set a random `PDR_SECRET_KEY`, `PDR_SESSION_COOKIE_SECURE=true` behind
-  HTTPS, and turn on "sign-in required". Add four-eyes approval for sensitive document types.
+- **Identity:** SSO and roles are built in (above); set a random `PDR_SECRET_KEY`, `PDR_SESSION_COOKIE_SECURE=true`
+  behind HTTPS, leave `PDR_DEMO_LOGIN` off, and turn on "sign-in required". Add four-eyes approval for sensitive
+  document types.
 - **Connectors:** the SharePoint and Drive providers do full listings today; switch them to Graph delta and Drive
   changes tokens for large libraries.
 - **OCR:** add OCR for scans (ocrmypdf/Tesseract) at the existing `NO_TEXT_LAYER` plug point.

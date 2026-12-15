@@ -60,7 +60,7 @@ flowchart LR
 | `postgres` | Postgres 16 | Every record and every decision; the job queue; Airflow's metadata (separate database). |
 | `minio` | MinIO (S3 API) | Original document bytes, stored once per content hash. |
 | `search` + `opensearch` | FastAPI + OpenSearch | A typo-tolerant listing index, rebuilt from Postgres at any time. |
-| `admin`, `website` | nginx + React | The console for reviewers and operators; the public listings site. |
+| `admin`, `website` | nginx + React | The role-based staff console; the public website (search, markets, building pages, about, contact). |
 
 ## The life of one document
 
@@ -311,6 +311,23 @@ Three layers, each where it belongs:
   token for Airflow on `/internal/*` (off when unset).
 - **Sign-in** through Microsoft Entra ID or Google (OIDC), with roles; every configuration change is in
   `PLATFORM_EVENTS`, every document decision in `AUDIT_LOG`.
+- **Roles are checked on the server.** Each console router is mounted with an area guard
+  (`propdocs_api/identity/roles.py`): GET needs read access to the area, any other method needs change access.
+  The console hides what a role cannot open, but hiding is a convenience, not the control.
+
+  | Area | Administrator | Documents manager | Reviewer | Website editor | Viewer |
+  |---|---|---|---|---|---|
+  | Documents and review | change | change | change | none | read |
+  | Matching | change | change | read | none | read |
+  | Runs and system | change | change | read | read | read |
+  | Sources | change | change | none | none | read |
+  | Website and enquiries | change | none | none | change | none |
+  | Sign-in, people, access keys | change | none | none | none | none |
+
+- **Demo sign-in** (`PDR_DEMO_LOGIN`) issues a session for a chosen role without a password and also turns on
+  "sign-in required". It is on in the local compose file only and must stay off anywhere shared.
+- **Website enquiries** are the only public write: validated, length-limited, rate-limited per visitor address (the
+  last `X-Forwarded-For` hop, which our nginx sets) and dropped when the hidden honeypot field is filled.
 
 ## Scale
 

@@ -74,7 +74,8 @@ property code, so only the address matched.
 
 ## 6. Connections and runs
 
-1. **Connections → Sources:** each source with its status and document count. **Test** checks a source without using it.
+1. **Connections → Sources:** each source with its product logo (SharePoint, Google Drive, MCP), status and document
+   count. **Test** checks a source without using it. The same logo marks each document's source in lists and the viewer.
 2. **Connections → Read log:** every read the system made from your sources, page by page.
 3. **Runs → Engine jobs:** start **Match again**. **Expect:** a new job with live progress.
 4. **Runs → Scheduled (Airflow):** the automatic schedule, each run and its steps. **Run now** and **Pause schedule**

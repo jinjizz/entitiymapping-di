@@ -99,7 +99,7 @@ export const PAGES: PageGuide[] = [
     purpose: 'Where documents come from: SharePoint, Google Drive, file shares or any system that speaks MCP.',
     youCan: ['Add a source and test it before it is used', 'Switch a source on or off', 'Start a sync'],
     roles: DOCS,
-    tabs: [['Sources', 'Each connected place, its status and how many documents came from it'],
+    tabs: [['Sources', 'Each connected place with its product logo, its status and how many documents came from it'],
       ['Read log', 'Every read the system made from your sources, page by page']],
     tip: 'A source is used only after its test passes. Passwords and keys are stored encrypted and never shown again.',
   },

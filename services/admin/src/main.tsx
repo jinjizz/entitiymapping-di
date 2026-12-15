@@ -66,7 +66,7 @@ const ROUTER = createBrowserRouter([
       { path: '/jobs', element: <JobsPage />, handle: { title: 'Runs' } },
       { path: '/model', element: <ModelPage />, handle: { title: 'Matching' } },
       { path: '/audit', element: <AuditPage />, handle: { title: 'Activity log' } },
-      { path: '/system', element: <SystemPage />, handle: { title: 'System status' } },
+      { path: '/system', element: <SystemPage />, handle: { title: 'Platform' } },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

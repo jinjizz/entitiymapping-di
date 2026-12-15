@@ -150,10 +150,13 @@ export const PAGES: PageGuide[] = [
   },
   {
     path: '/system',
-    title: 'System status',
-    purpose: 'Whether each part of the system is running: database, search, storage, scheduler and engine.',
-    youCan: ['See what is healthy and what needs attention'],
+    title: 'Platform',
+    purpose: 'Every service the platform runs on (database, document storage, search, scheduler, engine, sources and sign-in), what each one does here, and whether it is healthy.',
+    youCan: ['See what is healthy and what needs attention', 'Open a service’s own console: Airflow, MinIO, the API reference',
+      'See which document sources and sign-in providers are in use'],
     roles: ['ADMIN'],
+    tabs: [['Services', 'Each service with its logo, what it is used for and its live status'],
+      ['Engine workers', 'The workers matching documents right now, and what each is doing']],
   },
   {
     path: '/settings',

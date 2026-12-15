@@ -1,0 +1,4 @@
+Third-party logos, used only to name the services this platform runs on. Brand names and logos belong to their owners.
+minio, opensearch, fastapi, googledrive, modelcontextprotocol, postgresql: Simple Icons 16.36.0 (CC0-1.0), brand colour added.
+airflow, docker: Simple Icons / gilbarbara logos (CC0-1.0), brand colour added. datahub: DataHub project repository (Apache-2.0).
+microsoft, google: official brand marks, used only to name the sign-in provider.

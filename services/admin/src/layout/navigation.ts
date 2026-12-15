@@ -47,7 +47,7 @@ export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
     title: 'Admin',
     items: [
       { to: '/audit', label: 'Activity log', icon: ScrollText, keywords: 'audit history who did what' },
-      { to: '/system', label: 'System status', icon: Activity, keywords: 'health' },
+      { to: '/system', label: 'Platform', icon: Activity, keywords: 'health status services minio airflow opensearch postgres sign-in' },
       { to: '/settings', label: 'Settings', icon: Settings, keywords: 'sign-in sso access roles people keys' },
       { to: '/help', label: 'Help centre', icon: LifeBuoy, keywords: 'knowledge base guide roles' },
     ],

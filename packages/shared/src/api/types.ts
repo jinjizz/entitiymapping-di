@@ -182,6 +182,24 @@ export interface CoverageRow {
   published_documents: number
   accepted_documents: number
   pending_review: number
+  /** Types of the building's filed documents, for the row's small icons. */
+  doc_types: string[]
+}
+
+export type PropertyState = 'all' | 'gaps' | 'waiting' | 'complete' | 'hidden'
+export type PropertySort = 'attention' | 'address' | 'city' | 'documents' | 'size' | 'newest'
+
+export interface PropertyFilters {
+  q?: string
+  state?: PropertyState
+  city?: string
+  doc_type?: string
+  missing_type?: boolean
+  sort?: PropertySort
+}
+
+export interface PropertyPage extends Page<CoverageRow> {
+  facets: { states: Record<PropertyState, number>; cities: { city: string; count: number }[] }
 }
 
 export interface EngineWorker {

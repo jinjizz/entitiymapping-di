@@ -1,7 +1,7 @@
 import { apiFetch, postJson, toQuery } from '@propdocs/shared/api/client'
 import type {
-  AuditEntry, CoverageRow, DocStatus, DocumentDetail, DocumentRow, Evaluation, Job, Metrics, Page, PolicySettings,
-  Property, SourceInfo, SystemStatus,
+  AuditEntry, DocStatus, DocumentDetail, DocumentRow, Evaluation, Job, Metrics, Page, PolicySettings,
+  Property, PropertyFilters, PropertyPage, SourceInfo, SystemStatus,
 } from '@propdocs/shared/api/types'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
@@ -89,12 +89,16 @@ export function useSources() {
   return useQuery({ queryKey: ['sources'], queryFn: () => apiFetch<SourceInfo[]>('/api/admin/sources'), refetchInterval: 15_000 })
 }
 
-export function useCoverage(page: number, q: string, gapsOnly: boolean) {
+/** Buildings page by page, with the filters and the facet counts for the chips. */
+export function useCoverage(page: number, pageSize: number, filters: PropertyFilters) {
   return useQuery({
-    queryKey: ['coverage', page, q, gapsOnly],
+    queryKey: ['coverage', page, pageSize, filters],
     queryFn: () =>
-      apiFetch<Page<CoverageRow>>(
-        `/api/admin/properties/coverage${toQuery({ page, page_size: 25, q: q || undefined, gaps_only: gapsOnly || undefined })}`,
+      apiFetch<PropertyPage>(
+        `/api/admin/properties/coverage${toQuery({
+          page, page_size: pageSize, q: filters.q || undefined, state: filters.state, city: filters.city || undefined,
+          doc_type: filters.doc_type || undefined, missing_type: filters.missing_type || undefined, sort: filters.sort,
+        })}`,
       ),
     placeholderData: keepPreviousData,
   })

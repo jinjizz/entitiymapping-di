@@ -10,15 +10,14 @@ from sqlalchemy.orm import Session
 from propdocs_api.identity.roles import area_guard
 from propdocs_api.schemas.common import Page, PageParams
 from propdocs_api.schemas.dto import AuditOut, JobOut, PropertyOut
-from propdocs_api.services import evaluation, executive, metrics
+from propdocs_api.services import evaluation, executive, metrics, property_list
 from propdocs_api.services.queries import paginate
 from propdocs_core import search as search_client
 from propdocs_core.config import SETTINGS
-from propdocs_core.constants import ACCEPTED_STATUSES, DocStatus, JobKind
+from propdocs_core.constants import DocStatus, JobKind
 from propdocs_core.db import ENGINE, get_session
 from propdocs_core.jobs import enqueue_job
-from propdocs_core.models import Assignment, AuditLog, Document, EngineHeartbeat, Job, MatchCandidate, Property, Source
-from propdocs_core.publish import published_counts
+from propdocs_core.models import AuditLog, Document, EngineHeartbeat, Job, Property, Source
 from propdocs_core.storage import get_object_store
 
 ROUTER = APIRouter(prefix="/api/admin", tags=["admin-ops"])
@@ -79,36 +78,17 @@ def search_properties(q: str, limit: int = 15, session: Session = Depends(get_se
 
 @ROUTER.get("/properties/coverage")
 def property_coverage(
-    q: str | None = None, gaps_only: bool = False, params: PageParams = Depends(),
-    session: Session = Depends(get_session),
+    q: str | None = None, gaps_only: bool = False, state: str = "all", city: str | None = None,
+    doc_type: str | None = None, missing_type: bool = False, sort: str = "attention",
+    params: PageParams = Depends(), session: Session = Depends(get_session),
 ) -> dict:
-    """Per property: public documents live, all accepted documents, and documents waiting in review."""
-    published = published_counts()
-    accepted = (select(Assignment.property_id, func.count().label("n"))
-                .join(Document, Document.id == Assignment.document_id)
-                .where(Document.status.in_(ACCEPTED_STATUSES)).group_by(Assignment.property_id).subquery())
-    pending = (select(MatchCandidate.property_id, func.count().label("n"))
-               .join(Document, Document.id == MatchCandidate.document_id)
-               .where(MatchCandidate.rank == 1, Document.status.in_((DocStatus.NEEDS_REVIEW, DocStatus.CONFLICT)))
-               .group_by(MatchCandidate.property_id).subquery())
-    n_pub, n_acc, n_pen = (func.coalesce(published.c.n, 0), func.coalesce(accepted.c.n, 0),
-                           func.coalesce(pending.c.n, 0))
-    stmt = (select(Property, n_pub, n_acc, n_pen)
-            .outerjoin(published, published.c.property_id == Property.id)
-            .outerjoin(accepted, accepted.c.property_id == Property.id)
-            .outerjoin(pending, pending.c.property_id == Property.id))
-    if q:
-        like = f"%{q}%"
-        stmt = stmt.where(or_(Property.property_code.ilike(like), Property.street_name.ilike(like),
-                              Property.city.ilike(like), Property.pin.ilike(like)))
-    if gaps_only:
-        stmt = stmt.where(n_pub == 0)
-    rows, total = paginate(session, stmt.order_by(n_pen.desc(), n_pub.asc(), Property.id), params)
-    return {
-        "items": [{"property": PropertyOut.model_validate(p).model_dump(), "published_documents": a,
-                   "accepted_documents": b, "pending_review": c} for p, a, b, c in rows],
-        "total": total, "page": params.page, "page_size": params.page_size,
-    }
+    """Buildings with their document counts, filtered (state, city, document type present or missing), sorted and
+    paged, plus facet counts for the console's chips. ``gaps_only`` is the older spelling of ``state=gaps``."""
+    if state not in property_list.STATES or sort not in property_list.SORTS:
+        raise HTTPException(422, "unknown state or sort")
+    filters = property_list.PropertyFilters(q=q, state="gaps" if gaps_only else state, city=city, doc_type=doc_type,
+                                            missing_type=missing_type, sort=sort)
+    return property_list.property_list(session, filters, params)
 
 
 @ROUTER.get("/audit", response_model=Page[AuditOut], dependencies=[Depends(ADMIN_ONLY)])

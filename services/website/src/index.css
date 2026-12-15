@@ -23,3 +23,19 @@
 .pdr-preview [data-edit]:hover {
   outline-color: var(--color-copper);
 }
+
+/* In-place editing inside the console's preview: a quiet hint on hover, a clear frame while typing. */
+.pdr-preview [data-field] {
+  cursor: text;
+  border-radius: 4px;
+  transition: background-color 120ms, box-shadow 120ms;
+}
+.pdr-preview [data-field]:hover {
+  background-color: color-mix(in srgb, var(--color-copper) 12%, transparent);
+}
+.pdr-preview .pdr-editing {
+  outline: none;
+  background-color: color-mix(in srgb, white 92%, transparent);
+  color: var(--color-ink);
+  box-shadow: 0 0 0 2px var(--color-copper);
+}

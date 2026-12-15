@@ -5,6 +5,7 @@ import { Skeleton } from '@propdocs/shared/ui/Feedback'
 
 import { useFill, useSiteContent } from '../api/site'
 import { PHOTOS } from '../lib/photos'
+import { editable } from '../lib/preview'
 import { RichText } from '../lib/rich'
 
 export function AboutPage() {
@@ -24,11 +25,11 @@ export function AboutPage() {
         <img src={about.hero.image || PHOTOS.HERO} alt="" className="absolute inset-0 -z-10 size-full object-cover" />
         <div className="absolute inset-0 -z-10 bg-gradient-to-r from-night via-night/85 to-night/30" aria-hidden />
         <div className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8 lg:py-32">
-          <p className="eyebrow text-copper">{about.hero.eyebrow}</p>
+          <p className="eyebrow text-copper"><span {...editable('eyebrow', about.hero.eyebrow)}>{about.hero.eyebrow}</span></p>
           <h1 className="mt-4 max-w-3xl font-display text-4xl leading-[1.08] font-semibold tracking-tight text-white sm:text-5xl">
-            {about.hero.headline}
+            <span {...editable('headline', about.hero.headline)}>{about.hero.headline}</span>
           </h1>
-          <p className="mt-5 max-w-2xl text-lg leading-8 text-white/75">{fill(about.hero.intro)}</p>
+          <p className="mt-5 max-w-2xl text-lg leading-8 text-white/75"><span {...editable('intro', about.hero.intro)}>{fill(about.hero.intro)}</span></p>
         </div>
       </section>
 
@@ -36,8 +37,8 @@ export function AboutPage() {
         <dl className="mx-auto grid max-w-7xl grid-cols-2 gap-px bg-line lg:grid-cols-4">
           {about.figures.items.map((f, i) => (
             <div key={`${i}-${f.label}`} className="bg-surface px-6 py-8 text-center">
-              <dt className="text-sm text-muted">{f.label}</dt>
-              <dd className="mt-1 font-display text-4xl font-semibold tracking-tight text-ink tabular">{fill(f.value)}</dd>
+              <dt className="text-sm text-muted"><span {...editable(`items.${i}.label`, f.label)}>{f.label}</span></dt>
+              <dd className="mt-1 font-display text-4xl font-semibold tracking-tight text-ink tabular"><span {...editable(`items.${i}.value`, f.value)}>{fill(f.value)}</span></dd>
             </div>
           ))}
         </dl>
@@ -47,7 +48,7 @@ export function AboutPage() {
         <div className="grid items-center gap-14 lg:grid-cols-2">
           <div>
             <p className="eyebrow text-copper">Our story</p>
-            <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">{about.story.title}</h2>
+            <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl"><span {...editable('title', about.story.title)}>{about.story.title}</span></h2>
             <RichText text={fill(about.story.body)} className="mt-6 text-lg leading-8 text-muted" />
           </div>
           <div className="overflow-hidden rounded-3xl shadow-pop">
@@ -58,13 +59,13 @@ export function AboutPage() {
 
       <section data-edit="about.values" className="bg-surface">
         <div className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
-          <h2 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">{about.values.title}</h2>
+          <h2 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl"><span {...editable('title', about.values.title)}>{about.values.title}</span></h2>
           <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {about.values.items.map((v, i) => (
               <article key={`${i}-${v.title}`} className="rounded-2xl bg-canvas p-6 shadow-card">
                 <BadgeCheck className="size-6 text-copper" aria-hidden />
-                <h3 className="mt-4 font-semibold text-ink">{v.title}</h3>
-                <p className="mt-2 text-sm leading-6 text-muted">{fill(v.body)}</p>
+                <h3 className="mt-4 font-semibold text-ink"><span {...editable(`items.${i}.title`, v.title)}>{v.title}</span></h3>
+                <p className="mt-2 text-sm leading-6 text-muted"><span {...editable(`items.${i}.body`, v.body)}>{fill(v.body)}</span></p>
               </article>
             ))}
           </div>

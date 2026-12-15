@@ -8,6 +8,7 @@ import { Skeleton } from '@propdocs/shared/ui/Feedback'
 import { useFacets } from '../api/hooks'
 import { useFill, useSiteContent } from '../api/site'
 import { photoFor } from '../lib/photos'
+import { editable } from '../lib/preview'
 
 /** Every market with its number of buildings; each opens the property search filtered to it. */
 export function MarketsPage() {
@@ -25,8 +26,8 @@ export function MarketsPage() {
     <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
       <div data-edit="home.markets" className="max-w-2xl">
         <p className="eyebrow text-copper">Markets</p>
-        <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-ink">{home?.markets.title ?? 'Where we operate'}</h1>
-        <p className="mt-3 text-lg leading-8 text-muted">{fill(home?.markets.intro)}</p>
+        <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-ink"><span {...editable('title', home?.markets.title)}>{home?.markets.title ?? 'Where we operate'}</span></h1>
+        <p className="mt-3 text-lg leading-8 text-muted"><span {...editable('intro', home?.markets.intro)}>{fill(home?.markets.intro)}</span></p>
       </div>
       <label className="relative mt-8 block max-w-sm">
         <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-subtle" aria-hidden />

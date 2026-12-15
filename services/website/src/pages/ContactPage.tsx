@@ -8,6 +8,7 @@ import { Button } from '@propdocs/shared/ui/Button'
 import { Input, Select } from '@propdocs/shared/ui/Form'
 
 import { useFill, useSiteContent } from '../api/site'
+import { editable } from '../lib/preview'
 
 const TOPICS = [
   { value: 'LEASING', label: 'Leasing space' },
@@ -57,8 +58,8 @@ export function ContactPage() {
     <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
       <div data-edit="contact.hero" className="max-w-2xl">
         <p className="eyebrow text-copper">Contact</p>
-        <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-ink sm:text-5xl">{copy?.hero.title}</h1>
-        <p className="mt-4 text-lg leading-8 text-muted">{fill(copy?.hero.intro)}</p>
+        <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-ink sm:text-5xl"><span {...editable('title', copy?.hero.title)}>{copy?.hero.title}</span></h1>
+        <p className="mt-4 text-lg leading-8 text-muted"><span {...editable('intro', copy?.hero.intro)}>{fill(copy?.hero.intro)}</span></p>
       </div>
 
       <div className="mt-12 grid gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">

@@ -19,6 +19,19 @@ const DEVICES = { desktop: { icon: Monitor, width: 'w-full', label: 'Computer' }
 type Device = keyof typeof DEVICES
 type Draft = SitePage['draft']
 
+/** A copy of ``obj`` with the value at ``path`` replaced (``items.2.title`` walks into lists). */
+function setPath(obj: unknown, path: string[], value: string): unknown {
+  if (path.length === 0) return value
+  const [head, ...rest] = path
+  if (Array.isArray(obj)) {
+    const copy = [...obj]
+    copy[Number(head)] = setPath(copy[Number(head)], rest, value)
+    return copy
+  }
+  const record = (obj ?? {}) as Record<string, unknown>
+  return { ...record, [head]: setPath(record[head], rest, value) }
+}
+
 function HistoryMenu({ pageId, onRestore }: { pageId: string; onRestore: (id: number) => void }) {
   const [open, setOpen] = useState(false)
   const revisions = useRevisions(pageId)
@@ -99,6 +112,18 @@ export function WebsiteEditorPage() {
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== WEBSITE_ORIGIN) return
       if (event.data?.type === 'pdr-site-preview-ready') sendPreview()
+      // Text typed straight into the preview: write it into that section of the page's draft.
+      if (event.data?.type === 'pdr-site-field') {
+        const [target, section] = String(event.data.target ?? '').split('.')
+        const field = String(event.data.field ?? '')
+        const source = pages.data?.find((p) => p.id === target)
+        if (!source || !section || !field || typeof event.data.value !== 'string') return
+        setDrafts((d) => {
+          const current = d[target] ?? source.draft
+          const next = setPath(current[section] as Record<string, unknown>, field.split('.'), event.data.value)
+          return { ...d, [target]: { ...current, [section]: next } as Draft }
+        })
+      }
       if (event.data?.type === 'pdr-site-edit') {
         const [target, section] = String(event.data.target ?? '').split('.')
         if (!pages.data?.some((p) => p.id === target)) return
@@ -186,7 +211,7 @@ export function WebsiteEditorPage() {
       <div className="flex min-w-0 flex-1 flex-col bg-canvas">
         <div className="flex items-center justify-between gap-3 border-b border-line bg-surface px-5 py-2">
           <p className="flex min-w-0 items-center gap-2 truncate text-xs text-muted">
-            <MousePointerClick className="size-4 shrink-0 text-primary" /> Click any outlined part of the page to edit it · {DeviceIcon.label} view
+            <MousePointerClick className="size-4 shrink-0 text-primary" /> Click a heading or sentence to type over it, Enter to keep it · click a section for photos and lists · {DeviceIcon.label} view
           </p>
           <div className="flex items-center gap-1">
             <HistoryMenu pageId={pageId} onRestore={(id) => action.mutate({ pageId, action: 'restore', revisionId: id }, { onSuccess: () => { forget(pageId); toast.push('ok', 'Version loaded into your draft', 'Review it, then publish.') } })} />

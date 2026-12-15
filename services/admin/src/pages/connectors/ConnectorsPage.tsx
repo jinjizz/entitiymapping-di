@@ -7,6 +7,7 @@ import { cx, formatNumber, formatRelative } from '@propdocs/shared/lib/format'
 import { Badge } from '@propdocs/shared/ui/Badge'
 import { Button } from '@propdocs/shared/ui/Button'
 import { Card } from '@propdocs/shared/ui/Card'
+import { SegmentedControl } from '@propdocs/shared/ui/Form'
 import { useToast } from '@propdocs/shared/ui/Toast'
 
 import type { ConnectionRow } from '../../api/platform'
@@ -30,23 +31,23 @@ function ConnectionCard({ row, expanded, onToggle }: { row: ConnectionRow; expan
   const Icon = KIND_ICON[row.kind] ?? KIND_ICON.LOCAL_FOLDER
   const location = row.config.site_url || row.config.folder_id || row.config.url || row.config.path || ''
   return (
-    <Card className="rounded-2xl">
-      <div className="flex flex-wrap items-center gap-4 px-5 py-4">
-        <span className="flex size-11 items-center justify-center rounded-xl bg-primary-soft text-primary">
-          <Icon className="size-5" />
+    <Card className="rounded-xl">
+      <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+        <span className="flex size-9 items-center justify-center rounded-lg bg-primary-soft text-primary">
+          <Icon className="size-4" />
         </span>
         <button type="button" onClick={onToggle} className="min-w-0 flex-1 text-left">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="font-medium text-ink">{row.name}</p>
+            <p className="text-sm font-medium text-ink">{row.name}</p>
             {status(row)}
           </div>
-          <p className="truncate text-sm text-muted">
+          <p className="truncate text-xs text-muted">
             {row.kind_name}
             {location && <span className="font-mono text-xs"> · {location}</span>}
           </p>
         </button>
         <div className="text-right">
-          <p className="text-lg font-medium text-ink tabular">{formatNumber(row.documents)}</p>
+          <p className="text-sm font-medium text-ink tabular">{formatNumber(row.documents)}</p>
           <p className="text-xs text-muted">documents</p>
         </div>
         {row.managed && row.id !== null && (
@@ -179,11 +180,12 @@ export function ConnectorsPage() {
   const adding = params.get('add') === '1'
   const setAdding = (value: boolean) => setParams(value ? { add: '1' } : {})
   const [open, setOpen] = useState<string>()
+  const view = params.get('view') === 'log' ? 'log' : 'sources'
   return (
     <>
       <PageHeader
-        title="Connectors"
-        description="Where documents come from. Add SharePoint, Google Drive, a network share or any MCP server; test it; switch it on. Every read goes through the connectors MCP service and is logged."
+        title="Connections"
+        description="Where documents come from: SharePoint, Google Drive, a network share or any MCP server. Every read is logged."
         actions={
           <>
             <Button
@@ -199,8 +201,11 @@ export function ConnectorsPage() {
           </>
         }
       />
-      <div className="space-y-6">
-        <div className="space-y-3">
+      <SegmentedControl<'sources' | 'log'> className="mb-4" value={view}
+        onChange={(v) => setParams(v === 'log' ? { view: 'log' } : {}, { replace: true })}
+        options={[{ value: 'sources', label: 'Sources', count: connections.data?.length }, { value: 'log', label: 'Read log' }]} />
+      {view === 'sources' ? (
+        <div className="max-w-5xl space-y-2">
           {connections.data?.map((row) => (
             <ConnectionCard
               key={row.name}
@@ -210,8 +215,7 @@ export function ConnectorsPage() {
             />
           ))}
         </div>
-        <CallLog />
-      </div>
+      ) : <CallLog />}
       {adding && (
         <AddConnector
           onClose={() => setAdding(false)}

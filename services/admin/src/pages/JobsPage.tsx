@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Pagination } from '@propdocs/shared/ui/Pagination'
 import { Play, RefreshCcw, Workflow } from 'lucide-react'
 
@@ -8,6 +9,7 @@ import type { Tone } from '@propdocs/shared/ui/Badge'
 import { Button } from '@propdocs/shared/ui/Button'
 import { Card, CardHeader } from '@propdocs/shared/ui/Card'
 import { EmptyState, ErrorState, ProgressBar, Skeleton } from '@propdocs/shared/ui/Feedback'
+import { SegmentedControl } from '@propdocs/shared/ui/Form'
 import { useToast } from '@propdocs/shared/ui/Toast'
 
 import { useAccess } from '../api/access'
@@ -37,6 +39,8 @@ export function JobsPage() {
   const start = useStartJob()
   const toast = useToast()
   const engine = system.data?.engine
+  const [params, setParams] = useSearchParams()
+  const view = params.get('view') === 'scheduled' ? 'scheduled' : 'engine'
 
   return (
     <>
@@ -44,16 +48,21 @@ export function JobsPage() {
         title="Runs"
         description={engine ? `Executed by the resolver engine (${engine.mode === 'WORKER' ? `${engine.workers.filter((w) => w.alive).length} worker(s) online` : 'inline in the API process'}). ${engine.sync_interval_seconds ? `Automatic sync every ${Math.round(engine.sync_interval_seconds / 60)} min.` : ''}` : 'Pipeline runs and their progress.'}
       />
-      <div className="mb-6 grid gap-4 md:grid-cols-3">
+      <SegmentedControl<'engine' | 'scheduled'> className="mb-4" value={view}
+        onChange={(v) => setParams(v === 'scheduled' ? { view: v } : {}, { replace: true })}
+        options={[{ value: 'engine', label: 'Engine jobs' }, { value: 'scheduled', label: 'Scheduled (Airflow)' }]} />
+      {view === 'scheduled' ? <PipelineRuns /> : (
+      <>
+      <div className="mb-4 grid gap-3 md:grid-cols-3">
         {JOB_KINDS.map(({ kind, title, description, icon: Icon }) => (
-          <Card key={kind} className="flex flex-col p-5">
-            <div className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded-lg bg-primary-soft text-primary"><Icon className="size-4" aria-hidden /></span>
+          <Card key={kind} className="flex items-start gap-3 p-4">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary"><Icon className="size-4" aria-hidden /></span>
+            <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-ink">{title}</p>
+              <p className="mt-0.5 text-xs leading-5 text-muted">{description}</p>
             </div>
-            <p className="mt-2 flex-1 text-sm text-muted">{description}</p>
             <Button
-              className="mt-4 self-start"
+              className="shrink-0"
               size="sm"
               variant={kind === 'PIPELINE' ? 'primary' : 'secondary'}
               disabled={start.isPending}
@@ -119,7 +128,8 @@ export function JobsPage() {
           </table>
         )}
       </Card>
-      <PipelineRuns />
+      </>
+      )}
     </>
   )
 }

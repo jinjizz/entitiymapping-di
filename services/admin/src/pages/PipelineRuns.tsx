@@ -53,7 +53,7 @@ export function PipelineRuns() {
   const current = pipelines.data?.items.find((p) => p.dag_id === dagId)
 
   return (
-    <Card className="mt-6">
+    <Card>
       <CardHeader
         title="Scheduled runs (Airflow)"
         description={current ? `${current.label}. ${current.paused ? 'Schedule paused: nothing new starts until you resume it.' : `Runs ${current.schedule ?? 'on its schedule'}.`}` : 'Loading the schedule…'}

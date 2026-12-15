@@ -43,7 +43,7 @@ export interface SiteContent {
 
 const PREVIEW_MESSAGE = 'pdr-site-preview'
 // Only the console may drive a preview. Draft content never travels through the public API.
-const ADMIN_ORIGINS = new Set(
+export const ADMIN_ORIGINS = new Set(
   (import.meta.env.VITE_ADMIN_ORIGINS ?? 'http://localhost:8081,http://127.0.0.1:8081,http://localhost:5174,http://127.0.0.1:5174')
     .split(',')
     .map((o: string) => o.trim()),

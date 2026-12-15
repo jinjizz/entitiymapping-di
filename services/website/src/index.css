@@ -20,8 +20,25 @@
   outline-offset: -2px;
   transition: outline-color 120ms;
 }
-.pdr-preview [data-edit]:hover {
+.pdr-preview [data-edit].pdr-hover {
   outline-color: var(--color-copper);
+}
+.pdr-preview [data-edit].pdr-selected {
+  outline: 3px solid var(--color-primary, #1f4e79);
+  outline-offset: -3px;
+}
+#pdr-name-tag {
+  position: fixed;
+  z-index: 2147483647;
+  padding: 3px 10px;
+  border-radius: 0 0 6px 0;
+  background: var(--color-copper);
+  color: white;
+  font: 600 12px/1.5 system-ui, sans-serif;
+  pointer-events: none;
+}
+#pdr-name-tag[hidden] {
+  display: none;
 }
 
 /* In-place editing inside the console's preview: a quiet hint on hover, a clear frame while typing. */

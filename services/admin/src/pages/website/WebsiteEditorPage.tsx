@@ -1,4 +1,4 @@
-import { Braces, History, Monitor, MousePointerClick, RotateCcw, Save, Send, Smartphone, Tablet, Undo2 } from 'lucide-react'
+import { ArrowLeft, Braces, History, LayoutList, Monitor, MousePointerClick, PanelsTopLeft, RotateCcw, Save, Send, Smartphone, Tablet, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { cx, formatRelative } from '@propdocs/shared/lib/format'
@@ -17,7 +17,19 @@ import { SectionForm } from './SectionForm'
 const WEBSITE_ORIGIN = new URL(WEBSITE_URL).origin
 const DEVICES = { desktop: { icon: Monitor, width: 'w-full', label: 'Computer' }, tablet: { icon: Tablet, width: 'w-[820px]', label: 'Tablet' }, phone: { icon: Smartphone, width: 'w-[390px]', label: 'Phone' } }
 type Device = keyof typeof DEVICES
+type View = 'visual' | 'list'
 type Draft = SitePage['draft']
+
+// The editor remembers how each person likes to work (view and device), like the rest of the console's pickers.
+const remember = <T extends string>(key: string, fallback: T, allowed: readonly T[]): T => {
+  try {
+    const value = localStorage.getItem(key) as T | null
+    return value && allowed.includes(value) ? value : fallback
+  } catch {
+    return fallback
+  }
+}
+const keep = (key: string, value: string) => { try { localStorage.setItem(key, value) } catch { /* private mode */ } }
 
 /** A copy of ``obj`` with the value at ``path`` replaced (``items.2.title`` walks into lists). */
 function setPath(obj: unknown, path: string[], value: string): unknown {
@@ -82,8 +94,12 @@ export function WebsiteEditorPage() {
   const toast = useToast()
   const [pageId, setPageId] = useState('home')
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
-  const [openSection, setOpenSection] = useState<string | null>('hero')
-  const [device, setDevice] = useState<Device>('desktop')
+  const [openSection, setOpenSection] = useState<string | null>(null)
+  const [device, setDeviceState] = useState<Device>(() => remember('pdr-editor-device', 'desktop', ['desktop', 'tablet', 'phone'] as const))
+  const [view, setViewState] = useState<View>(() => remember('pdr-editor-view', 'visual', ['visual', 'list'] as const))
+  const setDevice = (d: Device) => { setDeviceState(d); keep('pdr-editor-device', d) }
+  const setView = (v: View) => { setViewState(v); keep('pdr-editor-view', v) }
+  const scrollPreview = useRef(false)
   const [reviewing, setReviewing] = useState(false)
   const frame = useRef<HTMLIFrameElement>(null)
 
@@ -107,11 +123,21 @@ export function WebsiteEditorPage() {
   }, [allDrafts])
   useEffect(() => { sendPreview() }, [sendPreview])
 
+  // Tell the preview what each part is called (for the name tag) and which part is open here.
+  const labels = useMemo(() => Object.fromEntries((pages.data ?? []).flatMap((p) => p.sections.map((s) => [`${p.id}.${s.id}`, s.label]))), [pages.data])
+  const sendUi = useCallback(() => {
+    frame.current?.contentWindow?.postMessage({ type: 'pdr-site-ui', labels, selected: openSection ? `${pageId}.${openSection}` : null, scroll: scrollPreview.current }, WEBSITE_ORIGIN)
+    scrollPreview.current = false
+  }, [labels, openSection, pageId])
+  useEffect(() => { sendUi() }, [sendUi])
+  const pick = (sectionId: string | null) => { scrollPreview.current = true; setOpenSection(sectionId) }
+
   // The preview reports when it is ready, and which part was clicked: open that section here.
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== WEBSITE_ORIGIN) return
       if (event.data?.type === 'pdr-site-preview-ready') sendPreview()
+      if (event.data?.type === 'pdr-site-ui-ready') sendUi()
       // Text typed straight into the preview: write it into that section of the page's draft.
       if (event.data?.type === 'pdr-site-field') {
         const [target, section] = String(event.data.target ?? '').split('.')
@@ -134,7 +160,7 @@ export function WebsiteEditorPage() {
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [sendPreview, pages.data])
+  }, [sendPreview, sendUi, pages.data])
 
   useEffect(() => {
     if (!anyDirty) return
@@ -160,81 +186,114 @@ export function WebsiteEditorPage() {
   const pending = dirty || page.has_unpublished
   const errors = draftErrors(page, draft)
   const changed = new Set(changesFor(page, draft).map((c) => c.where.split(' → ')[0]))
-  const DeviceIcon = DEVICES[device]
+  const selected = page.sections.find((x) => x.id === openSection)
+  const sectionForm = (section: typeof page.sections[number], open: boolean, onToggle: () => void) => (
+    <SectionForm
+      key={section.id}
+      section={section}
+      value={draft[section.id] ?? {}}
+      open={open}
+      changed={changed.has(section.label)}
+      onToggle={onToggle}
+      onChange={(next) => setDrafts((d) => ({ ...d, [pageId]: { ...draft, [section.id]: next } }))}
+    />
+  )
 
   return (
-    <div className="flex h-full min-h-0">
-      <div className="flex w-[460px] shrink-0 flex-col border-r border-line bg-canvas">
-        <div className="border-b border-line bg-surface px-5 pt-4 pb-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-lg font-medium text-ink">{page.label}</h2>
-            {pending ? <Badge tone="warn" dot>Not published yet</Badge> : <Badge tone="ok" dot>Live · version {page.version}</Badge>}
-          </div>
-          <label className="mt-3 block">
-            <span className="sr-only">Page</span>
-            <select
-              value={pageId}
-              onChange={(e) => { setPageId(e.target.value); setOpenSection(pages.data?.find((p) => p.id === e.target.value)?.sections[0]?.id ?? null) }}
-              className="h-9 w-full rounded-lg bg-surface px-3 text-sm text-ink shadow-card-strong outline-none focus:ring-2 focus:ring-primary"
-            >
-              {pages.data.map((p) => (
-                <option key={p.id} value={p.id}>{p.label}{isDirty(p.id) ? ' · unsaved' : p.has_unpublished ? ' · draft' : ''}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
-          <Placeholders />
-          {page.sections.map((section) => (
-            <SectionForm
-              key={section.id}
-              section={section}
-              value={draft[section.id] ?? {}}
-              open={openSection === section.id}
-              changed={changed.has(section.label)}
-              onToggle={() => setOpenSection((s) => (s === section.id ? null : section.id))}
-              onChange={(next) => setDrafts((d) => ({ ...d, [pageId]: { ...draft, [section.id]: next } }))}
-            />
+    <div className="flex h-full min-h-0 flex-col">
+      {/* One bar for the whole editor: which page, how to view it, and what to do with the changes. */}
+      <div className="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-2.5">
+        <select
+          aria-label="Page"
+          value={pageId}
+          onChange={(e) => { setPageId(e.target.value); setOpenSection(null) }}
+          className="h-9 min-w-48 rounded-lg bg-surface px-3 text-sm font-medium text-ink shadow-card-strong outline-none focus:ring-2 focus:ring-primary"
+        >
+          {pages.data.map((p) => (
+            <option key={p.id} value={p.id}>{p.label}{isDirty(p.id) ? ' · unsaved' : p.has_unpublished ? ' · draft' : ''}</option>
+          ))}
+        </select>
+        {pending ? <Badge tone="warn" dot>Not published yet</Badge> : <Badge tone="ok" dot>Live · version {page.version}</Badge>}
+        <span className="flex-1" />
+        <div className="flex items-center rounded-full bg-canvas p-0.5" role="group" aria-label="View">
+          {([['visual', PanelsTopLeft, 'Visual'], ['list', LayoutList, 'List']] as const).map(([v, Icon, label]) => (
+            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
+              className={cx('inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium', view === v ? 'bg-surface text-ink shadow-card' : 'text-muted hover:text-ink')}>
+              <Icon className="size-3.5" /> {label}
+            </button>
           ))}
         </div>
-        <div className="flex items-center gap-2 border-t border-line bg-surface px-5 py-3">
-          <Button size="sm" icon={<Save className="size-4" />} disabled={!dirty || errors.length > 0} loading={action.isPending} onClick={() => saveDraft()}>Save draft</Button>
-          <Button size="sm" variant="ghost" icon={<Undo2 className="size-4" />} disabled={!pending} onClick={() => {
-            forget(pageId)
-            if (page.has_unpublished) action.mutate({ pageId, action: 'discard' }, { onSuccess: () => toast.push('ok', 'Back to the live version') })
-          }}>Undo all</Button>
-          <span className="flex-1" />
-          <Button size="sm" variant="brand" icon={<Send className="size-4" />} disabled={!pending} onClick={() => setReviewing(true)}>Review & publish</Button>
+        <div className="flex items-center gap-0.5">
+          {(Object.keys(DEVICES) as Device[]).map((d) => {
+            const Icon = DEVICES[d].icon
+            return (
+              <Button key={d} size="xs" variant={device === d ? 'secondary' : 'ghost'} aria-label={`${DEVICES[d].label} width`} aria-pressed={device === d} onClick={() => setDevice(d)}>
+                <Icon className="size-4" />
+              </Button>
+            )
+          })}
         </div>
+        <HistoryMenu pageId={pageId} onRestore={(id) => action.mutate({ pageId, action: 'restore', revisionId: id }, { onSuccess: () => { forget(pageId); toast.push('ok', 'Version loaded into your draft', 'Review it, then publish.') } })} />
+        <span className="h-6 w-px bg-line" aria-hidden />
+        <Button size="sm" variant="ghost" icon={<Undo2 className="size-4" />} disabled={!pending} onClick={() => {
+          forget(pageId)
+          if (page.has_unpublished) action.mutate({ pageId, action: 'discard' }, { onSuccess: () => toast.push('ok', 'Back to the live version') })
+        }}>Undo all</Button>
+        <Button size="sm" icon={<Save className="size-4" />} disabled={!dirty || errors.length > 0} loading={action.isPending} onClick={() => saveDraft()}>Save draft</Button>
+        <Button size="sm" variant="brand" icon={<Send className="size-4" />} disabled={!pending} onClick={() => setReviewing(true)}>Review & publish</Button>
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col bg-canvas">
-        <div className="flex items-center justify-between gap-3 border-b border-line bg-surface px-5 py-2">
-          <p className="flex min-w-0 items-center gap-2 truncate text-xs text-muted">
-            <MousePointerClick className="size-4 shrink-0 text-primary" /> Click a heading or sentence to type over it, Enter to keep it · click a section for photos and lists · {DeviceIcon.label} view
-          </p>
-          <div className="flex items-center gap-1">
-            <HistoryMenu pageId={pageId} onRestore={(id) => action.mutate({ pageId, action: 'restore', revisionId: id }, { onSuccess: () => { forget(pageId); toast.push('ok', 'Version loaded into your draft', 'Review it, then publish.') } })} />
-            {(Object.keys(DEVICES) as Device[]).map((d) => {
-              const Icon = DEVICES[d].icon
-              return (
-                <Button key={d} size="xs" variant={device === d ? 'secondary' : 'ghost'} aria-label={`${DEVICES[d].label} preview`} aria-pressed={device === d} onClick={() => setDevice(d)}>
-                  <Icon className="size-4" />
-                </Button>
-              )
-            })}
-          </div>
-        </div>
-        <div className="min-h-0 flex-1 overflow-auto p-5">
+      <div className="flex min-h-0 flex-1">
+        {/* The real page, like a document in a viewer. */}
+        <div className="min-w-0 flex-1 overflow-auto bg-canvas p-5">
           <iframe
             ref={frame}
             key={page.path}
             title="Website preview"
             src={`${WEBSITE_URL}${page.path}?preview=1`}
-            onLoad={sendPreview}
+            onLoad={() => { sendPreview(); sendUi() }}
             className={cx('mx-auto h-full max-w-full rounded-xl bg-surface shadow-pop transition-all', DEVICES[device].width)}
           />
         </div>
+
+        <aside className="flex w-[420px] shrink-0 flex-col border-l border-line bg-surface">
+          {view === 'visual' && selected ? (
+            <>
+              <div className="flex items-center gap-2 border-b border-line px-4 py-3">
+                <Button size="xs" variant="ghost" icon={<ArrowLeft className="size-4" />} onClick={() => pick(null)}>All parts</Button>
+                <span className="truncate text-sm font-medium text-ink">{selected.label}</span>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">{sectionForm(selected, true, () => pick(null))}</div>
+            </>
+          ) : view === 'visual' ? (
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+              <p className="flex items-start gap-2 text-sm text-ink-2">
+                <MousePointerClick className="mt-0.5 size-4 shrink-0 text-primary" />
+                <span>Point at a part of the page to see its name, click it to edit it here. Click a heading or sentence to type over it; Enter keeps it.</span>
+              </p>
+              <h3 className="mt-6 text-xs font-medium tracking-wide text-muted uppercase">Parts of this page</h3>
+              <ul className="mt-2 divide-y divide-line rounded-lg ring-1 ring-line">
+                {page.sections.map((section) => (
+                  <li key={section.id}>
+                    <button type="button" onClick={() => pick(section.id)} className="flex w-full items-center justify-between px-3 py-2.5 text-left text-sm text-ink hover:bg-hover">
+                      {section.label}
+                      {changed.has(section.label) && <span className="size-2 rounded-full bg-warn" aria-label="changed" />}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-6"><Placeholders /></div>
+            </div>
+          ) : (
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">
+              <Placeholders />
+              {page.sections.map((section) => sectionForm(section, openSection === section.id, () => pick(openSection === section.id ? null : section.id)))}
+            </div>
+          )}
+          {errors.length > 0 && (
+            <p className="border-t border-line bg-bad-soft px-4 py-2 text-xs text-bad">{errors.length} thing{errors.length > 1 ? 's' : ''} to fix before saving: {errors[0]}</p>
+          )}
+        </aside>
       </div>
       {reviewing && <ReviewDialog page={page} draft={draft} busy={action.isPending} onClose={() => setReviewing(false)} onPublish={publish} />}
     </div>

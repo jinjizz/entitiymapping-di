@@ -80,6 +80,18 @@ export function DocumentsTable({ data, loading, selectedId, onOpen, onPage, onPa
   return (
     <div className="overflow-hidden rounded-xl bg-surface shadow-card">
       {selected.size > 0 && <BulkBar ids={[...selected]} onDone={() => setSelected(new Set())} />}
+      {/* Page controls sit above the list, beside its filters. */}
+      {data && data.total > 0 && (
+        <Pagination
+          className="border-b border-line px-4 py-3"
+          page={data.page}
+          pageSize={data.page_size}
+          total={data.total}
+          onPage={onPage}
+          pageSizes={PAGE_SIZES}
+          onPageSize={onPageSize}
+        />
+      )}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="border-b border-line bg-canvas/60 text-left text-xs text-muted">
@@ -147,17 +159,6 @@ export function DocumentsTable({ data, loading, selectedId, onOpen, onPage, onPa
       </div>
       {data && rows.length === 0 && (
         <EmptyState icon={<FileSearch className="size-5" />} title={emptyTitle ?? 'No documents match these filters'} description="Adjust the filters or search." />
-      )}
-      {data && data.total > 0 && (
-        <Pagination
-          className="border-t border-line px-4 py-3"
-          page={data.page}
-          pageSize={data.page_size}
-          total={data.total}
-          onPage={onPage}
-          pageSizes={PAGE_SIZES}
-          onPageSize={onPageSize}
-        />
       )}
       {data && selected.size === 0 && data.total > 0 && (
         <p className="sr-only">{formatNumber(data.total)} documents</p>

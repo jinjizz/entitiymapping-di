@@ -38,6 +38,10 @@ export function AuditPage() {
         <ErrorState error={audit.error} onRetry={() => audit.refetch()} />
       ) : (
         <Card className="overflow-hidden">
+          {/* Page controls sit above the list, beside its filters. */}
+          {audit.data && audit.data.total > 0 && (
+            <Pagination className="border-b border-line px-5 py-3" page={audit.data.page} pageSize={audit.data.page_size} total={audit.data.total} onPage={setPage} />
+          )}
           <table className="w-full text-sm">
             <thead className="border-b border-line bg-canvas/60 text-left text-xs text-muted">
               <tr>
@@ -70,9 +74,6 @@ export function AuditPage() {
             </tbody>
           </table>
           {audit.data?.items.length === 0 && <EmptyState title="No audit entries match" />}
-          {audit.data && audit.data.total > 0 && (
-            <Pagination className="border-t border-line px-5 py-3" page={audit.data.page} pageSize={audit.data.page_size} total={audit.data.total} onPage={setPage} />
-          )}
         </Card>
       )}
       {openId !== null && <DocumentDrawer id={openId} onClose={() => setOpenId(null)} />}

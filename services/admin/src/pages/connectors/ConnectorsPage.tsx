@@ -127,6 +127,18 @@ function CallLog() {
         <Badge tone="info" dot>Live</Badge>
       </div>
       <div>
+        {/* Page controls sit above the list, beside its filters. */}
+      {calls.data && calls.data.total > 0 && (
+        <Pagination
+          className="border-b border-line px-5 py-3"
+          page={page}
+          pageSize={pageSize}
+          total={calls.data.total}
+          onPage={setPage}
+          pageSizes={[10, 25, 50]}
+          onPageSize={(size) => { setPageSize(size); setPage(1) }}
+        />
+      )}
         <table className="w-full text-sm">
           <thead className="bg-canvas text-left text-xs text-muted">
             <tr>
@@ -155,17 +167,6 @@ function CallLog() {
           </tbody>
         </table>
       </div>
-      {calls.data && calls.data.total > 0 && (
-        <Pagination
-          className="border-t border-line px-5 py-3"
-          page={page}
-          pageSize={pageSize}
-          total={calls.data.total}
-          onPage={setPage}
-          pageSizes={[10, 25, 50]}
-          onPageSize={(size) => { setPageSize(size); setPage(1) }}
-        />
-      )}
     </Card>
   )
 }

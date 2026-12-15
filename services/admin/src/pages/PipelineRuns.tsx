@@ -80,6 +80,11 @@ export function PipelineRuns() {
           options={(pipelines.data?.items ?? []).map((p) => ({ value: p.dag_id, label: p.dag_id === 'propdocs_pipeline' ? 'Document pipeline' : 'Weekly learning' }))}
         />
       </div>
+      {/* Page controls sit above the list, beside its filters. */}
+      {runs.data && runs.data.total > 0 && (
+        <Pagination className="border-b border-line px-5 py-3" page={page} pageSize={pageSize} total={runs.data.total}
+          onPage={setPage} pageSizes={[10, 20, 50]} onPageSize={(size) => { setPageSize(size); setPage(1) }} />
+      )}
       {runs.isError ? <div className="p-5"><ErrorState error={runs.error} onRetry={() => runs.refetch()} /></div>
         : !runs.data ? <div className="space-y-2 p-5">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-10" />)}</div>
           : runs.data.items.length === 0 ? <EmptyState title="No runs yet" description="The first scheduled run will show here." />
@@ -108,10 +113,6 @@ export function PipelineRuns() {
                 </tbody>
               </table>
             )}
-      {runs.data && runs.data.total > 0 && (
-        <Pagination className="border-t border-line px-5 py-3" page={page} pageSize={pageSize} total={runs.data.total}
-          onPage={setPage} pageSizes={[10, 20, 50]} onPageSize={(size) => { setPageSize(size); setPage(1) }} />
-      )}
     </Card>
   )
 }

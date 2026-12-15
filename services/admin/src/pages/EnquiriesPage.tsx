@@ -133,6 +133,19 @@ export function EnquiriesPage() {
       ) : (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
           <div>
+            {/* Page controls sit above the list, beside its filters. */}
+            <Pagination
+              className="mb-3"
+              page={page}
+              pageSize={pageSize}
+              total={query.data.total}
+              onPage={setPage}
+              pageSizes={PAGE_SIZES}
+              onPageSize={(size) => {
+                setPageSize(size)
+                setPage(1)
+              }}
+            />
             <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface shadow-card">
               {items.map((e) => (
                 <li key={e.id}>
@@ -154,18 +167,6 @@ export function EnquiriesPage() {
                 </li>
               ))}
             </ul>
-            <Pagination
-              className="mt-4"
-              page={page}
-              pageSize={pageSize}
-              total={query.data.total}
-              onPage={setPage}
-              pageSizes={PAGE_SIZES}
-              onPageSize={(size) => {
-                setPageSize(size)
-                setPage(1)
-              }}
-            />
           </div>
           {current && <Detail enquiry={current} canEdit={can('enquiries', 'write')} />}
         </div>

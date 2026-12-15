@@ -10,6 +10,7 @@ import { Card, CardHeader } from '@propdocs/shared/ui/Card'
 import { EmptyState, ErrorState, ProgressBar, Skeleton } from '@propdocs/shared/ui/Feedback'
 import { useToast } from '@propdocs/shared/ui/Toast'
 
+import { useAccess } from '../api/access'
 import { useJobs, useStartJob, useSystem } from '../api/hooks'
 import type { JobKind } from '../api/hooks'
 import { PageHeader } from '../layout/AppShell'
@@ -31,7 +32,8 @@ export function JobsPage() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
   const jobs = useJobs(page, pageSize)
-  const system = useSystem()
+  const { can } = useAccess()
+  const system = useSystem(can('platform'))
   const start = useStartJob()
   const toast = useToast()
   const engine = system.data?.engine
@@ -69,6 +71,18 @@ export function JobsPage() {
       </div>
       <Card>
         <CardHeader title="Engine work" description="Each job the engine ran, newest first. Progress updates live." />
+        {/* Page controls sit above the list, beside its filters. */}
+        {jobs.data && jobs.data.total > 0 && (
+          <Pagination
+            className="border-b border-line px-5 py-3"
+            page={page}
+            pageSize={pageSize}
+            total={jobs.data.total}
+            onPage={setPage}
+            pageSizes={[10, 20, 50]}
+            onPageSize={(size) => { setPageSize(size); setPage(1) }}
+          />
+        )}
         {jobs.isError ? (
           <div className="p-5"><ErrorState error={jobs.error} /></div>
         ) : !jobs.data ? (
@@ -103,17 +117,6 @@ export function JobsPage() {
               ))}
             </tbody>
           </table>
-        )}
-        {jobs.data && jobs.data.total > 0 && (
-          <Pagination
-            className="border-t border-line px-5 py-3"
-            page={page}
-            pageSize={pageSize}
-            total={jobs.data.total}
-            onPage={setPage}
-            pageSizes={[10, 20, 50]}
-            onPageSize={(size) => { setPageSize(size); setPage(1) }}
-          />
         )}
       </Card>
       <PipelineRuns />

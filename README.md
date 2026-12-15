@@ -366,7 +366,7 @@ docs/USER_JOURNEY.md         a guided end-to-end test of the platform, with expe
 docs/ARCHITECTURE.md         how it all works: diagrams, matching maths, orchestration, scale, limits
 docs/MCP_GUIDE.md            both MCP servers, how to add a tool or a repository, the security model
 docs/SWAP_GUIDE.md           each piece, its interface, and what you would replace it with
-site/                        the project page (static HTML), deployed to GitHub Pages by .github/workflows/pages.yml
+site/                        the project page (static HTML, a question-and-answer guide, no tracking), deployed to GitHub Pages by .github/workflows/pages.yml
 AGENTS.md                    working rules for anyone (person or agent) changing this repository
 ```
 

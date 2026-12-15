@@ -55,15 +55,17 @@ Three audiences use it, each with its own front door:
 The local stack turns on **one-click demo sign-in** (`PDR_DEMO_LOGIN=true` in `docker-compose.yml`). Open
 http://localhost:8081, pick a role and you are in: no passwords. Each card signs in as a fictional person:
 
-| Role | Signs in as | Lands on | Can use |
-|---|---|---|---|
-| Administrator | Alex Admin · `admin@northgate.example` | Overview | Everything, including sign-in, people, access keys and settings |
-| Documents manager | Dana Documents · `document.manager@northgate.example` | Overview | Sources, runs, matching settings, documents and the review queue |
-| Reviewer | Riley Reviewer · `reviewer@northgate.example` | Review queue | Approve, correct or discard uncertain matches; browse documents and buildings |
-| Website editor | Wren Website · `website.editor@northgate.example` | Website editor | Words and photos of the public site, and website enquiries |
+Three roles, nothing more:
 
-*Sign out* is at the bottom of the sidebar. Each role is enforced by the backend, not just hidden in the menu: a
-reviewer calling a website or settings route gets `403`. Every console page has **About this page** (top right),
+| Role | Signs in as | Can use |
+|---|---|---|
+| Administrator | Alex Admin | Everything, including the activity log, system status, sign-in, people, access keys and settings |
+| Documents team | Dana Documents | Review queue, documents, properties, connections, runs and matching (settings included) |
+| Website team | Wren Website | Properties (add, edit, hide, attach documents), the website editor and enquiries |
+
+*Sign out* is at the bottom of the sidebar. Each role is enforced by the backend, not just hidden in the menu: the
+Website team calling a matching route, or either team calling the activity log, gets `403`. Older `REVIEWER` and
+`VIEWER` accounts are migrated on start-up. Every console page has **About this page** (top right),
 and the **Help centre** lists every role and every page with what it is for and who can open it.
 
 > Demo sign-in is for local use only. Leave `PDR_DEMO_LOGIN` unset in any shared or production deployment;
@@ -152,26 +154,31 @@ npm run typecheck          # both web apps and the shared UI kit
 
 ## Demo walkthrough
 
-**As a reviewer** (sign in as *Reviewer*)
+**Start on the Overview** (any role): four headline numbers (listings with documents, share filed without a
+person, what waits on people, enquiries), a banner confirming nothing is public without approval, and tabs for the
+five-step process with counts, decisions per day, and recent activity.
+
+**As the documents team** (sign in as *Documents team*)
 
 1. Website: open `19726 10th St SE`. It shows "Documents are being prepared".
 2. Review queue (Focus): the brochure for that address was filed under `Google Drive - Marketing/Old` with no
    property code. Score 0.80, so it waits for a person. The PDF is beside the candidates; press `A` to approve.
 3. Refresh the website: the brochure is listed, verified, and opens.
-4. Batch mode: up to 50 per page, select all, approve or discard together.
-
-**As a documents manager** (sign out, then *Documents manager*)
-
+4. Batch mode: up to 50 per page, select all, approve or discard together. Each candidate building shows its
+   photo; point at its name for a card with the key facts and a link to the property.
 5. Runs: *Match again* looks at the open queue with learned aliases and copies of verified files.
-6. Matching: which matcher is live and how it did on unseen documents, *Retrain now*, data-quality checks and the
+6. Matching: *How it works* draws the decision (read, score, five ways out); which matcher is live and how it did on unseen documents, *Retrain now*, data-quality checks and the
    settings you can change. Then Airflow (http://localhost:8090) for the scheduled runs.
-7. Sources: test a connection, see every read it made, page by page.
+7. Connections: test a connection; the *Read log* tab shows every read it made, page by page.
 
-**As a website editor** (sign out, then *Website editor*)
+**As the website team** (sign out, then *Website team*)
 
-8. Website editor: click any outlined part of the preview to edit it, swap a photo, check the phone view,
+8. Properties: add a building, edit it, or hide it from the website. Open one to read its documents in a small
+   viewer, attach a suggested document with one click, or search for any other.
+9. Website editor: the page sits on the left like a document. Point at a part to see its name, click it to edit
+   only that part on the right, or type straight over a heading. Check the tablet and phone views,
    *Review & publish* to see before and after, then publish. *Versions* restores any earlier version.
-9. On the website, *Contact* (or *Request a tour* on a building) sends an enquiry; it appears in **Enquiries**,
+10. On the website, *Contact* (or *Request a tour* on a building) sends an enquiry; it appears in **Enquiries**,
    where it is marked contacted or closed with an internal note.
 
 **As an administrator**: Activity log, System status, and Settings (company sign-in, people and roles, access

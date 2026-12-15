@@ -172,7 +172,8 @@ export const PAGES: PageGuide[] = [
     path: '/help',
     title: 'Help centre',
     purpose: 'What each role can do and a short guide to every page.',
-    youCan: ['Read about your role', 'Find the right page for a task'],
+    youCan: ['Read about your role and the other two', 'Pick a page on the left to read its guide, tabs and tip',
+      'Search every guide, or show only the pages one role uses', 'Share a link to one page’s guide'],
     roles: ALL,
   },
 ]

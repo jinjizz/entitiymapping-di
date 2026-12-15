@@ -1,17 +1,17 @@
-import { ExternalLink, FileText, X } from 'lucide-react'
+import { ExternalLink, X } from 'lucide-react'
 import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 
 import type { Property } from '@propdocs/shared/api/types'
 import { Badge } from '@propdocs/shared/ui/Badge'
 import { Button, IconButton } from '@propdocs/shared/ui/Button'
-import { DocTypeIcon, docTypeLabel } from '@propdocs/shared/ui/DocType'
 import { ErrorState, Skeleton, Spinner } from '@propdocs/shared/ui/Feedback'
 import { useToast } from '@propdocs/shared/ui/Toast'
 
 import { useAssign } from '../../api/hooks'
-import { documentFileUrl, useProperty, usePropertyDocuments, useSuggestedDocuments } from '../../api/properties'
+import { useProperty, usePropertyDocuments, useSuggestedDocuments } from '../../api/properties'
 import { AttachDocument } from './AttachDocument'
+import { DocumentRow } from './DocumentRow'
 import { PropertyForm } from './PropertyForm'
 
 const WEBSITE_URL = import.meta.env.VITE_WEBSITE_URL ?? 'http://localhost:8080'
@@ -35,17 +35,9 @@ function Suggested({ propertyId }: { propertyId: number }) {
   return (
     <div className="rounded-xl bg-warn-soft/60 p-3">
       <p className="text-xs font-medium text-ink-2">Suggested for this building · waiting for a check</p>
-      <ul className="mt-2 space-y-1.5">
+      <ul className="mt-2 divide-y divide-line overflow-hidden rounded-lg shadow-card">
         {suggested.data.map((d) => (
-          <li key={d.id} className="flex items-center gap-3 rounded-lg bg-surface px-3 py-2 shadow-card">
-            <DocTypeIcon docType={d.doc_type} className="size-4 shrink-0 text-muted" />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm text-ink">{d.file_name}</p>
-              <p className="truncate text-xs text-subtle">{docTypeLabel(d.doc_type)} · {d.source_name}</p>
-            </div>
-            <a href={documentFileUrl(d.id)} target="_blank" rel="noreferrer" className="text-muted hover:text-primary" aria-label={`Open ${d.file_name}`}>
-              <FileText className="size-4" />
-            </a>
+          <DocumentRow key={d.id} doc={d} aside={
             <Button size="xs" variant="primary" loading={assign.isPending && assign.variables?.id === d.id}
               onClick={() => assign.mutate({ id: d.id, propertyId }, {
                 onSuccess: () => toast.push('ok', 'Document attached', d.file_name),
@@ -53,7 +45,7 @@ function Suggested({ propertyId }: { propertyId: number }) {
               })}>
               Attach
             </Button>
-          </li>
+          } />
         ))}
       </ul>
     </div>
@@ -70,25 +62,16 @@ function Documents({ propertyId }: { propertyId: number }) {
       {docs.data.length === 0 ? (
         <p className="rounded-xl bg-canvas px-4 py-5 text-center text-sm text-muted">No documents yet. Attach one below.</p>
       ) : (
-        <ul className="divide-y divide-line rounded-xl bg-surface shadow-card">
+        <ul className="divide-y divide-line overflow-hidden rounded-xl shadow-card">
           {docs.data.map((d) => (
-            <li key={d.id} className="flex items-center gap-3 px-3 py-2.5">
-              <DocTypeIcon docType={d.doc_type} className="size-4 shrink-0 text-muted" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm text-ink">{d.file_name}</p>
-                <p className="truncate text-xs text-subtle">{docTypeLabel(d.doc_type)} · {d.source_name} · {d.human_verified ? 'checked by a person' : 'matched automatically'}</p>
-              </div>
-              {d.is_published ? <Badge tone="ok">On website</Badge> : <Badge>Internal</Badge>}
-              <a href={documentFileUrl(d.id)} target="_blank" rel="noreferrer" className="text-muted hover:text-primary" aria-label={`Open ${d.file_name}`}>
-                <FileText className="size-4" />
-              </a>
-            </li>
+            <DocumentRow key={d.id} doc={d} detail={d.human_verified ? 'checked by a person' : 'matched automatically'}
+              aside={d.is_published ? <Badge tone="ok">On website</Badge> : <Badge>Internal</Badge>} />
           ))}
         </ul>
       )}
       <Suggested propertyId={propertyId} />
       <AttachDocument propertyId={propertyId} attached={attached} />
-      <p className="text-xs text-subtle">Only brochures, flyers, plans and photos go on the website. Leases and reports stay internal.</p>
+      <p className="text-xs text-subtle">Click a document to read it here. Only brochures, flyers, plans and photos go on the website; leases and reports stay internal.</p>
     </div>
   )
 }

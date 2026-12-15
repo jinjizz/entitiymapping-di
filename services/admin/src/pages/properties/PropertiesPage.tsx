@@ -1,4 +1,4 @@
-import { Building2, ChevronRight, Plus } from 'lucide-react'
+import { ChevronRight, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
@@ -11,6 +11,7 @@ import { SearchInput, SegmentedControl } from '@propdocs/shared/ui/Form'
 import { Pagination } from '@propdocs/shared/ui/Pagination'
 
 import { useCoverage, useMetrics } from '../../api/hooks'
+import { PropertyHoverCard, PropertyThumb } from '../../components/PropertyHoverCard'
 import { PageHeader } from '../../layout/AppShell'
 import { PropertyDrawer } from './PropertyDrawer'
 
@@ -50,12 +51,16 @@ export function PropertiesPage() {
         <ErrorState error={coverage.error} onRetry={() => coverage.refetch()} />
       ) : (
         <Card className="overflow-hidden">
+          {/* Page controls sit above the list, beside its filters. */}
+          {coverage.data && coverage.data.total > 0 && (
+            <Pagination className="border-b border-line px-5 py-3" page={coverage.data.page} pageSize={coverage.data.page_size} total={coverage.data.total} onPage={setPage} />
+          )}
           <ul className="divide-y divide-line">
             {!coverage.data && Array.from({ length: 8 }, (_, i) => <li key={i} className="px-5 py-4"><Skeleton className="h-5" /></li>)}
             {coverage.data?.items.map(({ property: p, published_documents, accepted_documents, pending_review }) => (
               <li key={p.id}>
                 <button type="button" onClick={() => show(String(p.id))} className="flex w-full items-center gap-4 px-5 py-3 text-left hover:bg-hover">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-canvas text-muted"><Building2 className="size-4" /></span>
+                  <PropertyHoverCard id={p.id} withLink={false}><PropertyThumb id={p.id} className="size-11" /></PropertyHoverCard>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium text-ink">{p.street_number} {p.street_name}</span>
                     <span className="block truncate text-xs text-muted">{p.city} · {formatNumber(p.building_sqft)} sq ft · <span className="font-mono">{p.property_code}</span></span>
@@ -74,9 +79,6 @@ export function PropertiesPage() {
             ))}
           </ul>
           {coverage.data?.items.length === 0 && <EmptyState title="No properties match" description="Try another address or add the property." />}
-          {coverage.data && coverage.data.total > 0 && (
-            <Pagination className="border-t border-line px-5 py-3" page={coverage.data.page} pageSize={coverage.data.page_size} total={coverage.data.total} onPage={setPage} />
-          )}
         </Card>
       )}
       {open && <PropertyDrawer id={openId} onClose={() => show(null)} onCreated={(id) => show(String(id))} />}

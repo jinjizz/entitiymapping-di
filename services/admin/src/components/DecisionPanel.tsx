@@ -1,5 +1,6 @@
 import { Check, ChevronDown, CircleCheck, Globe, Lock, Trash2, Undo2 } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import type { Candidate, DocumentDetail } from '@propdocs/shared/api/types'
 import { cx, formatDateTime, titleCase } from '@propdocs/shared/lib/format'
@@ -12,6 +13,7 @@ import { useToast } from '@propdocs/shared/ui/Toast'
 import { useAssign, useDiscard } from '../api/hooks'
 import { BandBadge, EvidenceList, evidenceLines, matchBand, WhyDetails } from './Evidence'
 import { Journey } from './Journey'
+import { PropertyHoverCard, PropertyThumb } from './PropertyHoverCard'
 import { PropertyPicker } from './PropertyPicker'
 
 const DISCARD_REASONS = ['Not a property document', 'Duplicate of another file', 'Wrong or outdated version', 'Unreadable']
@@ -23,12 +25,17 @@ function CandidateCard({
   return (
     <li className={cx('rounded-lg p-3 ring-1', assigned ? 'bg-ok-soft/60 ring-ok/30' : 'bg-surface ring-line')}>
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="flex items-center gap-2 text-sm font-medium text-ink">
-            <span className="text-xs text-subtle">#{candidate.rank}</span>
-            <span className="truncate">{candidate.address ?? 'Unknown property'}</span>
-          </p>
-          <p className="mt-0.5 font-mono text-[11px] text-muted">{candidate.property_code}</p>
+        <div className="flex min-w-0 items-center gap-3">
+          <PropertyThumb id={candidate.property_id} className="size-10" />
+          <div className="min-w-0">
+            <p className="flex items-center gap-2 text-sm font-medium text-ink">
+              <span className="text-xs text-subtle">#{candidate.rank}</span>
+              <PropertyHoverCard id={candidate.property_id}>
+                <Link to={`/properties?property=${candidate.property_id}`} className="truncate underline-offset-2 hover:underline">{candidate.address ?? 'Unknown property'}</Link>
+              </PropertyHoverCard>
+            </p>
+            <p className="mt-0.5 font-mono text-[11px] text-muted">{candidate.property_code}</p>
+          </div>
         </div>
         <BandBadge band={matchBand(candidate, others)} />
       </div>

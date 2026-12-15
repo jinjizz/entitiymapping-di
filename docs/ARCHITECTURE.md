@@ -254,7 +254,7 @@ One app, three roles, every page guarded on the server by area (`identity/roles.
 |---|---|---|
 | Overview | everyone | Four KPIs (listings with documents, share filed without a person, waiting for a person, enquiries), the publish invariant, and tabs for the five-step process, breakdowns and activity. Every figure is a count (`services/executive.py`) |
 | Review queue, Documents | admin, documents team | Decide uncertain matches; every document with its journey |
-| Properties | everyone | Add, edit or hide buildings; read, attach and see suggested documents |
+| Properties | everyone | Filter by state, city and document type present or missing; add, edit or hide buildings; read, attach and see suggested documents |
 | Connections, Runs, Matching | admin, documents team | Sources and their read log; engine jobs and the Airflow schedule; the matcher, its settings and calibration |
 | Website editor, Enquiries | admin, website team | Edit the public site like a document and publish; answer enquiries |
 | Activity log, Platform, Settings | admin | Every decision; every service's logo, purpose and health; sign-in, people and access keys |

@@ -202,15 +202,16 @@ bytes in MinIO, from which the backend streams PDFs.
 | Overview | everyone | Four KPIs (listings with documents, share filed without a person, waiting for a person, enquiries), the publish invariant, and tabs for the five-step process with a 14-day decision trend, breakdowns and activity |
 | Review queue | admin, documents team | Uncertain matches with the PDF, candidate buildings (photo and hover card) and the evidence in sentences |
 | Documents | admin, documents team | Every file with its status, journey and the buildings it may belong to |
-| Properties | everyone | Add, edit or hide buildings; read their documents in a small viewer; attach suggested documents |
+| Properties | everyone | Every building, filtered by state (no public documents, documents waiting, hidden), city, or a document type it has or is missing, and sorted by what needs attention; add, edit or hide; read documents in a small viewer; attach suggested ones |
 | Connections | admin, documents team | Sources with their status and test; *Read log* of every read |
 | Runs | admin, documents team | Engine jobs with live progress; the Airflow schedule page by page, run now, pause |
 | Matching | admin, documents team | *How it works* (the decision drawn out), the live matcher and retraining, settings, calibration |
 | Website editor, Enquiries | admin, website team | Edit and publish the public site; answer enquiries |
 | Activity log, Platform, Settings | admin | Every decision; every service with its logo, purpose and health; sign-in, people and access keys |
 
-Every page has **About this page** (what it is for, what you can do, its tabs, who uses it) and the **Help centre**
-lists every role and page. Lists are paged with the controls above them, multi-view pages use tabs kept in the
+Every page has **About this page** (what it is for, what you can do, its tabs, who uses it). The **Help centre** has two
+tabs: *Pages*, a searchable guide to every page shown beside the menu's list, and *Roles*, what each role can and
+cannot do. Lists are paged with the controls above them, multi-view pages use tabs kept in the
 address, the sidebar folds to icons (Ctrl+B), and Ctrl/⌘ K jumps anywhere.
 
 ## Platform features

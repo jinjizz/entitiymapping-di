@@ -62,11 +62,14 @@ property code, so only the address matched.
 
 ## 5. Properties and documents, both ways
 
-1. Open **Properties** and click **19726 10th St SE**. **Expect:** the brochure you approved, marked *On website*.
+1. Open **Properties**. **Expect:** chips with counts (No public documents, Documents waiting, Has public documents,
+   Hidden), each row showing the document types on file. Pick *Brochure* and *is missing it*. **Expect:** only
+   buildings without a brochure. Clear filters.
+2. Click **19726 10th St SE**. **Expect:** the brochure you approved, marked *On website*.
    Click it to read it in the small viewer inside the panel.
-2. Open a building that shows *2 waiting*. **Expect:** a *Suggested for this building* list; **Attach** files one with
+3. Click the *Documents waiting* chip and open a building. **Expect:** a *Suggested for this building* list; **Attach** files one with
    a person's approval. A lease attaches but stays *Internal*: only brochures, flyers, plans and photos go public.
-3. Click **Add property**, fill in an address, save. Untick **Show on the website** on a building and save.
+4. Click **Add property**, fill in an address, save. Untick **Show on the website** on a building and save.
    **Expect:** the hidden building disappears from the website search.
 
 ## 6. Connections and runs
@@ -106,6 +109,8 @@ Sign out and sign in as **Administrator**. **Expect:** everything, plus Activity
 4. **Matching → Retrain now:** the matcher learns from the decisions made so far and goes live only if it beats the
    current one on documents it has never seen. **Expect:** the review queue drops sharply (to about 35 in our runs)
    while the banner still reads *Nothing is public without approval*.
+5. **Help centre:** the *Pages* tab lists every page beside its guide; pick *Matching* and see its tabs and tip. The
+   role filter shows only the pages one role uses; the *Roles* tab shows the three role cards, yours highlighted.
 
 ## 10. Prove the rules hold
 

@@ -8,10 +8,10 @@ import { Badge } from '@propdocs/shared/ui/Badge'
 import { Card, DefinitionList } from '@propdocs/shared/ui/Card'
 import { DocTypeIcon, docTypeLabel } from '@propdocs/shared/ui/DocType'
 import { EmptyState, ErrorState, Skeleton } from '@propdocs/shared/ui/Feedback'
-import { PropertyVisual } from '@propdocs/shared/ui/PropertyVisual'
 
 import { documentUrl, useListing } from '../api/hooks'
 import { useSiteContent } from '../api/site'
+import { galleryFor } from '../lib/photos'
 import type { SiteContent } from '../api/site'
 import { NotFoundPage } from './NotFoundPage'
 
@@ -77,9 +77,28 @@ function Documents({ docs, copy }: { docs: PublishedDoc[]; copy?: SiteContent['p
 
 function Spec({ label, value }: { label: string; value: string }) {
   return (
-    <div className="px-5 py-4">
-      <p className="text-xs text-muted">{label}</p>
-      <p className="mt-1 text-xl font-semibold text-ink tabular">{value}</p>
+    <div className="px-6 py-5">
+      <p className="text-xs font-medium tracking-wide text-muted uppercase">{label}</p>
+      <p className="mt-1.5 font-display text-2xl font-semibold text-ink tabular">{value}</p>
+    </div>
+  )
+}
+
+function Gallery({ seed, title }: { seed: number; title: string }) {
+  const [main, ...rest] = galleryFor(seed)
+  return (
+    <div className="grid gap-3 sm:h-[26rem] sm:grid-cols-[2fr_1fr] sm:grid-rows-2 lg:h-[30rem]">
+      <div className="relative overflow-hidden rounded-2xl sm:row-span-2">
+        <img src={main} alt={`${title}, representative photo`} className="aspect-[16/10] w-full object-cover sm:aspect-auto sm:h-full" />
+        <span className="absolute bottom-3 left-3 rounded-full bg-night/70 px-3 py-1 text-xs font-medium text-white backdrop-blur">
+          Representative photography
+        </span>
+      </div>
+      {rest.map((src) => (
+        <div key={src} className="hidden overflow-hidden rounded-2xl sm:block">
+          <img src={src} alt="" loading="lazy" className="size-full object-cover" />
+        </div>
+      ))}
     </div>
   )
 }
@@ -91,13 +110,16 @@ function Loaded({ data }: { data: ListingDetail }) {
   const p = data.property
   const osm = `https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.long}#map=15/${p.lat}/${p.long}`
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
       <Link to="/" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink">
         <ArrowLeft className="size-4" aria-hidden /> All properties
       </Link>
       <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="eyebrow text-copper">{p.city} · Industrial</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-copper px-2.5 py-1 text-[11px] font-semibold tracking-wide text-white uppercase">For lease</span>
+            <p className="eyebrow text-copper">{p.city} · Industrial</p>
+          </div>
           <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
             {p.street_number} {p.street_name}
           </h1>
@@ -107,12 +129,15 @@ function Loaded({ data }: { data: ListingDetail }) {
         </div>
         <a
           href={`mailto:${contact?.email ?? ''}?subject=${encodeURIComponent(`Enquiry: ${p.property_code}`)}`}
-          className="inline-flex h-11 items-center gap-2 rounded-lg bg-night px-5 text-sm font-semibold text-white shadow-card hover:bg-night-3"
+          className="inline-flex h-12 items-center gap-2 rounded-full bg-night px-6 text-sm font-semibold text-white shadow-card transition hover:bg-night-3"
         >
           <Mail className="size-4" aria-hidden /> Request a tour
         </a>
       </div>
-      <div className="mt-8 grid grid-cols-2 divide-x divide-y divide-line overflow-hidden rounded-2xl bg-surface shadow-card sm:grid-cols-4 sm:divide-y-0">
+      <div className="mt-8">
+        <Gallery seed={p.id} title={`${p.street_number} ${p.street_name}`} />
+      </div>
+      <div className="mt-6 grid grid-cols-2 divide-x divide-y divide-line overflow-hidden rounded-2xl bg-surface shadow-card sm:grid-cols-4 sm:divide-y-0">
         <Spec label="Building area" value={`${formatNumber(p.building_sqft)} SF`} />
         <Spec label="Lot area" value={`${formatNumber(p.lot_sqft)} SF`} />
         <Spec label="Year built" value={String(p.year_built)} />
@@ -121,12 +146,9 @@ function Loaded({ data }: { data: ListingDetail }) {
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-8">
-          <div className="overflow-hidden rounded-2xl shadow-card">
-            <PropertyVisual seed={p.id} className="aspect-[16/8] w-full" />
-          </div>
           <Documents docs={data.documents} copy={site?.property.documents} />
         </div>
-        <aside className="space-y-6">
+        <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
           <Card className="rounded-2xl p-6">
             <h2 className="text-sm font-semibold text-ink">Property details</h2>
             <DefinitionList
@@ -182,7 +204,7 @@ export function PropertyPage() {
       <div className="mx-auto max-w-7xl space-y-6 px-4 py-12 sm:px-6 lg:px-8">
         <Skeleton className="h-4 w-28" />
         <Skeleton className="h-10 w-96 max-w-full" />
-        <Skeleton className="aspect-[16/8] w-full lg:w-2/3" />
+        <Skeleton className="aspect-[16/7] w-full" />
       </div>
     )
   }

@@ -11,17 +11,18 @@ import { Button } from '@propdocs/shared/ui/Button'
 import { EmptyState, ErrorState, Skeleton } from '@propdocs/shared/ui/Feedback'
 import { SearchInput } from '@propdocs/shared/ui/Form'
 import { Pagination } from '@propdocs/shared/ui/Pagination'
-import { PropertyVisual } from '@propdocs/shared/ui/PropertyVisual'
 
 import { PAGE_SIZE, useFacets, useListings } from '../api/hooks'
 import { useSiteContent } from '../api/site'
 import { FilterBar } from '../components/FilterBar'
 import { PropertyCard, PropertyCardSkeleton } from '../components/PropertyCard'
+import { PHOTOS, photoFor } from '../lib/photos'
 import { useListingParams } from '../lib/useListingParams'
 
 const SEARCH_DEBOUNCE_MS = 350
 const PILLAR_ICONS = [ShieldCheck, RefreshCw, Users]
 const QUICK_MARKETS = 4
+const MARKET_TILES = 6
 const STEPS = [
   { icon: FolderSync, title: 'Collected', body: 'From the shared drives where brokers and asset managers keep them.' },
   { icon: ScanSearch, title: 'Matched', body: 'Each file is read and matched to its building by code, parcel and address.' },
@@ -31,14 +32,24 @@ const STEPS = [
 
 const scrollToResults = () => document.getElementById('results')?.scrollIntoView({ behavior: 'smooth' })
 
-function FloatingStat({ icon, value, label, className }: { icon: ReactNode; value: string; label: string; className?: string }) {
+function HeroStat({ icon, value, label }: { icon: ReactNode; value: string; label: string }) {
   return (
-    <div className={`flex items-center gap-3 rounded-xl bg-surface/95 px-4 py-3 shadow-soft backdrop-blur ${className ?? ''}`}>
-      <span className="flex size-9 items-center justify-center rounded-lg bg-copper-soft text-copper-dark">{icon}</span>
+    <div className="flex items-center gap-3 px-5 py-4">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-copper ring-1 ring-white/15">{icon}</span>
       <div>
-        <p className="text-lg leading-tight font-semibold text-ink tabular">{value}</p>
-        <p className="text-xs text-muted">{label}</p>
+        <p className="text-xl leading-tight font-semibold text-white tabular">{value}</p>
+        <p className="text-xs text-white/65">{label}</p>
       </div>
+    </div>
+  )
+}
+
+function SectionHeading({ eyebrow, title, intro, align = 'left' }: { eyebrow: string; title?: string; intro?: string; align?: 'left' | 'center' }) {
+  return (
+    <div className={align === 'center' ? 'mx-auto max-w-2xl text-center' : 'max-w-2xl'}>
+      <p className="eyebrow text-copper">{eyebrow}</p>
+      <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">{title}</h2>
+      {intro && <p className="mt-3 text-lg leading-8 text-muted">{intro}</p>}
     </div>
   )
 }
@@ -70,26 +81,30 @@ export function HomePage() {
   const topMarkets = [...(facets.data?.cities ?? [])].sort((a, b) => b.count - a.count)
   return (
     <>
-      <section className="relative overflow-hidden border-b border-line bg-surface">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60rem_30rem_at_85%_-10%,var(--color-primary-soft),transparent_60%)]" aria-hidden />
-        <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-4 pt-14 pb-16 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:px-8 lg:pt-20 lg:pb-24">
-          <div>
+      <section className="relative isolate -mt-px overflow-hidden bg-night">
+        <img src={PHOTOS.HERO} alt="" className="absolute inset-0 -z-10 size-full object-cover" />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-night via-night/80 to-night/20" aria-hidden />
+        <div className="absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-t from-night/90 to-transparent" aria-hidden />
+        <div className="mx-auto max-w-7xl px-4 pt-20 pb-10 sm:px-6 lg:px-8 lg:pt-28">
+          <div className="max-w-2xl">
             {home ? (
               <>
-                <p className="eyebrow text-copper">{home.hero.eyebrow}</p>
-                <h1 className="mt-4 font-display text-4xl leading-[1.08] font-semibold tracking-tight text-ink sm:text-5xl lg:text-[3.5rem]">
+                <p className="eyebrow inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-white/90 ring-1 ring-white/15 backdrop-blur">
+                  <span className="size-1.5 rounded-full bg-copper" aria-hidden /> {home.hero.eyebrow}
+                </p>
+                <h1 className="mt-6 font-display text-4xl leading-[1.05] font-semibold tracking-tight text-white sm:text-5xl lg:text-6xl">
                   {home.hero.headline}
                 </h1>
-                <p className="mt-5 max-w-xl text-lg leading-8 text-muted">{home.hero.subhead}</p>
+                <p className="mt-5 max-w-xl text-lg leading-8 text-white/75">{home.hero.subhead}</p>
               </>
             ) : (
               <div className="space-y-4" aria-busy>
-                <Skeleton className="h-3 w-48" />
-                <Skeleton className="h-14 w-full" />
-                <Skeleton className="h-16 w-4/5" />
+                <Skeleton className="h-3 w-48 opacity-30" />
+                <Skeleton className="h-14 w-full opacity-30" />
+                <Skeleton className="h-16 w-4/5 opacity-30" />
               </div>
             )}
-            <form onSubmit={submit} className="mt-9 flex max-w-xl flex-col gap-2 rounded-2xl bg-surface p-2 shadow-soft sm:flex-row">
+            <form onSubmit={submit} className="mt-9 flex flex-col gap-2 rounded-2xl bg-surface p-2 shadow-pop sm:flex-row">
               <SearchInput
                 size="lg"
                 value={draft}
@@ -103,7 +118,7 @@ export function HomePage() {
               </Button>
             </form>
             <div className="mt-5 flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-subtle">Popular:</span>
+              <span className="text-white/60">Popular:</span>
               {topMarkets.slice(0, QUICK_MARKETS).map((c) => (
                 <button
                   key={c.city}
@@ -112,32 +127,25 @@ export function HomePage() {
                     update({ city: c.city })
                     scrollToResults()
                   }}
-                  className="rounded-full bg-canvas px-3 py-1 text-ink-2 shadow-card transition hover:text-copper-dark hover:ring-copper/40"
+                  className="rounded-full bg-white/10 px-3 py-1 text-white/90 ring-1 ring-white/20 backdrop-blur transition hover:bg-white hover:text-ink"
                 >
                   {c.city}
                 </button>
               ))}
             </div>
           </div>
-
-          <div className="relative hidden lg:block">
-            <div className="overflow-hidden rounded-3xl shadow-pop">
-              <PropertyVisual seed={7} className="aspect-[5/4] w-full" />
-            </div>
-            <FloatingStat
-              className="absolute -left-8 top-10"
+          <div className="mt-16 grid divide-y divide-white/10 rounded-2xl bg-white/5 ring-1 ring-white/10 backdrop-blur-md sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <HeroStat
               icon={<Building2 className="size-5" />}
               value={facets.data ? formatNumber(facets.data.properties) : '—'}
               label="Listed buildings"
             />
-            <FloatingStat
-              className="absolute -right-6 top-1/2"
+            <HeroStat
               icon={<MapPinned className="size-5" />}
               value={facets.data ? String(facets.data.cities.length) : '—'}
               label="Puget Sound markets"
             />
-            <FloatingStat
-              className="absolute bottom-8 left-10"
+            <HeroStat
               icon={<FileCheck2 className="size-5" />}
               value={facets.data ? formatNumber(facets.data.published_documents) : '—'}
               label="Verified documents"
@@ -146,19 +154,19 @@ export function HomePage() {
         </div>
       </section>
 
-      <section id="results" className="mx-auto max-w-7xl scroll-mt-24 px-4 py-14 sm:px-6 lg:px-8">
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+      <section id="results" className="mx-auto max-w-7xl scroll-mt-24 px-4 py-20 sm:px-6 lg:px-8">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="eyebrow text-copper">Availability</p>
-            <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight text-ink">Available properties</h2>
-            <p className="mt-1.5 text-sm text-muted" aria-live="polite">
+            <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">Available properties</h2>
+            <p className="mt-2 text-sm text-muted" aria-live="polite">
               {data ? `${formatNumber(data.total)} ${data.total === 1 ? 'property matches' : 'properties match'} your search` : 'Loading properties…'}
             </p>
           </div>
         </div>
         <FilterBar params={params} facets={facets.data} onChange={update} />
 
-        <div className="mt-6">
+        <div className="mt-8">
           {listings.isError ? (
             <ErrorState error={listings.error} onRetry={() => listings.refetch()} />
           ) : !data ? (
@@ -179,7 +187,7 @@ export function HomePage() {
                 {data.items.map((listing) => <PropertyCard key={listing.id} listing={listing} />)}
               </div>
               <Pagination
-                className="mt-10"
+                className="mt-12"
                 page={params.page}
                 pageSize={PAGE_SIZE}
                 total={data.total}
@@ -193,37 +201,47 @@ export function HomePage() {
         </div>
       </section>
 
-      <section id="approach" className="scroll-mt-20 border-y border-line bg-surface">
-        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
-          <div className="grid gap-12 lg:grid-cols-[1fr_1.4fr]">
-            <div>
-              <p className="eyebrow text-copper">Our approach</p>
-              <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">{home?.pillars.title}</h2>
+      <section id="approach" className="scroll-mt-20 bg-surface">
+        <div className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
+          <div className="grid items-center gap-14 lg:grid-cols-2">
+            <div className="relative">
+              <div className="overflow-hidden rounded-3xl shadow-pop">
+                <img src={PHOTOS.INTERIOR} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />
+              </div>
+              <div className="absolute -right-4 -bottom-6 hidden max-w-60 rounded-2xl bg-night p-5 text-white shadow-pop sm:block">
+                <BadgeCheck className="size-6 text-copper" aria-hidden />
+                <p className="mt-3 text-sm leading-6 text-white/80">Every document here was matched to its building and approved before it was published.</p>
+              </div>
             </div>
-            <div className="grid gap-5 sm:grid-cols-3">
-              {home?.pillars.items.map((item, i) => {
-                const Icon = PILLAR_ICONS[i % PILLAR_ICONS.length]
-                return (
-                  <div key={item.title} className="rounded-2xl bg-canvas p-6 shadow-card">
-                    <span className="flex size-10 items-center justify-center rounded-xl bg-surface text-copper shadow-card">
-                      <Icon className="size-5" aria-hidden />
-                    </span>
-                    <h3 className="mt-5 font-semibold text-ink">{item.title}</h3>
-                    <p className="mt-2 text-sm leading-6 text-muted">{item.body}</p>
-                  </div>
-                )
-              })}
+            <div>
+              <SectionHeading eyebrow="Our approach" title={home?.pillars.title} />
+              <ul className="mt-10 space-y-6">
+                {home?.pillars.items.map((item, i) => {
+                  const Icon = PILLAR_ICONS[i % PILLAR_ICONS.length]
+                  return (
+                    <li key={item.title} className="flex gap-4">
+                      <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-copper-soft text-copper-dark">
+                        <Icon className="size-5" aria-hidden />
+                      </span>
+                      <div>
+                        <h3 className="font-semibold text-ink">{item.title}</h3>
+                        <p className="mt-1 text-sm leading-6 text-muted">{item.body}</p>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
             </div>
           </div>
-          <ol className="mt-14 grid gap-px overflow-hidden rounded-2xl bg-line shadow-card sm:grid-cols-2 lg:grid-cols-4">
+          <ol className="mt-20 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {STEPS.map((step, i) => (
-              <li key={step.title} className="bg-surface p-6">
-                <div className="flex items-center gap-3">
-                  <span className="font-mono text-xs font-semibold text-subtle">0{i + 1}</span>
-                  <step.icon className="size-5 text-primary" aria-hidden />
+              <li key={step.title} className="relative rounded-2xl bg-canvas p-6 shadow-card">
+                <span className="font-display text-4xl font-semibold text-line-strong tabular">0{i + 1}</span>
+                <div className="mt-4 flex items-center gap-2">
+                  <step.icon className="size-5 text-copper" aria-hidden />
                   <span className="font-semibold text-ink">{step.title}</span>
                 </div>
-                <p className="mt-3 text-sm leading-6 text-muted">{step.body}</p>
+                <p className="mt-2 text-sm leading-6 text-muted">{step.body}</p>
               </li>
             ))}
           </ol>
@@ -231,16 +249,10 @@ export function HomePage() {
       </section>
 
       <section id="markets" className="scroll-mt-20">
-        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="eyebrow text-copper">Markets</p>
-              <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight text-ink">{home?.markets.title}</h2>
-              <p className="mt-2 max-w-2xl text-muted">{home?.markets.intro}</p>
-            </div>
-          </div>
-          <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            {topMarkets.map((c) => (
+        <div className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
+          <SectionHeading eyebrow="Markets" title={home?.markets.title} intro={home?.markets.intro} />
+          <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {topMarkets.slice(0, MARKET_TILES).map((c, i) => (
               <button
                 key={c.city}
                 type="button"
@@ -248,27 +260,50 @@ export function HomePage() {
                   update({ city: c.city })
                   scrollToResults()
                 }}
-                className="group rounded-xl bg-surface p-4 text-left shadow-card transition hover:-translate-y-0.5 hover:shadow-soft hover:ring-copper/40"
+                className="group relative isolate flex aspect-[16/10] flex-col justify-end overflow-hidden rounded-2xl p-6 text-left shadow-card"
               >
-                <p className="font-medium text-ink group-hover:text-copper-dark">{c.city}</p>
-                <p className="mt-1 text-xs text-muted tabular">{c.count} {c.count === 1 ? 'building' : 'buildings'}</p>
+                <img src={photoFor(i, 2)} alt="" loading="lazy" className="absolute inset-0 -z-10 size-full object-cover transition duration-700 group-hover:scale-105" />
+                <div className="absolute inset-0 -z-10 bg-gradient-to-t from-night/90 via-night/30 to-transparent" aria-hidden />
+                <p className="font-display text-2xl font-semibold text-white">{c.city}</p>
+                <p className="mt-1 flex items-center gap-1.5 text-sm text-white/75 tabular">
+                  {c.count} {c.count === 1 ? 'building' : 'buildings'}
+                  <ArrowRight className="size-4 transition group-hover:translate-x-1" aria-hidden />
+                </p>
               </button>
             ))}
           </div>
+          {topMarkets.length > MARKET_TILES && (
+            <div className="mt-6 flex flex-wrap gap-2">
+              {topMarkets.slice(MARKET_TILES).map((c) => (
+                <button
+                  key={c.city}
+                  type="button"
+                  onClick={() => {
+                    update({ city: c.city })
+                    scrollToResults()
+                  }}
+                  className="rounded-full bg-surface px-4 py-2 text-sm font-medium text-ink-2 shadow-card transition hover:text-copper-dark"
+                >
+                  {c.city} <span className="text-subtle tabular">· {c.count}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
-      <section className="px-4 pb-20 sm:px-6 lg:px-8">
-        <div className="relative mx-auto max-w-7xl overflow-hidden rounded-3xl bg-night px-8 py-14 sm:px-14">
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(40rem_20rem_at_100%_0%,rgb(192_97_43/0.35),transparent_60%)]" aria-hidden />
-          <div className="relative flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
+      <section className="px-4 pb-24 sm:px-6 lg:px-8">
+        <div className="relative isolate mx-auto max-w-7xl overflow-hidden rounded-3xl bg-night px-8 py-16 sm:px-14">
+          <img src={PHOTOS.CTA} alt="" loading="lazy" className="absolute inset-0 -z-10 size-full object-cover opacity-40" />
+          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-night via-night/85 to-night/40" aria-hidden />
+          <div className="flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
             <div className="max-w-2xl">
-              <h2 className="font-display text-3xl font-semibold tracking-tight text-white">{home?.cta.title}</h2>
-              <p className="mt-3 leading-7 text-white/70">{home?.cta.body}</p>
+              <h2 className="font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">{home?.cta.title}</h2>
+              <p className="mt-3 text-lg leading-8 text-white/75">{home?.cta.body}</p>
             </div>
             <Link
               to="/#contact"
-              className="inline-flex h-12 shrink-0 items-center gap-2 rounded-lg bg-copper px-6 font-semibold text-white shadow-card transition hover:bg-copper-dark"
+              className="inline-flex h-12 shrink-0 items-center gap-2 rounded-full bg-copper px-7 font-semibold text-white shadow-card transition hover:bg-copper-dark"
             >
               {home?.cta.button} <ArrowRight className="size-4" aria-hidden />
             </Link>

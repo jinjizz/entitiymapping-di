@@ -1,0 +1,14 @@
+Photo credits
+
+Photographs are illustrative and do not show the listed buildings.
+All are from Wikimedia Commons under the licences shown; resized and compressed.
+
+hero.jpg: "ZIPSA ZIP Vistalago free trade zone, Managua, aerial view.jpg" by AWARGENAL, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:ZIPSA_ZIP_Vistalago_free_trade_zone,_Managua,_aerial_view.jpg
+interior.jpg: "FEMA - 37526 - Florida Logisitics Response center.jpg" by Barry Bahler, Public domain, https://commons.wikimedia.org/wiki/File:FEMA_-_37526_-_Florida_Logisitics_Response_center.jpg
+cta.jpg: "Modern warehouse with pallet rack storage system.jpg" by Axisadman, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Modern_warehouse_with_pallet_rack_storage_system.jpg
+exterior-01.jpg: "Polígono Industrial de San Cibrao das Viñas-Rúa 06.jpg" by Tfeliz, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Pol%C3%ADgono_Industrial_de_San_Cibrao_das_Vi%C3%B1as-R%C3%BAa_06.jpg
+exterior-02.jpg: "Mango Park Industrial Area on Wingates Industrial Estate - geograph.org.uk - 2939289.jpg" by Ian Greig, CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:Mango_Park_Industrial_Area_on_Wingates_Industrial_Estate_-_geograph.org.uk_-_2939289.jpg
+exterior-03.jpg: "Polígono Industrial de San Cibrao das Viñas-Rúa 05.jpg" by Tfeliz, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Pol%C3%ADgono_Industrial_de_San_Cibrao_das_Vi%C3%B1as-R%C3%BAa_05.jpg
+exterior-04.jpg: "Gyurkamion, warehouse, 2017 Mór.jpg" by Globetrotter19, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Gyurkamion,_warehouse,_2017_M%C3%B3r.jpg
+exterior-05.jpg: "Latvia, Maxima Latvija warehouse (Krustkalni) WMID4763010.jpg" by AinarsM, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Latvia,_Maxima_Latvija_warehouse_(Krustkalni)_WMID4763010.jpg
+exterior-06.jpg: "ZIPSA ZIP Vistalago free trade zone, Managua, aerial view.jpg" by AWARGENAL, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:ZIPSA_ZIP_Vistalago_free_trade_zone,_Managua,_aerial_view.jpg

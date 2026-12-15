@@ -36,7 +36,7 @@ flowchart LR
     OS[(OpenSearch<br/>listing index)]
   end
   subgraph People
-    ADM[admin console<br/>reviewers, operators]
+    ADM[admin console<br/>administrator, documents team, website team]
     WEB[public website]
   end
   SP & GD & FS & MCP --> CON --> ENG
@@ -238,7 +238,29 @@ Reviewers are property managers, not data scientists. The review screen shows, f
 
 Scores, bits and thresholds are behind **Why this match**, for whoever tunes the matcher. A number on screen
 invites over-trust ("0.87 out of what?"); the reviewer's real question is whether the PDF belongs to the
-property. The machine ranks; the person confirms.
+property. The machine ranks; the person confirms. Each candidate shows the building's photo; pointing at its name
+opens a card with the key facts and a link to the property.
+
+The same decision can start from the other side. A property's panel lists its documents (each readable in a small
+viewer) and the waiting documents whose best candidate is this building; **Attach** files one through the same
+`review.assign()` path, so it counts as a person's approval and only public document types are published.
+
+## The console
+
+One app, three roles, every page guarded on the server by area (`identity/roles.py`) and described in plain words in
+`services/admin/src/help/knowledge.ts`, which feeds both *About this page* and the Help centre.
+
+| Page | Who | What it is for |
+|---|---|---|
+| Overview | everyone | Four KPIs (listings with documents, share filed without a person, waiting for a person, enquiries), the publish invariant, and tabs for the five-step process, breakdowns and activity. Every figure is a count (`services/executive.py`) |
+| Review queue, Documents | admin, documents team | Decide uncertain matches; every document with its journey |
+| Properties | everyone | Add, edit or hide buildings; read, attach and see suggested documents |
+| Connections, Runs, Matching | admin, documents team | Sources and their read log; engine jobs and the Airflow schedule; the matcher, its settings and calibration |
+| Website editor, Enquiries | admin, website team | Edit the public site like a document and publish; answer enquiries |
+| Activity log, Platform, Settings | admin | Every decision; every service's logo, purpose and health; sign-in, people and access keys |
+
+Conventions: lists are paged on the server with the controls above the list, pages with several views use tabs
+kept in the address (`?tab=`), and the sidebar folds to icons (Ctrl+B).
 
 ## Data quality
 
@@ -296,7 +318,7 @@ Three layers, each where it belongs:
 | Layer | Examples | Changed by | Where |
 |---|---|---|---|
 | Infrastructure and secrets | database URL, storage endpoint, service URLs, keys | platform team, at deploy | `PDR_*` environment variables (`libs/core/propdocs_core/config.py`); read-only in the console |
-| Behaviour | auto-publish and review thresholds, too-close margin, candidates shown, pages read, sync cadence | an administrator, any time | console → Matching; validated, logged, applied from the next job without a restart (`propdocs_core/runtime.py`) |
+| Behaviour | auto-publish and review thresholds, too-close margin, candidates shown, pages read, sync cadence, source and search timeouts, session length | an administrator or the documents team, any time | console → Matching → Settings; range-checked, logged, applied from the next job without a restart (`propdocs_core/runtime.py`, `TUNABLES`) |
 | Learned | match weights, the learned matcher's threshold | the training job | `MATCH_MODELS`, promoted only by champion/challenger |
 
 ## Security
@@ -323,7 +345,7 @@ Three layers, each where it belongs:
   | Runs | change | change | read |
   | Connections | change | change | none |
   | Website and enquiries | change | none | change |
-  | Activity log, system status, sign-in, people, access keys | change | none | none |
+  | Activity log, Platform page, sign-in, people, access keys | change | none | none |
 
   Three roles on purpose: one person who runs it, one team per side (documents in, website out). Accounts with a
   retired role (`REVIEWER`, `VIEWER`) are migrated on start-up by `propdocs_core.db.retire_old_roles`.
@@ -348,7 +370,8 @@ Three layers, each where it belongs:
 ## Observability
 
 - JSON logs from every Python service, one line per event; one line per connector call.
-- Engine heartbeats in `ENGINE_HEARTBEATS`, shown on the System page.
+- Engine heartbeats in `ENGINE_HEARTBEATS`, shown on the console's Platform page (Engine workers tab), next to the
+  live health of every service the platform runs on.
 - Job progress and structured results in `JOBS`; Airflow's run history and task logs on top.
 - Decisions in `AUDIT_LOG` with matcher and policy versions; configuration changes in `PLATFORM_EVENTS`.
 

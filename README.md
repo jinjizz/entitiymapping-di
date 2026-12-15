@@ -21,11 +21,15 @@ person in the loop for anything uncertain, and a full audit trail. Then it publi
 - [User journey](#user-journey)
 - [How it works](#how-it-works)
 - [Architecture](#architecture)
+- [The console](#the-console)
 - [Platform features](#platform-features)
+- [Security](#security)
 - [Matching](#matching)
 - [Data](#data)
-- [Development](#development)
+- [Configuration](#configuration)
+- [Development and tests](#development-and-tests)
 - [Repository layout](#repository-layout)
+- [Honest limits](#honest-limits)
 - [Path to production](#path-to-production)
 
 ## The problem
@@ -160,6 +164,24 @@ bytes in MinIO, from which the backend streams PDFs.
 | `minio` | MinIO (S3 API) | Original document bytes, stored once per sha256. The API streams PDFs from it. |
 | `opensearch` | `opensearchproject/opensearch:2.19.1` | Typo-tolerant listing index (a rebuildable projection of Postgres). |
 
+## The console
+
+| Page | Who | What it does |
+|---|---|---|
+| Overview | everyone | Four KPIs (listings with documents, share filed without a person, waiting for a person, enquiries), the publish invariant, and tabs for the five-step process with a 14-day decision trend, breakdowns and activity |
+| Review queue | admin, documents team | Uncertain matches with the PDF, candidate buildings (photo and hover card) and the evidence in sentences |
+| Documents | admin, documents team | Every file with its status, journey and the buildings it may belong to |
+| Properties | everyone | Add, edit or hide buildings; read their documents in a small viewer; attach suggested documents |
+| Connections | admin, documents team | Sources with their status and test; *Read log* of every read |
+| Runs | admin, documents team | Engine jobs with live progress; the Airflow schedule page by page, run now, pause |
+| Matching | admin, documents team | *How it works* (the decision drawn out), the live matcher and retraining, settings, calibration |
+| Website editor, Enquiries | admin, website team | Edit and publish the public site; answer enquiries |
+| Activity log, Platform, Settings | admin | Every decision; every service with its logo, purpose and health; sign-in, people and access keys |
+
+Every page has **About this page** (what it is for, what you can do, its tabs, who uses it) and the **Help centre**
+lists every role and page. Lists are paged with the controls above them, multi-view pages use tabs kept in the
+address, the sidebar folds to icons (Ctrl+B), and Ctrl/⌘ K jumps anywhere.
+
 ## Platform features
 
 - **Single sign-on, no broker:** Microsoft Entra ID and Google Workspace over OpenID Connect (authorization code +
@@ -175,17 +197,18 @@ bytes in MinIO, from which the backend streams PDFs.
 - **SharePoint and Google Drive MCP servers:** each provider also runs as its own MCP server
   (`docker compose --profile cloud up sharepoint-mcp gdrive-mcp`, ports 8301 / 8302), so a client can keep
   repository credentials inside their own network and connect PropDocs to it as "Any MCP server".
-- **Platform MCP server:** `http://localhost:8000/platform/mcp` (streamable HTTP, Bearer token from Settings → MCP
-  access). Read-only tools: `platform_health`, `search_properties`, `property_documents`, `review_queue`,
+- **Platform MCP server:** `http://localhost:8000/platform/mcp` (streamable HTTP, Bearer key from Settings → Access
+  keys for AI tools). Read-only tools: `platform_health`, `search_properties`, `property_documents`, `review_queue`,
   `explain_document`. Point Claude or any MCP client at it; it can look and explain, never approve or publish.
   How to add a tool, a repository or your own MCP server: [`docs/MCP_GUIDE.md`](docs/MCP_GUIDE.md), with
   copy-ready templates in [`templates/mcp/`](templates/mcp/).
 - **Roles:** administrator, documents team and website team. The backend checks the role on every console route,
   by area (documents, properties, matching, runs, connections, website, enquiries, platform) and by read or change.
 - **Website editor:** every page of the public site (home, about, contact, building pages, contact details,
-  footer and an optional announcement bar): plain text, rich text (bold, italic, links), photos from an approved
-  library, and lists you can add to, remove from and reorder. Click-to-edit preview at computer, tablet and phone
-  size; `{buildings}`, `{markets}`, `{documents}`, `{phone}` and `{email}` fill in live figures. Drafts, a
+  footer and an optional announcement bar). The live page sits on the left like a document: point at a part to see
+  its name, click it to edit only that part on the right, or type straight over a heading. Plain text, rich text,
+  photos from an approved library, and lists you can add to, remove from and reorder; computer, tablet and phone
+  previews; `{buildings}`, `{markets}`, `{documents}`, `{phone}` and `{email}` fill in live figures. Drafts, a
   before-and-after review, publish, and restore any earlier version. Layout and brand stay fixed by design.
 - **Enquiries:** the website's contact form posts to `/api/listings/enquiries` (validated, rate-limited per
   visitor, with a hidden field that drops bot submissions). Staff work them as New → Contacted → Closed.
@@ -193,6 +216,19 @@ bytes in MinIO, from which the backend streams PDFs.
   settings history and source reads are served a page at a time with a total; the page controls sit above each list.
 - **Settings without a deploy:** thresholds, timings and session length are editable in *Matching → Settings*, range
   checked and recorded; infrastructure values are shown read-only.
+
+## Security
+
+- **Publishing is a hard rule.** Only a calibrated match or a person's approval publishes, and only public document
+  types (brochures, flyers, plans, photos). Monitored as a hard zero on the Overview and in the quality gate.
+- **Roles on the server.** Every console router has an area guard; hiding a page is a convenience, not the control.
+- **Sources are read-only and isolated.** Only `connectors` holds repository credentials; both MCP servers expose
+  read-only tools only, enforced by contract tests. Remote MCP URLs pass an egress guard.
+- **Secrets** are encrypted at rest (`propdocs_core.crypto`) and never returned to the browser.
+- **The public origin cannot reach admin routes:** the website's nginx forwards `/api/listings/*` only. Enquiries
+  are validated, rate-limited per visitor and screened with a honeypot field.
+- **Audit:** every document decision in `AUDIT_LOG` (with matcher and policy versions), every configuration change
+  in `PLATFORM_EVENTS`, every source read in `CONNECTOR_CALLS`.
 
 ## Matching
 
@@ -235,7 +271,25 @@ split and checked on a 20% held-out split. On the synthetic set it reaches 100% 
 
   The hidden ground truth lets the engine be measured, not just demoed.
 
-## Development
+## Configuration
+
+Infrastructure settings are environment variables named `PDR_<NAME>` (`libs/core/propdocs_core/config.py`). The
+ones that matter most:
+
+| Variable | Purpose |
+|---|---|
+| `PDR_DATABASE_URL` | Postgres in Docker; SQLite when unset for local development |
+| `PDR_SECRET_KEY` | Encrypts stored secrets and signs sessions; **must** be a random value outside the demo |
+| `PDR_DEMO_LOGIN` | One-click demo accounts; local only |
+| `PDR_SESSION_COOKIE_SECURE` | `true` behind HTTPS |
+| `PDR_SCHEDULER` | `airflow` or the engine's built-in timer |
+| `PDR_OBJECT_STORE`, `PDR_S3_*` | `s3` (MinIO or any S3 API), `local` (a folder) or `none` |
+| `PDR_FORCE_RESEED` | `1` rebuilds the demo data on the next `bootstrap` |
+
+Behaviour people may change at run time (thresholds, timings, session length) lives in `TUNABLES`
+(`libs/core/propdocs_core/runtime.py`) and is edited in *Matching → Settings*, range-checked and recorded.
+
+## Development and tests
 
 **Without Docker:** Python 3.11 and Node 22. Uses SQLite, SQL search and in-process jobs; same code, different settings.
 
@@ -251,6 +305,10 @@ python -m pytest -q        # every Python test, from the repository root
 ruff check .               # lint
 npm run typecheck          # both web apps and the shared UI kit
 ```
+
+The test suite (100+ tests) seeds the synthetic corpus and drives the real API: the pipeline end to end, the
+publish invariant, review and properties flows, roles and area guards, MCP read-only contracts, Airflow paging, the
+Overview KPIs, sign-in and the website editor. For a manual pass, follow [docs/USER_JOURNEY.md](docs/USER_JOURNEY.md).
 
 ## Repository layout
 
@@ -279,6 +337,14 @@ docs/SWAP_GUIDE.md           each piece, its interface, and what you would repla
 site/                        the project page (static HTML), deployed to GitHub Pages by .github/workflows/pages.yml
 AGENTS.md                    working rules for anyone (person or agent) changing this repository
 ```
+
+## Honest limits
+
+- The document corpus and its labels are synthetic. Precision has to be measured on real reviewer decisions, which
+  the system is built to collect; the numbers here are calibration, not a result.
+- Scans without a text layer wait for a person until OCR is added.
+- Airflow runs as one container in demo mode; its own UI does not ask for a password.
+- Schema changes are additive-only; there is no migration history yet.
 
 ## Path to production
 

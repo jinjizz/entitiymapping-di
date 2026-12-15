@@ -12,7 +12,7 @@ source and runs on your own infrastructure.
 | **Matcher** | Decides which property a document belongs to | Text extraction + blocking, then the rule scorer or a trained Fellegi-Sunter model (one live, promoted by champion/challenger on held-out documents) | Your property master (Yardi/MRI/listings DB) as the target list; OCR (ocrmypdf, Textract, Azure DI) for scans; Splink or another model behind the same `score(doc, top_k)` | `PROPERTIES` table, `extract_pdf()`, `Scorer` / `ProbabilisticScorer` + `route()` (`propdocs_engine/matching`); `MATCH_MODELS` registry; thresholds in the console | Days; thresholds are a console change |
 | **Review** | A person confirms or corrects anything not certain | Admin console queue, every decision in the audit log | Your team's existing approval step, or keep the console | `POST /api/admin/documents/{id}/assign` and `/discard`; `AUDIT_LOG` table | Hours to keep, days to embed elsewhere |
 | **Publish** | Puts approved public documents on the listing | Accepted + public doc type only; listings site reads a read-only API | Your existing website calls the same API or reads the `ASSIGNMENTS` table; your own policy (e.g. four-eyes for leases) | `PUBLIC_DOC_TYPES`, `refresh_publication` (`libs/core/propdocs_core/publish.py`); `GET /api/listings/*` | Hours |
-| **Auth** | Who may review, and who did what | Built-in OIDC sign-in with Entra ID or Google Workspace (PKCE, JWKS-verified id_token, tenant check); every decision records the signed-in person. An open demo mode uses a reviewer name instead | Okta, Auth0 or any OIDC directory: add a provider beside `identity/providers.py`; or an SSO proxy in front | `identity/` in the backend (`oidc.py`, `providers.py`, `session.py`); `USERS` table | Hours for another OIDC directory |
+| **Auth** | Who may review, and who did what | Built-in OIDC sign-in with Entra ID or Google Workspace (PKCE, JWKS-verified id_token, tenant check); every decision records the signed-in person. Local demo sign-in offers one account per role instead | Okta, Auth0 or any OIDC directory: add a provider beside `identity/providers.py`; or an SSO proxy in front | `identity/` in the backend (`oidc.py`, `providers.py`, `session.py`); `USERS` table | Hours for another OIDC directory |
 
 ## Plumbing underneath (standard parts, replace freely)
 
@@ -26,7 +26,7 @@ source and runs on your own infrastructure.
 
 **Already pluggable from the console:** sign-in (Entra ID or Google Workspace, Settings → Single sign-on), document
 sources (SharePoint, Drive, any MCP server, a network share: Connectors), and machine access for your own agents
-(Settings → MCP access, read-only tokens). None of these needs a code change or a redeploy.
+(Settings → Access keys for AI tools, read-only). None of these needs a code change or a redeploy.
 
 **What stays yours regardless:** the audit log (who approved what, when, and why), the ground truth built by
 reviewers, and the rule that nothing reaches the public site without a calibrated match or a human approval.

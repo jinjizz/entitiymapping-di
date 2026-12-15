@@ -5,14 +5,21 @@ jobs for the engine and calls the search service. It never runs pipeline code.
 
 - `routes/listings.py`: `/api/listings/*`, the only routes the public website can reach
 - `routes/admin_documents.py`: documents, review decisions (assign, discard, bulk), document files
-- `routes/admin_ops.py`: metrics, evaluation, settings, sources, coverage, audit, jobs, system status
-- `routes/admin_connections.py`: connectors: catalog, create, test, switch on, discover an MCP server, call log
-- `routes/admin_platform.py`: single sign-on setup, access mode, people, MCP access tokens, change log
+- `routes/admin_ops.py`: metrics, the Overview KPIs (`/overview`), evaluation, sources, coverage, jobs; the activity log
+  (`/audit`) and platform status (`/system`) are administrator-only
+- `routes/admin_properties.py`: add, edit and hide properties; a property's documents and suggested documents
+- `routes/admin_matching.py`: the live matcher, retraining, data quality and the runtime settings (`TUNABLES`)
+- `routes/admin_pipeline.py`: the Airflow schedules through Airflow's REST API: runs page by page, steps, run now, pause
+- `routes/admin_connections.py`: connections: catalog, create, test, switch on, discover an MCP server, read log
+- `routes/admin_platform.py`: single sign-on setup, access mode, people, access keys for AI tools, change log
+- `routes/enquiries.py`: website enquiries (public submit, staff workflow)
+- `routes/internal.py`: the service-token API Airflow uses to queue engine jobs
 - `routes/auth.py` and `identity/`: OIDC sign-in with Entra ID or Google (PKCE, JWKS-verified id_token), sessions
 - `routes/site_content.py` and `site/`: the website editor (draft, publish, history, restore)
 - `platform_mcp/`: the read-only platform MCP server at `/platform/mcp` (see `docs/MCP_GUIDE.md`)
 - `search/`: listing search through the search service, with SQL fallback (`X-Search-Backend` header says which)
-- `services/`: queries, review decisions, metrics, evaluation
+- `services/`: queries, review decisions, metrics, the Overview KPIs (`executive.py`), evaluation
+- `identity/roles.py`: the three roles and the area guard every console router is mounted with
 - `cli/evaluate.py`: offline evaluation against the hidden ground truth
 
 Run locally: `uvicorn propdocs_api.main:APP --port 8000` (from the repo root). Container: `services/backend/Dockerfile`.

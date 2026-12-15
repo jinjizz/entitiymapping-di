@@ -39,7 +39,7 @@ flowchart LR
 
 ## Connect Claude in one minute
 
-1. Console → **Settings → MCP access** → create a token (shown once, stored only as a hash).
+1. Console → **Settings → Access keys for AI tools** → create a key (shown once, stored only as a hash).
 2. Add the server:
 
 ```bash

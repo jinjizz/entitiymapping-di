@@ -1,9 +1,11 @@
-import { FlaskConical } from 'lucide-react'
+import { ArrowRight, FileText, FlaskConical, Scale } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
 
-import { formatPercent, titleCase } from '@propdocs/shared/lib/format'
+import { cx, formatPercent, titleCase } from '@propdocs/shared/lib/format'
 import { Badge } from '@propdocs/shared/ui/Badge'
 import { Card, CardBody, CardHeader, Stat } from '@propdocs/shared/ui/Card'
 import { EmptyState, ErrorState, Skeleton } from '@propdocs/shared/ui/Feedback'
+import { SegmentedControl } from '@propdocs/shared/ui/Form'
 
 import { useEvaluation } from '../api/hooks'
 import { useMatchers } from '../api/matching'
@@ -13,13 +15,48 @@ import { MatcherCard } from './model/MatcherCard'
 import { QualityCard } from './model/QualityCard'
 import { SettingsCard } from './model/SettingsCard'
 
-const ROUTING = [
-  { band: 'Score ≥ auto threshold, clear winner', route: 'Auto-accepted (published if public type)', tone: 'ok' as const },
-  { band: 'Between review and auto thresholds', route: 'Human review queue', tone: 'warn' as const },
-  { band: 'Top two within ambiguity margin', route: 'Human review queue', tone: 'warn' as const },
-  { band: 'Two exclusive docs on one property', route: 'Conflict (lease succession auto-resolved)', tone: 'bad' as const },
-  { band: 'Below review threshold', route: 'Rejected, kept for audit', tone: 'neutral' as const },
+// Every scored document leaves by exactly one of these doors (evaluated server-side, in this order).
+const OUTCOMES = [
+  { when: 'Confident, clear winner', then: 'Filed automatically', detail: 'goes on the website if it is a public type', tone: 'ok' as const },
+  { when: 'Likely, but not sure enough', then: 'A person checks', detail: 'between the review and auto thresholds', tone: 'warn' as const },
+  { when: 'Two buildings nearly tie', then: 'A person checks', detail: 'top two within the ambiguity margin', tone: 'warn' as const },
+  { when: 'Two leases claim one building', then: 'Conflict', detail: 'a newer lease replaces the old one on its own', tone: 'bad' as const },
+  { when: 'No good match', then: 'Set aside', detail: 'below the review threshold, kept for the record', tone: 'neutral' as const },
 ]
+const TONE_RING = { ok: 'ring-ok/30 bg-ok-soft/50', warn: 'ring-warn/30 bg-warn-soft/50', bad: 'ring-bad/30 bg-bad-soft/50', neutral: 'ring-line bg-canvas' }
+
+type Tab = 'how' | 'settings' | 'calibration'
+
+/** The engine as a picture: what it reads, how it scores, and the five ways a document can leave. */
+function DecisionFlow() {
+  return (
+    <Card>
+      <CardHeader title="How a document is decided" description="Every document goes through the same three steps, every run." />
+      <CardBody className="grid items-start gap-3 lg:grid-cols-[1fr_auto_1fr_auto_1.6fr]">
+        <div className="rounded-xl bg-canvas p-4 ring-1 ring-line">
+          <FileText className="size-4 text-primary" aria-hidden />
+          <p className="mt-2 text-sm font-medium text-ink">1 · Read the PDF</p>
+          <p className="mt-1 text-xs leading-5 text-muted">Document type, addresses, codes and dates from the text, the file name and the folder it sits in.</p>
+        </div>
+        <ArrowRight className="mt-8 hidden size-4 text-subtle lg:block" aria-hidden />
+        <div className="rounded-xl bg-canvas p-4 ring-1 ring-line">
+          <Scale className="size-4 text-primary" aria-hidden />
+          <p className="mt-2 text-sm font-medium text-ink">2 · Score every likely building</p>
+          <p className="mt-1 text-xs leading-5 text-muted">Address, property code, ZIP and earlier corrections each add evidence. The best few are kept as candidates.</p>
+        </div>
+        <ArrowRight className="mt-8 hidden size-4 text-subtle lg:block" aria-hidden />
+        <ul className="space-y-1.5">
+          {OUTCOMES.map((o) => (
+            <li key={o.when} className={cx('flex items-center gap-3 rounded-lg px-3 py-2 ring-1', TONE_RING[o.tone])}>
+              <span className="min-w-0 flex-1 text-xs text-ink-2">{o.when}<span className="block text-[11px] text-muted">{o.detail}</span></span>
+              <Badge tone={o.tone}>{o.then}</Badge>
+            </li>
+          ))}
+        </ul>
+      </CardBody>
+    </Card>
+  )
+}
 
 export function ModelPage() {
   const evaluation = useEvaluation()
@@ -27,18 +64,28 @@ export function ModelPage() {
   const learnedLive = matchers.data?.models.find((m) => m.is_active)
   const data = evaluation.data
   const holdout = data?.holdout_at_live
-
+  const [params, setParams] = useSearchParams()
+  const tab = (params.get('tab') as Tab | null) ?? 'how'
   return (
     <>
       <PageHeader
         title="Matching"
         description="How documents are matched to properties, how well it is working, and the settings you can change."
       />
-      <div className="mb-4 grid gap-4 xl:grid-cols-2">
-        <MatcherCard />
-        <QualityCard />
-      </div>
-      <h3 className="eyebrow mt-8 mb-3 text-muted">For analysts: calibration curve of the rule matcher</h3>
+      <SegmentedControl<Tab> className="mb-4" value={tab} onChange={(t) => setParams(t === 'how' ? {} : { tab: t }, { replace: true })}
+        options={[{ value: 'how', label: 'How it works' }, { value: 'settings', label: 'Settings' }, { value: 'calibration', label: 'Calibration' }]} />
+      {tab === 'how' && (
+        <div className="space-y-4">
+          <DecisionFlow />
+          <div className="grid gap-4 xl:grid-cols-2">
+            <MatcherCard />
+            <QualityCard />
+          </div>
+        </div>
+      )}
+      {tab === 'settings' && <div className="max-w-4xl"><SettingsCard /></div>}
+      {tab === 'calibration' && (
+        <>
       {learnedLive ? (
         <p className="rounded-lg bg-canvas p-4 text-sm text-ink-2 shadow-card">
           The learned matcher is live. It sets its own auto-publish threshold ({learnedLive.threshold?.toFixed(4) ?? '—'}),
@@ -75,20 +122,8 @@ export function ModelPage() {
           </Card>
         </>
       )}
-      <div className="mt-4 grid gap-4 xl:grid-cols-2">
-        <Card>
-          <CardHeader title="Routing policy" description="Evaluated server-side for every scored document" />
-          <ul className="divide-y divide-line">
-            {ROUTING.map((r) => (
-              <li key={r.band} className="flex items-center justify-between gap-4 px-5 py-3 text-sm">
-                <span className="text-ink-2">{r.band}</span>
-                <Badge tone={r.tone}>{r.route}</Badge>
-              </li>
-            ))}
-          </ul>
-        </Card>
-        <SettingsCard />
-      </div>
+        </>
+      )}
     </>
   )
 }

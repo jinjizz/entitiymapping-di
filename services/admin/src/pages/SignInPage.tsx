@@ -1,45 +1,65 @@
-import { ArrowRight, CheckCircle2, CircleAlert, ClipboardCheck, FolderCog, Globe, ShieldCheck } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
+import { CircleAlert } from 'lucide-react'
+import type { ReactElement } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
-import { cx } from '@propdocs/shared/lib/format'
 import { Spinner } from '@propdocs/shared/ui/Feedback'
 
 import { useDemoSignIn } from '../api/access'
 import { useAuthProviders } from '../api/platform'
 import type { DemoRole } from '../api/platform'
 
-const LOGOS: Record<string, string> = { ENTRA: 'Microsoft', GOOGLE: 'Google' }
-const ROLE_ICONS: Record<string, LucideIcon> = {
-  ADMIN: ShieldCheck, DOCUMENT_MANAGER: FolderCog, REVIEWER: ClipboardCheck, WEBSITE_EDITOR: Globe,
-}
-const PROMISES = [
-  'Nothing reaches the website without a confident match or a person’s approval.',
-  'Every decision is recorded under the name of whoever made it.',
-  'Each role sees only the work that is theirs.',
-]
+/* One quiet column, the way a work tool signs people in: company account first, demo accounts as a plain list.
+ * No marketing on this page; the people who reach it already know why they are here. */
 
-function RoleCard({ role, busy, onPick }: { role: DemoRole; busy: boolean; onPick: () => void }) {
-  const Icon = ROLE_ICONS[role.role] ?? ShieldCheck
+function MicrosoftMark() {
   return (
-    <button
-      type="button"
-      onClick={onPick}
-      disabled={busy}
-      className="group flex w-full items-start gap-4 rounded-2xl bg-surface p-4 text-left shadow-card transition hover:-translate-y-0.5 hover:shadow-pop disabled:opacity-60"
-    >
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary transition group-hover:bg-primary group-hover:text-white">
-        <Icon className="size-5" aria-hidden />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center justify-between gap-2">
-          <span className="font-medium text-ink">{role.label}</span>
-          {busy ? <Spinner className="size-4" /> : <ArrowRight className="size-4 text-subtle transition group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden />}
+    <svg viewBox="0 0 16 16" className="size-4" aria-hidden>
+      <path fill="#f25022" d="M1 1h6.5v6.5H1z" /><path fill="#7fba00" d="M8.5 1H15v6.5H8.5z" />
+      <path fill="#00a4ef" d="M1 8.5h6.5V15H1z" /><path fill="#ffb900" d="M8.5 8.5H15V15H8.5z" />
+    </svg>
+  )
+}
+
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 48 48" className="size-4" aria-hidden>
+      <path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8a10 10 0 0 1-4.4 6.6v5.5h7.1c4.2-3.8 6.6-9.5 6.6-16.1z" />
+      <path fill="#34A853" d="M24 46c5.9 0 10.9-2 14.5-5.3l-7.1-5.5c-2 1.3-4.5 2.1-7.4 2.1-5.7 0-10.6-3.9-12.3-9.1H4.4v5.7A22 22 0 0 0 24 46z" />
+      <path fill="#FBBC05" d="M11.7 28.2a13.2 13.2 0 0 1 0-8.4v-5.7H4.4a22 22 0 0 0 0 19.8z" />
+      <path fill="#EA4335" d="M24 10.7c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3A22 22 0 0 0 4.4 14.1l7.3 5.7c1.7-5.2 6.6-9.1 12.3-9.1z" />
+    </svg>
+  )
+}
+
+const MARKS: Record<string, { name: string; mark: () => ReactElement }> = {
+  ENTRA: { name: 'Microsoft', mark: MicrosoftMark },
+  GOOGLE: { name: 'Google', mark: GoogleMark },
+}
+
+const initials = (name: string) => name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
+
+function DemoAccount({ role, busy, onPick }: { role: DemoRole; busy: boolean; onPick: () => void }) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onPick}
+        disabled={busy}
+        className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-hover focus-visible:bg-hover focus-visible:outline-none disabled:opacity-60"
+      >
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-canvas text-xs font-medium text-ink-2 ring-1 ring-line">
+          {initials(role.name)}
         </span>
-        <span className="mt-0.5 block text-sm leading-5 text-muted">{role.summary}</span>
-        <span className="mt-1.5 block text-xs text-subtle">Signs in as {role.name} · {role.email}</span>
-      </span>
-    </button>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm text-ink">
+            <span className="font-medium">{role.label}</span>
+            <span className="text-subtle"> · {role.name}</span>
+          </span>
+          <span className="block text-xs leading-5 text-muted">{role.summary}</span>
+        </span>
+        {busy && <Spinner className="size-4" />}
+      </button>
+    </li>
   )
 }
 
@@ -53,102 +73,77 @@ export function SignInPage() {
   const sso = providers.data?.providers ?? []
 
   return (
-    <div className="grid min-h-full lg:grid-cols-[0.9fr_1.1fr]">
-      <div className="relative hidden overflow-hidden bg-night p-12 text-white lg:flex lg:flex-col lg:justify-between">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(40rem_24rem_at_0%_100%,rgb(192_97_43/0.3),transparent_60%),radial-gradient(30rem_20rem_at_100%_0%,rgb(31_78_121/0.5),transparent_60%)]" />
-        <div className="relative flex items-center gap-3">
-          <span className="flex size-9 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/15">
-            <svg viewBox="0 0 32 32" className="size-5" aria-hidden>
-              <path d="M9 6h9.5a7 7 0 0 1 0 14H14v6H9zm5 5v4h4.5a2 2 0 0 0 0-4z" fill="currentColor" />
-            </svg>
-          </span>
-          <span className="leading-tight">
-            <span className="block text-lg font-medium">PropDocs</span>
-            <span className="block text-xs text-white/50">Northgate Industrial · document console</span>
-          </span>
-        </div>
-        <div className="relative max-w-lg">
-          <h1 className="font-display text-4xl leading-tight font-medium tracking-tight">
-            The right document, on the right building, checked before anyone sees it.
-          </h1>
-          <ul className="mt-8 space-y-3">
-            {PROMISES.map((line) => (
-              <li key={line} className="flex gap-3 text-white/75">
-                <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-copper" aria-hidden /> {line}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <p className="relative text-xs text-white/40">Demonstration build · fictional brand · synthetic documents</p>
-      </div>
-
-      <div className="flex items-center justify-center bg-canvas p-6 sm:p-10">
-        <div className="w-full max-w-lg">
-          <h2 className="text-2xl font-medium tracking-tight text-ink">Sign in</h2>
-          <p className="mt-1 text-sm text-muted">
-            {demoRoles.length ? 'Choose a role to try the console as that person.' : 'Use your work account.'}
-          </p>
+    <div className="flex min-h-full flex-col bg-canvas">
+      <main className="flex flex-1 items-center justify-center px-6 py-16">
+        <div className="w-full max-w-sm">
+          <div className="flex items-center gap-2.5">
+            <span className="flex size-7 items-center justify-center rounded-md bg-ink text-[13px] font-semibold text-white">N</span>
+            <span className="text-sm font-medium text-ink">Northgate Industrial</span>
+          </div>
+          <h1 className="mt-10 text-xl font-medium tracking-tight text-ink">Sign in to the document console</h1>
+          <p className="mt-1.5 text-sm text-muted">Use the account you use for email at work.</p>
 
           {params.get('signed_out') && !error && (
-            <p className="mt-5 flex items-center gap-2 rounded-xl bg-ok-soft p-3 text-sm text-ok ring-1 ring-ok/20" role="status">
-              <CheckCircle2 className="size-4 shrink-0" /> You have signed out.
-            </p>
+            <p className="mt-6 text-sm text-ink-2" role="status">You have signed out.</p>
           )}
           {error && (
-            <p className="mt-5 flex items-start gap-2 rounded-xl bg-bad-soft p-3 text-sm text-bad ring-1 ring-bad/20" role="alert">
+            <p className="mt-6 flex items-start gap-2 text-sm text-bad" role="alert">
               <CircleAlert className="mt-0.5 size-4 shrink-0" /> {error}
             </p>
           )}
 
-          {!providers.data && <div className="mt-8"><Spinner /></div>}
-
-          {demoRoles.length > 0 && (
-            <div className="mt-6 space-y-3">
-              {demoRoles.map((role) => (
-                <RoleCard
-                  key={role.role}
-                  role={role}
-                  busy={demo.isPending && demo.variables === role.role}
-                  onPick={() => demo.mutate(role.role, { onSuccess: () => navigate('/', { replace: true }) })}
-                />
-              ))}
-              <p className="px-1 text-xs leading-5 text-subtle">
-                Demo sign-in is switched on for this local demo only. In a real deployment people sign in with their
-                company account and an administrator gives them a role.
-              </p>
-            </div>
-          )}
-
-          {providers.data && (
-            <div className={cx(demoRoles.length > 0 && 'mt-8 border-t border-line pt-6')}>
-              {demoRoles.length > 0 && <p className="mb-3 text-sm font-medium text-ink-2">Or use your company account</p>}
-              <div className="space-y-3">
-                {sso.map((p) => (
+          {!providers.data ? <Spinner className="mt-8" /> : (
+            <div className="mt-8 space-y-2.5">
+              {sso.map((p) => {
+                const brand = MARKS[p.id]
+                const Mark = brand?.mark
+                return (
                   <a
                     key={p.id}
                     href={`/api/auth/login/${p.id.toLowerCase()}`}
-                    className="flex h-12 items-center justify-between rounded-xl bg-surface px-4 font-medium text-ink shadow-card transition hover:ring-primary/40"
+                    className="flex h-10 w-full items-center justify-center gap-2.5 rounded-lg bg-surface text-sm font-medium text-ink ring-1 ring-line hover:bg-hover focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
                   >
-                    Continue with {LOGOS[p.id] ?? p.name}
-                    <ArrowRight className="size-4 text-subtle" />
+                    {Mark && <Mark />} Continue with {brand?.name ?? p.name}
                   </a>
-                ))}
-                {sso.length === 0 && (
-                  <p className="rounded-xl bg-surface p-4 text-sm text-muted shadow-card">
-                    Company sign-in (Microsoft or Google) is not set up yet. An administrator can turn it on in Settings.
-                  </p>
-                )}
-              </div>
+                )
+              })}
+              {sso.length === 0 && (
+                <p className="text-sm leading-6 text-muted">
+                  Company sign-in is not set up yet. An administrator turns on Microsoft or Google sign-in in Settings.
+                </p>
+              )}
             </div>
           )}
 
+          {demoRoles.length > 0 && (
+            <section className="mt-10" aria-labelledby="demo-accounts">
+              <div className="flex items-baseline justify-between">
+                <h2 id="demo-accounts" className="text-xs font-medium tracking-wide text-muted uppercase">Demo accounts</h2>
+                <span className="text-xs text-subtle">no password</span>
+              </div>
+              <ul className="mt-2.5 divide-y divide-line overflow-hidden rounded-lg bg-surface ring-1 ring-line">
+                {demoRoles.map((role) => (
+                  <DemoAccount
+                    key={role.role}
+                    role={role}
+                    busy={demo.isPending && demo.variables === role.role}
+                    onPick={() => demo.mutate(role.role, { onSuccess: () => navigate('/', { replace: true }) })}
+                  />
+                ))}
+              </ul>
+              <p className="mt-3 text-xs leading-5 text-subtle">
+                Switched on for this local demo only. In a real deployment people use their company account and an
+                administrator gives them a role.
+              </p>
+            </section>
+          )}
+
           {providers.data && !providers.data.sign_in_required && (
-            <Link to="/" className="mt-6 inline-block text-sm text-muted hover:text-ink">
-              Continue without signing in →
-            </Link>
+            <Link to="/" className="mt-8 inline-block text-sm text-muted hover:text-ink">Continue without signing in</Link>
           )}
         </div>
-      </div>
+      </main>
+      <footer className="px-6 pb-6 text-center text-xs text-subtle">Demonstration build · fictional company · synthetic documents</footer>
     </div>
   )
 }

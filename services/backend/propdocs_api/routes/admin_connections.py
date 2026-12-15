@@ -31,7 +31,7 @@ ROUTER = APIRouter(prefix="/api/admin/connections", tags=["admin-connections"])
 
 
 def connection_actor(actor: str = Depends(console_actor)) -> str:
-    """Who changes connections. Roles are enforced by the router's area guard (administrators, documents managers)."""
+    """Who changes connections. Roles are enforced by the router's area guard (administrators, documents team)."""
     return actor or "admin@console"
 
 

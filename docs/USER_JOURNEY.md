@@ -1,0 +1,119 @@
+# Test the platform end to end
+
+A guided journey through PropDocs as the three people who use it, with what you should see at each step. It takes
+about 20 minutes and needs nothing but Docker. Every figure below comes from a fresh reset of the demo data; the
+corpus is synthetic and built to break the matcher, so treat the numbers as calibration, not a result.
+
+## 0. Start clean
+
+```powershell
+docker compose up -d --build                                # first time, about 3 minutes
+docker compose run --rm -e PDR_FORCE_RESEED=1 bootstrap      # reset the demo data, about 6 seconds
+```
+
+| Open | What it is |
+|---|---|
+| http://localhost:8080 | The public website visitors use |
+| http://localhost:8081 | The staff console (one-click demo sign-in) |
+| http://localhost:8090 | Airflow, the scheduler |
+| http://localhost:8000/docs | The API reference |
+
+**Expect** after the reset: 300 files read from two sources, 116 filed automatically, 124 waiting for a person,
+2 conflicts, 16 unreadable files, and 54 documents on the website.
+
+> Run the reset again whenever you want to repeat the journey. Retraining (step 9) changes the numbers on purpose.
+
+## 1. The visitor's view
+
+1. Open the website and search `19726 10th`.
+2. Open **19726 10th St SE**.
+
+**Expect:** the building page says its documents are being prepared. A brochure for it exists, but the system was not
+sure enough to publish it on its own, so nothing is shown yet.
+
+## 2. Sign in
+
+Open the console. The sign-in card offers Microsoft and Google first.
+
+1. Click **Continue with Microsoft**. **Expect:** a dialog explains that Microsoft sign-in is not set up yet and that
+   an administrator turns it on. Close it.
+2. Under *or try a demo account*, click **Sign in** next to **Documents team**.
+
+## 3. Overview: the business in four numbers
+
+**Expect:** listings with documents, the share filed without a person, what is waiting for a person (124, with the
+oldest wait), and website enquiries. The green banner reads *Nothing is public without approval*. The **Process**
+tab shows the five steps with counts; **Documents** and **Activity** hold the breakdowns and recent runs.
+
+Click any number to open the page behind it. Click **About this page** (top right) on any page for a plain-language
+guide to it and its tabs.
+
+## 4. Review a match the system was unsure about
+
+1. Open **Review queue** and find `19726_10th_Street_Southeast_Brochure_FINAL.pdf` (search `19726`).
+2. Read the panel: the PDF on one side; on the other, the candidate buildings with their photos and the evidence
+   in sentences. Point at a building's name for its photo card.
+
+**Expect:** score 0.80, below the 0.85 auto-file line. The file was in `Google Drive - Marketing/Old` with no
+property code, so only the address matched.
+
+3. Press **A** (or click **Approve**).
+4. Refresh the website page from step 1. **Expect:** the brochure is listed as verified and opens.
+
+## 5. Properties and documents, both ways
+
+1. Open **Properties** and click **19726 10th St SE**. **Expect:** the brochure you approved, marked *On website*.
+   Click it to read it in the small viewer inside the panel.
+2. Open a building that shows *2 waiting*. **Expect:** a *Suggested for this building* list; **Attach** files one with
+   a person's approval. A lease attaches but stays *Internal*: only brochures, flyers, plans and photos go public.
+3. Click **Add property**, fill in an address, save. Untick **Show on the website** on a building and save.
+   **Expect:** the hidden building disappears from the website search.
+
+## 6. Connections and runs
+
+1. **Connections → Sources:** each source with its status and document count. **Test** checks a source without using it.
+2. **Connections → Read log:** every read the system made from your sources, page by page.
+3. **Runs → Engine jobs:** start **Match again**. **Expect:** a new job with live progress.
+4. **Runs → Scheduled (Airflow):** the automatic schedule, each run and its steps. **Run now** and **Pause schedule**
+   work from here; **Open Airflow** shows the same runs at http://localhost:8090.
+
+## 7. How matching decides
+
+**Matching → How it works:** read the PDF, score the likely buildings, then the five ways a document can leave
+(filed automatically, a person checks, near tie, conflict, set aside). **Settings** holds the thresholds, each
+explained; every change is recorded.
+
+## 8. The website team
+
+Sign out (bottom of the sidebar) and sign in as **Website team**. **Expect:** Overview, Properties, Website editor
+and Enquiries; no review queue or matching. Calling those routes returns `403` from the backend.
+
+1. **Website editor:** the page sits on the left like a document. Point at a part to see its name; click it to edit
+   only that part on the right, or click a heading and type over it. Switch to tablet and phone.
+2. **Review & publish** shows before and after. Publish, then reload the website. **Versions** restores the old text.
+3. On the website, open **Contact** and send an enquiry. **Expect:** it appears in **Enquiries** in the console,
+   where it can be marked contacted or closed with an internal note.
+
+## 9. The administrator
+
+Sign out and sign in as **Administrator**. **Expect:** everything, plus Activity log, Platform and Settings.
+
+1. **Activity log:** your approval from step 4, with your name and time.
+2. **Platform:** every service the platform runs on (PostgreSQL, MinIO, OpenSearch, Airflow, the engine, each
+   document source and each sign-in provider) with its logo, what it does here and whether it is healthy. Links open
+   Airflow, the MinIO console and the API reference.
+3. **Settings → Company sign-in:** paste a Microsoft or Google app registration, **Test connection**, switch it on.
+4. **Matching → Retrain now:** the matcher learns from the decisions made so far and goes live only if it beats the
+   current one on documents it has never seen. **Expect:** the review queue drops sharply (to about 35 in our runs)
+   while the banner still reads *Nothing is public without approval*.
+
+## 10. Prove the rules hold
+
+```powershell
+python -m pytest -q        # 100+ tests: pipeline, publishing rule, roles, MCP contracts, properties, overview
+ruff check .
+npm run typecheck
+```
+
+Or ask an AI assistant: create an access key in **Settings → Access keys for AI tools** and connect any MCP client
+to `http://localhost:8000/platform/mcp`. Every tool is read-only: it can look and explain, never approve or publish.

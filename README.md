@@ -1,37 +1,99 @@
 # PropDocs Resolver
 
-**Entity resolution for documents, at scale.** PropDocs maps every file in an organisation's document
-repositories to the real-world entity it belongs to (here, a property in the master list), with a calibrated
-confidence, a human in the loop for anything uncertain, and a full audit trail. Then it publishes only what is
-safe to publish.
+**Entity resolution for documents.** PropDocs maps every file in an organisation's document repositories to the
+real-world entity it belongs to (here, a building in the property master list), with a calibrated confidence, a
+person in the loop for anything uncertain, and a full audit trail. Then it publishes only what is safe to publish.
 
-Documents live scattered across SharePoint, Google Drive and shared folders, under inconsistent names: typo'd
-addresses, corrupted codes, misfiled scans, duplicates across sources. PropDocs connects those sources, extracts
-every PDF, scores each one against the master list, routes uncertain matches to reviewers, and learns from every
-decision.
+[Project page](https://jinjizz.github.io/entitiymapping-di/) ·
+[Test it end to end](docs/USER_JOURNEY.md) ·
+[Architecture](docs/ARCHITECTURE.md) ·
+[MCP guide](docs/MCP_GUIDE.md) ·
+[Swap guide](docs/SWAP_GUIDE.md)
 
-**Connect → Resolve → Review → Publish.** Nothing reaches the public site without either a match above a
-calibrated threshold or a human approval. That rule is enforced server-side and monitored as a hard-zero invariant.
+> Demonstration build for a fictional company, Northgate Industrial. Properties are sampled from a public dataset;
+> addresses, codes and the whole document corpus are synthetic and built to break the matcher.
 
-### Built to scale
+## Contents
 
-- **Blocking, not brute force:** each document is scored only against candidates sharing a code, parcel, alias or
-  ZIP, so cost grows with documents, not documents × entities.
-- **Incremental by content hash:** unchanged files are never re-read; byte-identical copies inherit a verified match.
-- **Horizontal workers:** the engine claims jobs with `FOR UPDATE SKIP LOCKED`, so `--scale engine=N` just works.
-- **Learns from reviewers:** every correction becomes a scoped alias and a training label. A Fellegi-Sunter
-  matcher learns how much each clue is worth, and goes live only if it beats the current matcher on documents it
-  has never seen (95% vs 40% automated at 100% precision on the synthetic held-out set).
-- **Orchestrated, not cron'd:** Airflow schedules the pipeline and the weekly retraining, retries failures and
-  fails the run when a data-quality invariant breaks; engine workers do the work.
-- **Content-addressed storage:** every file is stored once in MinIO (any S3 API) under its sha256.
-- **Catalogued:** every run publishes datasets, schemas, owners, a glossary and lineage in DataHub's format;
-  each document's own journey (source, object key, matcher version, decision) is one click away in the console.
-- **Any source:** SharePoint, Google Drive, network shares or any MCP server, behind one small contract.
-- **The matcher is replaceable:** the master list, scorer and thresholds are interfaces, so the same pipeline maps
-  documents to tenants, assets, contracts or any other entity list.
+- [The problem](#the-problem)
+- [Quick start](#quick-start)
+- [Who uses it](#who-uses-it)
+- [User journey](#user-journey)
+- [How it works](#how-it-works)
+- [Architecture](#architecture)
+- [Platform features](#platform-features)
+- [Matching](#matching)
+- [Data](#data)
+- [Development](#development)
+- [Repository layout](#repository-layout)
+- [Path to production](#path-to-production)
 
-## How the whole solution works
+## The problem
+
+Documents live scattered across SharePoint, Google Drive and shared folders under inconsistent names: typo'd
+addresses, corrupted codes, misfiled scans, duplicates across sources. Someone has to decide which building each
+one belongs to before a brochure can go on a listing, and a wrong guess publishes the wrong file.
+
+PropDocs connects those sources, reads every PDF, scores it against the master list, files the confident matches,
+routes the uncertain ones to a person, and learns from every decision.
+
+**Connect → Resolve → Review → Publish.** Nothing reaches the public site without either a match above a calibrated
+threshold or a person's approval. The rule is enforced server-side and monitored as a hard-zero invariant.
+
+## Quick start
+
+Requires Docker Desktop.
+
+```powershell
+docker compose up -d --build                              # about 3 minutes the first time
+docker compose run --rm -e PDR_FORCE_RESEED=1 bootstrap    # reset the demo data at any time (about 6 seconds)
+```
+
+| URL | What |
+|---|---|
+| http://localhost:8080 | Public website: search, markets, building pages with verified documents, contact |
+| http://localhost:8081 | Staff console: one-click demo sign-in, no passwords |
+| http://localhost:8090 | Airflow: the pipeline and weekly retraining schedules |
+| http://localhost:8000/docs | API reference (OpenAPI) |
+| http://localhost:9001 | MinIO console (user `propdocs`, password from `PDR_S3_SECRET_KEY`) |
+
+Stop with `docker compose down` (keeps data); add `-v` to delete the volumes too.
+
+## Who uses it
+
+| Who | Where | What they do |
+|---|---|---|
+| Visitors (tenants, brokers) | Website, :8080 | Search buildings, open verified documents, send an enquiry or book a tour |
+| Administrator | Console, :8081 | Everything, plus the activity log, the Platform page (every service, its logo and health), company sign-in, people and access keys |
+| Documents team | Console, :8081 | Review queue, documents, properties, connections, runs and matching |
+| Website team | Console, :8081 | Properties (add, edit, hide, attach documents), the website editor and enquiries |
+| AI assistants | Platform MCP, :8000/platform/mcp | Look up buildings, documents and the review queue, read-only, with an access key |
+
+The demo sign-in offers one account per role (Alex Admin, Dana Documents, Wren Website). Each role is enforced by the
+backend, not just hidden in the menu: the website team calling a matching route, or either team calling the activity
+log, gets `403`. Microsoft and Google sign-in are always offered; until an administrator sets one up, its button
+explains who can turn it on.
+
+> Demo sign-in (`PDR_DEMO_LOGIN`) is for local use only. Leave it unset anywhere shared; people then sign in with
+> Microsoft Entra ID or Google Workspace and an administrator gives them a role.
+
+## User journey
+
+The full guide, with what to expect at every step, is **[docs/USER_JOURNEY.md](docs/USER_JOURNEY.md)** (about 20
+minutes, from a fresh reset). In short:
+
+1. **Visitor:** the website page for *19726 10th St SE* has no documents yet.
+2. **Documents team:** the Overview shows 124 documents waiting. In the review queue, that building's brochure
+   scored 0.80 (it sat in an old marketing folder with no code). Approve it; the website shows it at once.
+3. **Properties:** the building now lists the brochure, readable in a small viewer. Other buildings suggest waiting
+   documents to attach with one click; leases attach but stay internal.
+4. **Connections and Runs:** test a source, read every call it made, start a run, pause the Airflow schedule.
+5. **Website team:** edit the home page by clicking it, review before and after, publish, restore a version, then
+   answer an enquiry sent from the website.
+6. **Administrator:** see the approval in the activity log, open Platform (Postgres, MinIO, OpenSearch, Airflow, sources and sign-in at a glance), set up company sign-in, and
+   retrain the matcher: the queue drops to about 35 while nothing unapproved goes public.
+
+## How it works
 
 ```
  1 Collect   connectors read SharePoint, Google Drive, shared folders or any MCP server (read-only, every call logged)
@@ -42,39 +104,25 @@ calibrated threshold or a human approval. That rule is enforced server-side and 
  6 Learn     reviewer decisions become aliases and training labels; a better matcher goes live only if it wins
 ```
 
-Three audiences use it, each with its own front door:
+**Built to scale**
 
-| Who | Where | What they do |
-|---|---|---|
-| Visitors (tenants, brokers) | Public website, :8080 | Search buildings, filter by market, open verified documents, send an enquiry or book a tour |
-| Staff | Admin console, :8081 | Review matches, manage sources and runs, edit the website, answer enquiries; each role sees only its own work |
-| AI assistants | Platform MCP server, :8000/platform/mcp | Look up buildings, documents and the review queue, read-only, with an access key |
-
-## Sign in (demo)
-
-The local stack turns on **one-click demo sign-in** (`PDR_DEMO_LOGIN=true` in `docker-compose.yml`). Open
-http://localhost:8081, pick a role and you are in: no passwords. Each card signs in as a fictional person:
-
-Three roles, nothing more:
-
-| Role | Signs in as | Can use |
-|---|---|---|
-| Administrator | Alex Admin | Everything, including the activity log, system status, sign-in, people, access keys and settings |
-| Documents team | Dana Documents | Review queue, documents, properties, connections, runs and matching (settings included) |
-| Website team | Wren Website | Properties (add, edit, hide, attach documents), the website editor and enquiries |
-
-*Sign out* is at the bottom of the sidebar. Each role is enforced by the backend, not just hidden in the menu: the
-Website team calling a matching route, or either team calling the activity log, gets `403`. Older `REVIEWER` and
-`VIEWER` accounts are migrated on start-up. Every console page has **About this page** (top right),
-and the **Help centre** lists every role and every page with what it is for and who can open it.
-
-> Demo sign-in is for local use only. Leave `PDR_DEMO_LOGIN` unset in any shared or production deployment;
-> people then sign in with Microsoft Entra ID or Google Workspace and an administrator gives them a role.
+- **Blocking, not brute force:** each document is scored only against candidates sharing a code, parcel, alias or
+  ZIP, so cost grows with documents, not documents × entities.
+- **Incremental by content hash:** unchanged files are never re-read; byte-identical copies inherit a verified match.
+- **Horizontal workers:** the engine claims jobs with `FOR UPDATE SKIP LOCKED`, so `--scale engine=N` just works.
+- **Learns from people:** every correction becomes a scoped alias and a training label. A Fellegi-Sunter matcher
+  learns how much each clue is worth and goes live only if it beats the current matcher on documents it has never
+  seen (95% vs 40% automated at 100% precision on the synthetic held-out set).
+- **Orchestrated, not cron'd:** Airflow schedules the pipeline and weekly retraining, retries failures and fails the
+  run when a data-quality invariant breaks; engine workers do the work.
+- **Content-addressed storage:** every file is stored once in MinIO (any S3 API) under its sha256.
+- **Catalogued:** every run publishes datasets, schemas, owners, a glossary and lineage in DataHub's format.
+- **Replaceable matcher:** the master list, scorer and thresholds are interfaces, so the same pipeline maps
+  documents to tenants, assets, contracts or any other entity list.
 
 ## Architecture
 
-The full design, with diagrams, the matching maths and the trade-offs, is in
-[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+The full design, with diagrams, the matching maths and the trade-offs, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 Ten long-running containers, seven of them our own services, plus one-shot `bootstrap` and `airflow-db` steps. Two
 optional MCP servers (SharePoint, Google Drive) start with `--profile cloud`. Each service is its own folder under
@@ -83,7 +131,7 @@ and the contracts between them. Airflow (not drawn) queues stages through the ba
 bytes in MinIO, from which the backend streams PDFs.
 
 ```
-  public :8080 ──► website ──(/api/listings/* only)──┐        ┌── admin ◄── reviewers :8081
+  public :8080 ──► website ──(/api/listings/* only)──┐        ┌── admin ◄── staff :8081
                    nginx+SPA                         ▼        ▼   nginx+SPA
                                                ┌──────────────────┐
                                                │     backend      │ FastAPI :8000
@@ -102,7 +150,7 @@ bytes in MinIO, from which the backend streams PDFs.
 | Service | Folder | Role |
 |---|---|---|
 | `website` | `services/website` | Public site: property search, markets, building pages with verified documents, About and Contact with a working enquiry form. Its nginx forwards `/api/listings/*` only, so admin routes do not exist on the public origin. |
-| `admin` | `services/admin` | Staff console, filtered by role: review queue, documents, buildings, sources, runs, matching, website editor, enquiries, activity log, system status, settings and a help centre. Ctrl/⌘ K jumps anywhere. |
+| `admin` | `services/admin` | Staff console, filtered by role: overview, review queue, documents, properties, connections, runs, matching, website editor, enquiries, activity log, platform, settings and a help centre. Ctrl/⌘ K jumps anywhere. |
 | `backend` | `services/backend` | FastAPI. Read models, review decisions, job enqueueing. Never runs pipeline code. Stateless, 2 workers. |
 | `engine` | `services/engine` | Entity-resolution worker: sync, archive, extract, match, route, train, quality checks. Claims jobs (`FOR UPDATE SKIP LOCKED`, so `--scale engine=N` works) and heartbeats. Also runs the one-shot `bootstrap`. |
 | `connectors` | `services/connectors` | MCP server over the document repositories (`list_sources`, `list_files`, `fetch_file`, `test_source`, `discover_server`). The only service with source access; one JSON log line per call. The engine reads sources through it. |
@@ -112,79 +160,7 @@ bytes in MinIO, from which the backend streams PDFs.
 | `minio` | MinIO (S3 API) | Original document bytes, stored once per sha256. The API streams PDFs from it. |
 | `opensearch` | `opensearchproject/opensearch:2.19.1` | Typo-tolerant listing index (a rebuildable projection of Postgres). |
 
-## Run it
-
-Requires Docker Desktop.
-
-```powershell
-docker compose up -d --build        # or: scripts\run_demo.ps1
-```
-
-| URL | What |
-|---|---|
-| http://localhost:8080 | Public website (Properties, Markets, About, Contact) |
-| http://localhost:8081 | Staff console (one-click demo sign-in, see above) |
-| http://localhost:8000/docs | API reference (OpenAPI) |
-| http://localhost:8090 | Airflow: DAGs, runs, task logs |
-| http://localhost:9001 | MinIO console (user `propdocs`, password from `PDR_S3_SECRET_KEY`) |
-
-Reset the demo data at any time (about 6 seconds):
-
-```powershell
-docker compose run --rm -e PDR_FORCE_RESEED=1 bootstrap   # or: scripts\run_demo.ps1 -Reset
-```
-
-Stop it with `docker compose down` (keeps the data); add `-v` to delete the volumes too.
-
-**Local development without Docker:** Python 3.11 and Node 22. Uses SQLite, SQL search and in-process jobs.
-Same code, different settings.
-
-```powershell
-python -m pip install -r requirements-dev.txt   # every Python unit, editable
-scripts\run_demo.ps1 -Local                     # website :5173, admin :5174, api :8000
-```
-
-**Checks** (run all three before a commit):
-
-```powershell
-python -m pytest -q        # every Python test, from the repository root
-ruff check .               # lint
-npm run typecheck          # both web apps and the shared UI kit
-```
-
-## Demo walkthrough
-
-**Start on the Overview** (any role): four headline numbers (listings with documents, share filed without a
-person, what waits on people, enquiries), a banner confirming nothing is public without approval, and tabs for the
-five-step process with counts, decisions per day, and recent activity.
-
-**As the documents team** (sign in as *Documents team*)
-
-1. Website: open `19726 10th St SE`. It shows "Documents are being prepared".
-2. Review queue (Focus): the brochure for that address was filed under `Google Drive - Marketing/Old` with no
-   property code. Score 0.80, so it waits for a person. The PDF is beside the candidates; press `A` to approve.
-3. Refresh the website: the brochure is listed, verified, and opens.
-4. Batch mode: up to 50 per page, select all, approve or discard together. Each candidate building shows its
-   photo; point at its name for a card with the key facts and a link to the property.
-5. Runs: *Match again* looks at the open queue with learned aliases and copies of verified files.
-6. Matching: *How it works* draws the decision (read, score, five ways out); which matcher is live and how it did on unseen documents, *Retrain now*, data-quality checks and the
-   settings you can change. Then Airflow (http://localhost:8090) for the scheduled runs.
-7. Connections: test a connection; the *Read log* tab shows every read it made, page by page.
-
-**As the website team** (sign out, then *Website team*)
-
-8. Properties: add a building, edit it, or hide it from the website. Open one to read its documents in a small
-   viewer, attach a suggested document with one click, or search for any other.
-9. Website editor: the page sits on the left like a document. Point at a part to see its name, click it to edit
-   only that part on the right, or type straight over a heading. Check the tablet and phone views,
-   *Review & publish* to see before and after, then publish. *Versions* restores any earlier version.
-10. On the website, *Contact* (or *Request a tour* on a building) sends an enquiry; it appears in **Enquiries**,
-   where it is marked contacted or closed with an internal note.
-
-**As an administrator**: Activity log, System status, and Settings (company sign-in, people and roles, access
-keys for AI tools, settings history).
-
-## Platform (console → Settings, Connectors, Website editor)
+## Platform features
 
 - **Single sign-on, no broker:** Microsoft Entra ID and Google Workspace over OpenID Connect (authorization code +
   PKCE, nonce, id_token verified against the directory's JWKS, tenant / hosted-domain check). Paste the app
@@ -195,7 +171,7 @@ keys for AI tools, settings history).
   share, or **any MCP server**: *Discover tools* lists what it offers and, when it does not speak
   `list_files` / `fetch_file`, pre-fills an editable tool mapping. Server URLs pass an outbound guard (no cloud
   metadata, private hosts only by name). A connector can only be switched on after a test
-  passes. Every read goes through the connectors MCP service and is logged (the *MCP call log*).
+  passes. Every read goes through the connectors MCP service and is logged (*Connections → Read log*).
 - **SharePoint and Google Drive MCP servers:** each provider also runs as its own MCP server
   (`docker compose --profile cloud up sharepoint-mcp gdrive-mcp`, ports 8301 / 8302), so a client can keep
   repository credentials inside their own network and connect PropDocs to it as "Any MCP server".
@@ -204,9 +180,8 @@ keys for AI tools, settings history).
   `explain_document`. Point Claude or any MCP client at it; it can look and explain, never approve or publish.
   How to add a tool, a repository or your own MCP server: [`docs/MCP_GUIDE.md`](docs/MCP_GUIDE.md), with
   copy-ready templates in [`templates/mcp/`](templates/mcp/).
-- **Roles:** administrator, documents manager, reviewer, website editor (and read-only viewer for people signed in
-  through company sign-in before they are given a role). The backend checks the role on every console route, by
-  area (documents, matching, runs, sources, website, enquiries, platform) and by read or change.
+- **Roles:** administrator, documents team and website team. The backend checks the role on every console route,
+  by area (documents, properties, matching, runs, connections, website, enquiries, platform) and by read or change.
 - **Website editor:** every page of the public site (home, about, contact, building pages, contact details,
   footer and an optional announcement bar): plain text, rich text (bold, italic, links), photos from an approved
   library, and lists you can add to, remove from and reorder. Click-to-edit preview at computer, tablet and phone
@@ -214,8 +189,30 @@ keys for AI tools, settings history).
   before-and-after review, publish, and restore any earlier version. Layout and brand stay fixed by design.
 - **Enquiries:** the website's contact form posts to `/api/listings/enquiries` (validated, rate-limited per
   visitor, with a hidden field that drops bot submissions). Staff work them as New → Contacted → Closed.
-- **Lists page, never scroll forever:** documents, review queue, buildings, runs, activity, enquiries, settings
-  history and source reads are all served a page at a time with a total.
+- **Lists page, never scroll forever:** documents, review queue, buildings, runs, Airflow runs, activity, enquiries,
+  settings history and source reads are served a page at a time with a total; the page controls sit above each list.
+- **Settings without a deploy:** thresholds, timings and session length are editable in *Matching → Settings*, range
+  checked and recorded; infrastructure values are shown read-only.
+
+## Matching
+
+| Signal | Score |
+|---|---|
+| Alias (human-confirmed, scoped to doc type) | 0.95 |
+| Copy of a human-verified file (same sha256) | 0.97 |
+| Exact property code or exact parcel number | 0.75 + 0.25 × address similarity |
+| Near-miss code (1 edit / transposition / look-alike) | 0.55 + 0.25 × address similarity |
+| Address only | 0.80 × address similarity × ZIP factor |
+
+That is the rule matcher (`rules-v1`). The learned matcher scores the same candidate pairs with Fellegi-Sunter
+match weights (`log2(m/u)` per signal level, learned from reviewer decisions) and calibrates its own threshold;
+it goes live only through a champion/challenger comparison on held-out documents. Every decision records the
+matcher and policy version. Details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#entity-resolution).
+
+Candidates are blocked by code, parcel, alias and ZIP, so a document is never scored against every property.
+Scans with no text layer are capped at human review. The 0.85 auto-accept threshold is chosen on a calibration
+split and checked on a 20% held-out split. On the synthetic set it reaches 100% held-out precision and automates
+43% of matchable documents. In production, the same curve is recomputed from reviewer decisions.
 
 ## Data
 
@@ -238,27 +235,24 @@ keys for AI tools, settings history).
 
   The hidden ground truth lets the engine be measured, not just demoed.
 
-## Matching
+## Development
 
-| Signal | Score |
-|---|---|
-| Alias (human-confirmed, scoped to doc type) | 0.95 |
-| Copy of a human-verified file (same sha256) | 0.97 |
-| Exact property code or exact parcel number | 0.75 + 0.25 × address similarity |
-| Near-miss code (1 edit / transposition / look-alike) | 0.55 + 0.25 × address similarity |
-| Address only | 0.80 × address similarity × ZIP factor |
+**Without Docker:** Python 3.11 and Node 22. Uses SQLite, SQL search and in-process jobs; same code, different settings.
 
-That is the rule matcher (`rules-v1`). The learned matcher scores the same candidate pairs with Fellegi-Sunter
-match weights (`log2(m/u)` per signal level, learned from reviewer decisions) and calibrates its own threshold;
-it goes live only through a champion/challenger comparison on held-out documents. Every decision records the
-matcher and policy version. Details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#entity-resolution).
+```powershell
+python -m pip install -r requirements-dev.txt   # every Python unit, editable
+scripts\run_demo.ps1 -Local                     # website :5173, admin :5174, api :8000
+```
 
-Candidates are blocked by code, parcel, alias and ZIP, so a document is never scored against every property.
-Scans with no text layer are capped at human review. The 0.85 auto-accept threshold is chosen on a calibration
-split and checked on a 20% held-out split. On the synthetic set it reaches 100% held-out precision and automates
-43% of matchable documents. In production, the same curve is recomputed from reviewer decisions.
+**Checks** (all three must pass before a commit; see [AGENTS.md](AGENTS.md) for the working rules):
 
-## Layout
+```powershell
+python -m pytest -q        # every Python test, from the repository root
+ruff check .               # lint
+npm run typecheck          # both web apps and the shared UI kit
+```
+
+## Repository layout
 
 ```
 libs/core/propdocs_core      shared library: settings, constants, db, ORM models, connectors, text normalisation,
@@ -278,6 +272,7 @@ packages/shared              design tokens, UI primitives, API client and types 
 templates/mcp                copy-ready starting points for a platform tool, a provider and a source server
 tests/integration            cross-service tests (seed -> pipeline -> review -> publish through the API)
 deploy/nginx                 shared nginx security headers
+docs/USER_JOURNEY.md         a guided end-to-end test of the platform, with expected results
 docs/ARCHITECTURE.md         how it all works: diagrams, matching maths, orchestration, scale, limits
 docs/MCP_GUIDE.md            both MCP servers, how to add a tool or a repository, the security model
 docs/SWAP_GUIDE.md           each piece, its interface, and what you would replace it with

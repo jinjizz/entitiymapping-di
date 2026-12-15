@@ -315,14 +315,18 @@ Three layers, each where it belongs:
   (`propdocs_api/identity/roles.py`): GET needs read access to the area, any other method needs change access.
   The console hides what a role cannot open, but hiding is a convenience, not the control.
 
-  | Area | Administrator | Documents manager | Reviewer | Website editor | Viewer |
-  |---|---|---|---|---|---|
-  | Documents and review | change | change | change | none | read |
-  | Matching | change | change | read | none | read |
-  | Runs and system | change | change | read | read | read |
-  | Sources | change | change | none | none | read |
-  | Website and enquiries | change | none | none | change | none |
-  | Sign-in, people, access keys | change | none | none | none | none |
+  | Area | Administrator | Documents team | Website team |
+  |---|---|---|---|
+  | Documents and review | change | change | change |
+  | Properties (add, edit, hide, attach) | change | change | change |
+  | Matching | change | change | none |
+  | Runs | change | change | read |
+  | Connections | change | change | none |
+  | Website and enquiries | change | none | change |
+  | Activity log, system status, sign-in, people, access keys | change | none | none |
+
+  Three roles on purpose: one person who runs it, one team per side (documents in, website out). Accounts with a
+  retired role (`REVIEWER`, `VIEWER`) are migrated on start-up by `propdocs_core.db.retire_old_roles`.
 
 - **Demo sign-in** (`PDR_DEMO_LOGIN`) issues a session for a chosen role without a password and also turns on
   "sign-in required". It is on in the local compose file only and must stay off anywhere shared.

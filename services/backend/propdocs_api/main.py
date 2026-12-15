@@ -19,6 +19,7 @@ from propdocs_api.routes import (
     admin_documents,
     admin_matching,
     admin_ops,
+    admin_pipeline,
     admin_platform,
     admin_properties,
     auth,
@@ -65,7 +66,7 @@ def create_app() -> FastAPI:
     areas = ((admin_documents.ROUTER, "documents"), (admin_matching.ROUTER, "matching"),
              (admin_ops.ROUTER, "operations"), (site_content.ADMIN, "website"), (enquiries.ADMIN, "enquiries"),
              (admin_platform.ROUTER, "platform"), (admin_connections.ROUTER, "connections"),
-             (admin_properties.ROUTER, "properties"))
+             (admin_properties.ROUTER, "properties"), (admin_pipeline.ROUTER, "operations"))
     for router, area in areas:
         app.include_router(router, dependencies=[*gate, Depends(area_guard(area))])
     app.mount(platform_mcp.MCP_PATH, gated_mcp)

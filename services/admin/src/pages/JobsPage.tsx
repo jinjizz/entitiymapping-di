@@ -13,6 +13,7 @@ import { useToast } from '@propdocs/shared/ui/Toast'
 import { useJobs, useStartJob, useSystem } from '../api/hooks'
 import type { JobKind } from '../api/hooks'
 import { PageHeader } from '../layout/AppShell'
+import { PipelineRuns } from './PipelineRuns'
 
 const JOB_TONE: Record<string, Tone> = { QUEUED: 'neutral', RUNNING: 'info', SUCCEEDED: 'ok', FAILED: 'bad' }
 
@@ -38,7 +39,7 @@ export function JobsPage() {
   return (
     <>
       <PageHeader
-        title="Jobs"
+        title="Runs"
         description={engine ? `Executed by the resolver engine (${engine.mode === 'WORKER' ? `${engine.workers.filter((w) => w.alive).length} worker(s) online` : 'inline in the API process'}). ${engine.sync_interval_seconds ? `Automatic sync every ${Math.round(engine.sync_interval_seconds / 60)} min.` : ''}` : 'Pipeline runs and their progress.'}
       />
       <div className="mb-6 grid gap-4 md:grid-cols-3">
@@ -67,7 +68,7 @@ export function JobsPage() {
         ))}
       </div>
       <Card>
-        <CardHeader title="History" description="Newest first. Progress updates live while a run is in progress." />
+        <CardHeader title="Engine work" description="Each job the engine ran, newest first. Progress updates live." />
         {jobs.isError ? (
           <div className="p-5"><ErrorState error={jobs.error} /></div>
         ) : !jobs.data ? (
@@ -115,6 +116,7 @@ export function JobsPage() {
           />
         )}
       </Card>
+      <PipelineRuns />
     </>
   )
 }

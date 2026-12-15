@@ -52,6 +52,13 @@ TUNABLES: tuple[Tunable, ...] = (
     Tunable("SYNC_INTERVAL_SECONDS", "Pipeline", "Check sources every (seconds)",
             "How often new and changed files are picked up. With Airflow scheduling, this is the cadence the "
             "freshness check expects.", "int", 0, 86400, 60),
+    Tunable("CONNECTOR_TIMEOUT_SECONDS", "Connections", "Wait for a source (seconds)",
+            "How long to wait for SharePoint, Drive or another source before a read counts as failed.",
+            "float", 5, 600, 5),
+    Tunable("SEARCH_TIMEOUT_SECONDS", "Website", "Wait for search (seconds)",
+            "If search is slower than this, the website answers from the database instead.", "float", 0.5, 30, 0.5),
+    Tunable("SESSION_HOURS", "Sign-in", "Stay signed in for (hours)",
+            "After this long people sign in again. Applies to new sign-ins.", "int", 1, 168, 1),
 )
 TUNABLE_BY_KEY = {t.key: t for t in TUNABLES}
 
@@ -63,7 +70,6 @@ INFRASTRUCTURE = (
     ("CONNECTORS_MCP_URL", "Connectors service"),
     ("SEARCH_SERVICE_URL", "Search service"),
     ("ADMIN_PUBLIC_URL", "Console address"),
-    ("SESSION_HOURS", "Sign-in session length (hours)"),
 )
 SECRETS = (("SECRET_KEY", "Encryption key"), ("S3_SECRET_KEY", "Object storage secret"),
            ("SERVICE_TOKEN", "Orchestrator token"))

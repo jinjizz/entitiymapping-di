@@ -1,9 +1,10 @@
-import { ArrowRight, Check, Lightbulb, Search, X } from 'lucide-react'
+import { ArrowRight, Check, Lightbulb, X } from 'lucide-react'
 import { useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { cx } from '@propdocs/shared/lib/format'
 import { Badge } from '@propdocs/shared/ui/Badge'
+import { SearchInput, SegmentedControl, Select } from '@propdocs/shared/ui/Form'
 
 import { useAccess } from '../api/access'
 import { pageGuide, ROLES, roleLabel } from '../help/knowledge'
@@ -15,12 +16,14 @@ const ROLE_FILTERS: { id: RoleId | 'any'; label: string }[] = [
   { id: 'any', label: 'Everyone' }, ...ROLES.map((r) => ({ id: r.id as RoleId, label: r.label })),
 ]
 
-/** The knowledge base: every role and its scope, then one page's guide at a time beside a list of every page, so
- * nothing needs a long scroll. The chosen page, search and role live in the address (?page=, ?q=, ?role=). */
+/** The knowledge base in two tabs: the roles, and a guide to every page shown one at a time beside the list. The
+ * Pages tab fills the window and each side scrolls on its own, so nothing is cut off or needs a long scroll. The tab,
+ * chosen page, search and role live in the address (?tab=, ?page=, ?q=, ?role=). */
 export function HelpPage() {
   const { user } = useAccess()
   const [params, setParams] = useSearchParams()
   const query = params.get('q') ?? ''
+  const tab = params.get('tab') === 'roles' ? 'roles' : 'pages'
   const roleFilter = (params.get('role') ?? 'any') as RoleId | 'any'
   const update = (patch: Record<string, string>) => setParams((p) => {
     const next = new URLSearchParams(p)
@@ -48,12 +51,21 @@ export function HelpPage() {
     <>
       <PageHeader
         title="Help centre"
-        description="What each role is for, and what every page in the console does. Every page also has an About this page button at the top."
+        description="A guide to every page and what each role can do. Every page also has About this page at the top."
+      />
+      <SegmentedControl
+        className="mb-4"
+        value={tab}
+        onChange={(v) => update({ tab: v === 'pages' ? '' : v })}
+        options={[
+          { value: 'pages', label: 'Pages', count: NAV_SECTIONS.flatMap((s) => s.items).length },
+          { value: 'roles', label: 'Roles', count: ROLES.length },
+        ]}
       />
 
-      <section aria-labelledby="roles">
-        <h3 id="roles" className="text-sm font-medium text-ink">Roles and what they can do</h3>
-        <div className="mt-3 grid gap-4 md:grid-cols-3">
+      {tab === 'roles' && (
+      <section aria-label="Roles and what they can do">
+        <div className="grid gap-4 md:grid-cols-3">
           {ROLES.map((role) => (
             <article key={role.id} className={cx('rounded-2xl bg-surface p-4 shadow-card', user?.role === role.id && 'ring-2 ring-primary')}>
               <div className="flex items-center justify-between gap-2">
@@ -73,41 +85,24 @@ export function HelpPage() {
           ))}
         </div>
       </section>
+      )}
 
-      <section aria-labelledby="pages" className="mt-8">
-        <h3 id="pages" className="text-sm font-medium text-ink">Page guide</h3>
-        <div className="mt-3 grid overflow-hidden rounded-2xl bg-surface shadow-card md:grid-cols-[17rem_minmax(0,1fr)]">
-          <aside className="border-b border-line bg-canvas p-3 md:border-r md:border-b-0">
-            <label className="relative block">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-subtle" aria-hidden />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => update({ q: e.target.value })}
-                placeholder="Search, e.g. publish"
-                aria-label="Search the help centre"
-                className="h-9 w-full rounded-lg bg-surface pr-3 pl-9 text-sm text-ink shadow-card-strong outline-none ring-inset focus:ring-2 focus:ring-primary"
-              />
-            </label>
-            <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label="Pages used by">
-              {ROLE_FILTERS.map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  aria-pressed={roleFilter === r.id}
-                  onClick={() => update({ role: r.id === 'any' ? '' : r.id })}
-                  className={cx('rounded-full px-2.5 py-0.5 text-[11px] font-medium ring-1 ring-inset',
-                    roleFilter === r.id ? 'bg-ink text-white ring-ink' : 'bg-surface text-ink-2 ring-line-strong hover:bg-hover')}
-                >
-                  {r.label}
-                </button>
-              ))}
-            </div>
-            <nav className="mt-3 space-y-3" aria-label="Pages">
+      {tab === 'pages' && (
+      <section aria-label="Page guide">
+        <div className="mb-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_14rem]">
+          <SearchInput value={query} onChange={(v) => update({ q: v })} placeholder="Search every guide, e.g. publish" aria-label="Search the help centre" />
+          <Select value={roleFilter} onChange={(e) => update({ role: e.target.value === 'any' ? '' : e.target.value })} aria-label="Pages used by">
+            {ROLE_FILTERS.map((r) => <option key={r.id} value={r.id}>{r.id === 'any' ? 'Pages for every role' : `Pages for ${r.label.toLowerCase()}`}</option>)}
+          </Select>
+        </div>
+        {/* Fills the window below the header; each side scrolls on its own. */}
+        <div className="grid overflow-hidden rounded-2xl bg-surface shadow-card md:h-[calc(100dvh-18.5rem)] md:min-h-[24rem] md:grid-cols-[15rem_minmax(0,1fr)]">
+          <aside className="border-b border-line bg-canvas p-2 [overflow-anchor:none] md:overflow-y-auto md:border-r md:border-b-0">
+            <nav className="space-y-2" aria-label="Pages">
               {sections.length === 0 && <p className="px-2 text-sm text-muted">Nothing matches “{query}”.</p>}
               {sections.map((s) => (
                 <div key={s.title}>
-                  <p className="px-2 text-[11px] font-medium tracking-wide text-subtle uppercase">{s.title}</p>
+                  <p className="px-2 pt-1 text-[10px] font-medium tracking-wide text-subtle uppercase">{s.title}</p>
                   <ul className="mt-1 space-y-0.5">
                     {s.items.map(({ item }) => {
                       const ItemIcon = item.icon
@@ -118,7 +113,7 @@ export function HelpPage() {
                             type="button"
                             aria-current={active ? 'page' : undefined}
                             onClick={() => update({ page: item.to })}
-                            className={cx('flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm',
+                            className={cx('flex w-full items-center gap-2.5 rounded-lg px-2 py-1 text-left text-[13px]',
                               active ? 'bg-surface font-medium text-ink shadow-card' : 'text-ink-2 hover:bg-hover')}
                           >
                             <ItemIcon className={cx('size-4', active ? 'text-primary' : 'text-subtle')} aria-hidden />
@@ -134,7 +129,7 @@ export function HelpPage() {
           </aside>
 
           {guide && Icon ? (
-            <article className="self-start p-6 md:sticky md:top-0" aria-live="polite">
+            <article key={guide.path} className="p-6 [overflow-anchor:none] md:overflow-y-auto" aria-live="polite">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-start gap-3">
                   <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary"><Icon className="size-5" aria-hidden /></span>
@@ -150,7 +145,12 @@ export function HelpPage() {
                 )}
               </div>
 
-              <div className="mt-6 grid gap-6 lg:grid-cols-2">
+              {guide.tip && (
+                <p className="mt-4 flex gap-2 rounded-xl bg-primary-soft p-3 text-sm text-ink-2">
+                  <Lightbulb className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden /> {guide.tip}
+                </p>
+              )}
+              <div className="mt-5 grid gap-6 lg:grid-cols-2">
                 <div>
                   <p className="text-xs font-medium tracking-wide text-subtle uppercase">What you can do</p>
                   <ul className="mt-2 space-y-1.5 text-sm text-ink-2">
@@ -181,17 +181,13 @@ export function HelpPage() {
                 </div>
               </div>
 
-              {guide.tip && (
-                <p className="mt-6 flex gap-2 rounded-xl bg-primary-soft p-3 text-sm text-ink-2">
-                  <Lightbulb className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden /> {guide.tip}
-                </p>
-              )}
             </article>
           ) : (
             <p className="p-6 text-sm text-muted">Pick a page on the left.</p>
           )}
         </div>
       </section>
+      )}
     </>
   )
 }

@@ -77,6 +77,24 @@ class PlatformAction(StrEnum):
     SETTINGS_UPDATED = "SETTINGS_UPDATED"
     MODEL_TRAINING_STARTED = "MODEL_TRAINING_STARTED"
     MATCHER_CHANGED = "MATCHER_CHANGED"
+    SIGN_OUT = "SIGN_OUT"
+    ENQUIRY_UPDATED = "ENQUIRY_UPDATED"
+
+
+class Role(StrEnum):
+    """What a console user may do. ADMIN can do everything; the others see only their own work."""
+
+    ADMIN = "ADMIN"
+    DOCUMENT_MANAGER = "DOCUMENT_MANAGER"  # sources, connectors, matching, jobs; may also review
+    REVIEWER = "REVIEWER"  # decides uncertain matches in the review queue
+    WEBSITE_EDITOR = "WEBSITE_EDITOR"  # public website words and photos, website enquiries
+    VIEWER = "VIEWER"  # reads the console, changes nothing
+
+
+class EnquiryStatus(StrEnum):
+    NEW = "NEW"
+    CONTACTED = "CONTACTED"
+    CLOSED = "CLOSED"
 
 
 class JobKind(StrEnum):

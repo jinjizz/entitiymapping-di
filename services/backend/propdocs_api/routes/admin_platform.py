@@ -19,13 +19,13 @@ from propdocs_api.identity.store import (
     set_flag,
     sign_in_required,
 )
-from propdocs_core.constants import PlatformAction
+from propdocs_core.constants import PlatformAction, Role
 from propdocs_core.crypto import SecretUnreadableError, encrypt_secret, hash_token, mask, using_dev_secret
 from propdocs_core.db import get_session
 from propdocs_core.models import ApiToken, PlatformEvent, User
 
 ROUTER = APIRouter(prefix="/api/admin/platform", tags=["admin-platform"])
-ROLES = ("ADMIN", "REVIEWER", "VIEWER")
+ROLES = tuple(Role)
 TOKEN_PREFIX = "pdr_"
 
 

@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     ADMIN_PUBLIC_URL: str = "http://localhost:8081"  # SSO redirect URIs are built from this
     SESSION_HOURS: int = 10
     SESSION_COOKIE_SECURE: bool = False  # True behind HTTPS
+    # One-click sign-in as a demo user of each role, for local demos only. Anyone who can reach the console gets
+    # in, so it must stay off wherever real data or a public network is involved.
+    DEMO_LOGIN: bool = False
 
     # Object storage for document bytes (see propdocs_core.storage): none | local | s3.
     OBJECT_STORE: str = "none"

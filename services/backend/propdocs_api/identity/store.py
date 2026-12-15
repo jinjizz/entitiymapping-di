@@ -2,6 +2,7 @@
 
 from sqlalchemy.orm import Session
 
+from propdocs_core.config import SETTINGS
 from propdocs_core.constants import PlatformAction
 from propdocs_core.crypto import decrypt_secret
 from propdocs_core.models import AppSetting, IdentityProvider, PlatformEvent
@@ -41,4 +42,5 @@ def record(session: Session, action: PlatformAction, actor: str, target: str | N
 
 
 def sign_in_required(session: Session) -> bool:
-    return get_flag(session, REQUIRE_SIGN_IN)
+    """True when the console needs a session. Demo sign-in implies it: the point is to sign in as a role."""
+    return SETTINGS.DEMO_LOGIN or get_flag(session, REQUIRE_SIGN_IN)

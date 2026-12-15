@@ -29,37 +29,37 @@ def _as(app, role: str) -> TestClient:  # noqa: ANN001
 
 def test_demo_sign_in_is_off_by_default(app) -> None:  # noqa: ANN001
     client = TestClient(app)
-    assert client.post("/api/auth/demo/reviewer").status_code == 404
+    assert client.post("/api/auth/demo/document_manager").status_code == 404
     assert client.get("/api/auth/providers").json()["demo_roles"] == []
 
 
 def test_demo_roles_are_offered_and_console_needs_a_session(app, demo) -> None:  # noqa: ANN001, ARG001
     anonymous = TestClient(app)
     roles = [r["role"] for r in anonymous.get("/api/auth/providers").json()["demo_roles"]]
-    assert roles == ["ADMIN", "DOCUMENT_MANAGER", "REVIEWER", "WEBSITE_EDITOR"]
+    assert roles == ["ADMIN", "DOCUMENT_MANAGER", "WEBSITE_EDITOR"]
     assert anonymous.get("/api/admin/metrics").status_code == 401
     assert anonymous.post("/api/auth/demo/nobody").status_code == 404
+    assert anonymous.post("/api/auth/demo/reviewer").status_code == 404  # retired role
 
 
 def test_each_role_sees_only_its_areas(app, demo) -> None:  # noqa: ANN001, ARG001
-    reviewer = _as(app, "reviewer")
-    me = reviewer.get("/api/auth/me").json()
-    assert me["user"]["role"] == "REVIEWER" and me["user"]["role_label"] == "Reviewer"
+    docs = _as(app, "document_manager")
+    me = docs.get("/api/auth/me").json()
+    assert me["user"]["role"] == "DOCUMENT_MANAGER" and me["user"]["role_label"] == "Documents team"
     assert me["permissions"]["documents"] == {"read": True, "write": True}
     assert me["permissions"]["website"] == {"read": False, "write": False}
-    assert reviewer.get("/api/admin/documents").status_code == 200
-    assert reviewer.get("/api/admin/site").status_code == 403
-    assert reviewer.post("/api/admin/jobs/QUALITY").status_code == 403
-    assert reviewer.get("/api/admin/platform/users").status_code == 403
+    assert docs.get("/api/admin/connections").status_code == 200
+    assert docs.get("/api/admin/site").status_code == 403
+    assert docs.get("/api/admin/enquiries").status_code == 403
+    assert docs.get("/api/admin/platform/users").status_code == 403
 
-    editor = _as(app, "website_editor")
-    assert editor.get("/api/admin/site").status_code == 200
-    assert editor.get("/api/admin/enquiries").status_code == 200
-    assert editor.get("/api/admin/documents").status_code == 403
-
-    manager = _as(app, "document_manager")
-    assert manager.get("/api/admin/connections").status_code == 200
-    assert manager.get("/api/admin/site").status_code == 403
+    site = _as(app, "website_editor")
+    assert site.get("/api/admin/site").status_code == 200
+    assert site.get("/api/admin/enquiries").status_code == 200
+    assert site.get("/api/admin/documents").status_code == 200  # to find documents to attach
+    assert site.get("/api/admin/connections").status_code == 403
+    assert site.get("/api/admin/matching/settings").status_code == 403
+    assert site.post("/api/admin/jobs/QUALITY").status_code == 403
 
     admin = _as(app, "admin")
     assert admin.get("/api/admin/platform/users").status_code == 200
@@ -67,10 +67,10 @@ def test_each_role_sees_only_its_areas(app, demo) -> None:  # noqa: ANN001, ARG0
 
 
 def test_sign_out_ends_the_session_and_is_recorded(app, demo) -> None:  # noqa: ANN001, ARG001
-    reviewer = _as(app, "reviewer")
-    response = reviewer.post("/api/auth/logout")
+    docs = _as(app, "document_manager")
+    response = docs.post("/api/auth/logout")
     assert response.status_code == 303 and response.headers["location"].endswith("/signin?signed_out=1")
-    assert reviewer.get("/api/auth/me").json()["signed_in"] is False
+    assert docs.get("/api/auth/me").json()["signed_in"] is False
     events = _as(app, "admin").get("/api/admin/platform/events", params={"action": "SIGN_OUT"}).json()
     assert events["total"] >= 1 and events["items"][0]["action"] == "SIGN_OUT"
 

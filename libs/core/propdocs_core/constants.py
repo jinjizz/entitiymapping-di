@@ -79,16 +79,21 @@ class PlatformAction(StrEnum):
     MATCHER_CHANGED = "MATCHER_CHANGED"
     SIGN_OUT = "SIGN_OUT"
     ENQUIRY_UPDATED = "ENQUIRY_UPDATED"
+    PROPERTY_ADDED = "PROPERTY_ADDED"
+    PROPERTY_CHANGED = "PROPERTY_CHANGED"
 
 
 class Role(StrEnum):
-    """What a console user may do. ADMIN can do everything; the others see only their own work."""
+    """What a console user may do. Three on purpose: ADMIN does everything, the other two own one side each."""
 
     ADMIN = "ADMIN"
-    DOCUMENT_MANAGER = "DOCUMENT_MANAGER"  # sources, connectors, matching, jobs; may also review
-    REVIEWER = "REVIEWER"  # decides uncertain matches in the review queue
-    WEBSITE_EDITOR = "WEBSITE_EDITOR"  # public website words and photos, website enquiries
-    VIEWER = "VIEWER"  # reads the console, changes nothing
+    DOCUMENT_MANAGER = "DOCUMENT_MANAGER"  # "Documents team": sources, matching, runs, review, properties
+    WEBSITE_EDITOR = "WEBSITE_EDITOR"  # "Website team": website pages, enquiries, properties and their documents
+
+
+# Roles from earlier versions -> what an existing user becomes. None deactivates the account, because no
+# remaining role is read-only and quietly granting changes would widen access (an admin can re-enable them).
+RETIRED_ROLES: dict[str, Role | None] = {"REVIEWER": Role.DOCUMENT_MANAGER, "VIEWER": None}
 
 
 class EnquiryStatus(StrEnum):

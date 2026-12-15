@@ -60,6 +60,21 @@ def init_db(drop: bool = False) -> None:
         Base.metadata.drop_all(ENGINE)
     Base.metadata.create_all(ENGINE)
     add_missing_columns()
+    retire_old_roles()
+
+
+def retire_old_roles() -> int:
+    """Move users off roles that no longer exist (``RETIRED_ROLES``). Idempotent; returns rows changed."""
+    from propdocs_core.constants import RETIRED_ROLES, Role
+
+    changed = 0
+    with ENGINE.begin() as conn:
+        for old, new in RETIRED_ROLES.items():
+            # A deactivated user still needs a valid role, so re-enabling them later is one deliberate click.
+            params = {"new": str(new or Role.DOCUMENT_MANAGER), "old": old, "active": new is not None}
+            sql = 'UPDATE "USERS" SET role = :new' + ("" if new else ", active = :active") + " WHERE role = :old"
+            changed += conn.execute(text(sql), params).rowcount or 0
+    return changed
 
 
 def add_missing_columns() -> list[str]:

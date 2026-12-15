@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy import desc, select, update
 from sqlalchemy.orm import Session
 
-from propdocs_api.identity.session import require_admin
+from propdocs_api.identity.session import console_actor
 from propdocs_api.identity.store import record
 from propdocs_core import runtime
 from propdocs_core.constants import JobKind, JobStatus, PlatformAction
@@ -48,7 +48,7 @@ def get_settings(session: Session = Depends(get_session)) -> dict:
 
 @ROUTER.put("/settings")
 def put_settings(body: SettingsIn, session: Session = Depends(get_session),
-                 actor: str = Depends(require_admin)) -> dict:
+                 actor: str = Depends(console_actor)) -> dict:
     """Change or reset (null) settings. Takes effect on the engine's next job, no restart."""
     try:
         runtime.save(session, body.values, actor)
@@ -72,7 +72,7 @@ def list_models(session: Session = Depends(get_session)) -> dict:
 
 
 @ROUTER.post("/models/train", status_code=202)
-def train(session: Session = Depends(get_session), actor: str = Depends(require_admin)) -> dict:
+def train(session: Session = Depends(get_session), actor: str = Depends(console_actor)) -> dict:
     """Queue a retrain. The new model goes live only if it beats the current matcher on unseen documents."""
     job_id = enqueue_job(JobKind.TRAIN)
     record(session, PlatformAction.MODEL_TRAINING_STARTED, actor, "matcher", f"job {job_id}")
@@ -81,7 +81,7 @@ def train(session: Session = Depends(get_session), actor: str = Depends(require_
 
 
 @ROUTER.post("/models/{version}/activate")
-def activate(version: str, session: Session = Depends(get_session), actor: str = Depends(require_admin)) -> dict:
+def activate(version: str, session: Session = Depends(get_session), actor: str = Depends(console_actor)) -> dict:
     """Make a model live, or pass ``rules-v1`` to go back to the rule matcher. Re-scores the open queue."""
     if version != RULES_VERSION and session.scalar(select(MatchModel).where(MatchModel.version == version)) is None:
         raise HTTPException(404, "model not found")

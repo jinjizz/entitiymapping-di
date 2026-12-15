@@ -19,26 +19,27 @@ READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 EVERYONE = frozenset(Role)
 
 ROLE_INFO: dict[str, dict[str, str]] = {
-    Role.ADMIN: {"label": "Administrator", "summary": "Everything, including sign-in, access and tokens."},
-    Role.DOCUMENT_MANAGER: {"label": "Documents manager",
-                            "summary": "Sources, connectors, matching and jobs; can also review matches."},
-    Role.REVIEWER: {"label": "Reviewer", "summary": "Confirms or corrects uncertain matches in the review queue."},
-    Role.WEBSITE_EDITOR: {"label": "Website editor",
-                          "summary": "Words and photos on the public website, and website enquiries."},
-    Role.VIEWER: {"label": "Viewer", "summary": "Reads the console; changes nothing."},
+    Role.ADMIN: {"label": "Administrator", "summary": "Everything, plus people, sign-in and settings."},
+    Role.DOCUMENT_MANAGER: {"label": "Documents team",
+                            "summary": "Connects sources, checks matches in the review queue, runs the matcher."},
+    Role.WEBSITE_EDITOR: {"label": "Website team",
+                          "summary": "Edits the website and properties, attaches documents, answers enquiries."},
 }
 
+DOCS = frozenset({Role.ADMIN, Role.DOCUMENT_MANAGER})
+SITE = frozenset({Role.ADMIN, Role.WEBSITE_EDITOR})
+
 # area -> (roles that may read, roles that may change). ADMIN is in every set on purpose: no area is hidden from it.
+# Attaching a document to a property is a "documents" change, so both teams may make it; it goes through the same
+# human-approval path as the review queue, so the publication rule is unchanged.
 AREAS: dict[str, tuple[frozenset[Role], frozenset[Role]]] = {
-    "documents": (frozenset({Role.ADMIN, Role.DOCUMENT_MANAGER, Role.REVIEWER, Role.VIEWER}),
-                  frozenset({Role.ADMIN, Role.DOCUMENT_MANAGER, Role.REVIEWER})),
-    "matching": (frozenset({Role.ADMIN, Role.DOCUMENT_MANAGER, Role.REVIEWER, Role.VIEWER}),
-                 frozenset({Role.ADMIN, Role.DOCUMENT_MANAGER})),
-    "operations": (EVERYONE, frozenset({Role.ADMIN, Role.DOCUMENT_MANAGER})),
-    "connections": (frozenset({Role.ADMIN, Role.DOCUMENT_MANAGER, Role.VIEWER}),
-                    frozenset({Role.ADMIN, Role.DOCUMENT_MANAGER})),
-    "website": (frozenset({Role.ADMIN, Role.WEBSITE_EDITOR}), frozenset({Role.ADMIN, Role.WEBSITE_EDITOR})),
-    "enquiries": (frozenset({Role.ADMIN, Role.WEBSITE_EDITOR}), frozenset({Role.ADMIN, Role.WEBSITE_EDITOR})),
+    "documents": (EVERYONE, EVERYONE),
+    "properties": (EVERYONE, EVERYONE),
+    "matching": (DOCS, DOCS),
+    "operations": (EVERYONE, DOCS),
+    "connections": (DOCS, DOCS),
+    "website": (SITE, SITE),
+    "enquiries": (SITE, SITE),
     "platform": (frozenset({Role.ADMIN}), frozenset({Role.ADMIN})),
 }
 

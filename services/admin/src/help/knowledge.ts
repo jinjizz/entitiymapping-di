@@ -2,7 +2,7 @@
  * who can use it. The "About this page" panel and the Help centre both read this file, so keep it in step when a
  * page or a button changes. Plain words only: the people reading it are leasing and operations staff. */
 
-export type RoleId = 'ADMIN' | 'DOCUMENT_MANAGER' | 'REVIEWER' | 'WEBSITE_EDITOR' | 'VIEWER'
+export type RoleId = 'ADMIN' | 'DOCUMENT_MANAGER' | 'WEBSITE_EDITOR'
 
 export interface RoleGuide {
   id: RoleId
@@ -12,45 +12,30 @@ export interface RoleGuide {
   cannot: string[]
 }
 
+/* Three roles on purpose: one person who runs it, one team per side (documents in, website out). */
 export const ROLES: RoleGuide[] = [
   {
     id: 'ADMIN',
     label: 'Administrator',
-    oneLine: 'Runs the console: people, sign-in, settings, and anything the other roles do.',
-    can: ['Everything below', 'Give people roles or remove their access', 'Set up company sign-in and access keys',
-      'Change matching settings and switch the matcher back'],
+    oneLine: 'Can do everything, plus people, sign-in and settings.',
+    can: ['Everything both teams do', 'Give people a role or remove their access', 'Set up company sign-in and access keys'],
     cannot: ['Publish a document without a confident match or a person’s approval (nobody can)'],
   },
   {
     id: 'DOCUMENT_MANAGER',
-    label: 'Documents manager',
-    oneLine: 'Keeps documents flowing in: sources, connections, matching and scheduled runs.',
-    can: ['Connect and test document sources', 'Start a sync or a full run', 'Retrain the matcher or switch back',
-      'Review matches, like a reviewer'],
-    cannot: ['Edit the public website', 'Manage people or sign-in settings'],
-  },
-  {
-    id: 'REVIEWER',
-    label: 'Reviewer',
-    oneLine: 'Decides the documents the system was not sure about.',
-    can: ['Confirm, correct or discard matches in the review queue', 'Look up documents and properties',
-      'See why the system suggested a building'],
-    cannot: ['Change sources, settings or the website'],
+    label: 'Documents team',
+    oneLine: 'Brings documents in and checks the matches the system was not sure about.',
+    can: ['Connect and test document sources', 'Confirm, correct or discard matches in the review queue',
+      'Start a run, retrain the matcher or switch it back', 'Add and edit properties'],
+    cannot: ['Edit the public website', 'Manage people or sign-in'],
   },
   {
     id: 'WEBSITE_EDITOR',
-    label: 'Website editor',
-    oneLine: 'Looks after the public website’s words and photos, and answers website enquiries.',
-    can: ['Edit, preview and publish website pages', 'Restore an earlier version of a page',
-      'Work through enquiries from the contact form'],
-    cannot: ['See or decide documents', 'Change sources or settings'],
-  },
-  {
-    id: 'VIEWER',
-    label: 'Viewer',
-    oneLine: 'Can look around the console but cannot change anything.',
-    can: ['Read documents, properties, runs and the activity log'],
-    cannot: ['Make any change'],
+    label: 'Website team',
+    oneLine: 'Looks after what visitors see: pages, properties and their documents, and enquiries.',
+    can: ['Edit, preview and publish website pages', 'Add and edit properties, or take one off the website',
+      'See a property’s documents and attach one', 'Answer enquiries from the contact form'],
+    cannot: ['Change document sources or the matcher', 'Manage people or sign-in'],
   },
 ]
 
@@ -63,7 +48,8 @@ export interface PageGuide {
   tip?: string
 }
 
-const ALL: RoleId[] = ['ADMIN', 'DOCUMENT_MANAGER', 'REVIEWER', 'WEBSITE_EDITOR', 'VIEWER']
+const ALL: RoleId[] = ['ADMIN', 'DOCUMENT_MANAGER', 'WEBSITE_EDITOR']
+const DOCS: RoleId[] = ['ADMIN', 'DOCUMENT_MANAGER']
 
 export const PAGES: PageGuide[] = [
   {
@@ -71,7 +57,7 @@ export const PAGES: PageGuide[] = [
     title: 'Overview',
     purpose: 'A summary of where every document is: waiting for review, published, or set aside.',
     youCan: ['See how many documents are waiting for a person', 'Jump to the review queue', 'Spot a run that failed'],
-    roles: ['ADMIN', 'DOCUMENT_MANAGER', 'REVIEWER', 'VIEWER'],
+    roles: DOCS,
   },
   {
     path: '/review',
@@ -79,7 +65,7 @@ export const PAGES: PageGuide[] = [
     purpose: 'Documents the system was not sure about. A person decides which building each one belongs to.',
     youCan: ['Confirm the suggested building', 'Pick a different building', 'Discard a document that should not be published',
       'Open “Why this match” to see the evidence'],
-    roles: ['ADMIN', 'DOCUMENT_MANAGER', 'REVIEWER'],
+    roles: DOCS,
     tip: 'Nothing here is public until you confirm it. Your name is recorded on every decision.',
   },
   {
@@ -87,21 +73,23 @@ export const PAGES: PageGuide[] = [
     title: 'Documents',
     purpose: 'Every file found in the connected sources, with its status and the building it belongs to.',
     youCan: ['Search and filter documents', 'Open a document and follow its journey to the website', 'Decide several at once'],
-    roles: ['ADMIN', 'DOCUMENT_MANAGER', 'REVIEWER', 'VIEWER'],
+    roles: DOCS,
   },
   {
     path: '/properties',
     title: 'Properties',
-    purpose: 'The buildings on the public website and how many documents each has.',
-    youCan: ['Find a building by address or code', 'See which buildings still have no documents'],
-    roles: ['ADMIN', 'DOCUMENT_MANAGER', 'REVIEWER', 'VIEWER'],
+    purpose: 'Every building, what visitors see about it, and the documents attached to it.',
+    youCan: ['Add a building or edit its details', 'Take a building off the website or put it back',
+      'See its documents and attach one', 'Find buildings that still have no public documents'],
+    roles: ALL,
+    tip: 'Attaching a document counts as a person’s approval. Only brochures, flyers, plans and photos ever go public.',
   },
   {
     path: '/connectors',
     title: 'Connections',
     purpose: 'Where documents come from: SharePoint, Google Drive, file shares or another system.',
     youCan: ['Add a source and test it before it is used', 'Start a sync', 'See every read the system made'],
-    roles: ['ADMIN', 'DOCUMENT_MANAGER'],
+    roles: DOCS,
     tip: 'A source is used only after its test passes. Passwords and keys are stored encrypted and never shown again.',
   },
   {
@@ -125,7 +113,7 @@ export const PAGES: PageGuide[] = [
     title: 'Runs',
     purpose: 'Each time the system syncs, reads, matches or checks documents, it is a run. This is their history.',
     youCan: ['See which runs passed or failed and why', 'Start a run by hand'],
-    roles: ['ADMIN', 'DOCUMENT_MANAGER', 'REVIEWER', 'VIEWER'],
+    roles: DOCS,
   },
   {
     path: '/model',
@@ -133,7 +121,7 @@ export const PAGES: PageGuide[] = [
     purpose: 'How the system decides which building a document belongs to, and how well it is doing.',
     youCan: ['See the live matcher in plain words', 'Retrain it or switch back', 'Change when a person must check a match',
       'Read the data-quality checks'],
-    roles: ['ADMIN', 'DOCUMENT_MANAGER', 'REVIEWER', 'VIEWER'],
+    roles: DOCS,
     tip: 'A new matcher goes live only if it beats the current one on documents it has never seen.',
   },
   {
@@ -141,7 +129,7 @@ export const PAGES: PageGuide[] = [
     title: 'Activity log',
     purpose: 'Who did what and when: every decision, sign-in and settings change.',
     youCan: ['Filter by person or action', 'Page through the history'],
-    roles: ['ADMIN', 'DOCUMENT_MANAGER', 'REVIEWER', 'VIEWER'],
+    roles: DOCS,
   },
   {
     path: '/system',

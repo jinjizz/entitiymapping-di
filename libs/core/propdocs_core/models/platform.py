@@ -48,7 +48,7 @@ class User(Base):
     name: Mapped[str | None] = mapped_column(String(200), nullable=True)
     provider: Mapped[str] = mapped_column(String(16))
     subject: Mapped[str] = mapped_column(String(200))  # the directory's stable id (oid / sub)
-    role: Mapped[str] = mapped_column(String(16), default="REVIEWER")
+    role: Mapped[str] = mapped_column(String(16), default="DOCUMENT_MANAGER")
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     last_sign_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

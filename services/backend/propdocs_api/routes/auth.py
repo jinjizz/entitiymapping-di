@@ -30,9 +30,8 @@ ROUTER = APIRouter(prefix="/api/auth", tags=["auth"])
 SIGNIN_PAGE = "/signin"
 DEMO_PROVIDER = "DEMO"
 DEMO_DOMAIN = "northgate.example"
-DEMO_ROLES = (Role.ADMIN, Role.DOCUMENT_MANAGER, Role.REVIEWER, Role.WEBSITE_EDITOR)
-DEMO_NAMES = {Role.ADMIN: "Alex Admin", Role.DOCUMENT_MANAGER: "Dana Documents", Role.REVIEWER: "Riley Reviewer",
-              Role.WEBSITE_EDITOR: "Wren Website"}
+DEMO_ROLES = tuple(Role)
+DEMO_NAMES = {Role.ADMIN: "Alex Admin", Role.DOCUMENT_MANAGER: "Dana Documents", Role.WEBSITE_EDITOR: "Wren Website"}
 
 
 def _demo_email(role: Role) -> str:
@@ -120,7 +119,7 @@ def _role_for(session: Session, email: str) -> str:
     if existing:
         return existing.role
     has_admin = session.scalar(select(func.count()).select_from(User).where(User.role == "ADMIN"))
-    return "REVIEWER" if has_admin else "ADMIN"  # the first person through a directory administers it
+    return Role.DOCUMENT_MANAGER if has_admin else Role.ADMIN  # the first person through a directory administers it
 
 
 @ROUTER.get("/callback/{provider_id}")

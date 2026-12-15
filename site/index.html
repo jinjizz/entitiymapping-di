@@ -166,7 +166,7 @@
           <a class="btn btn-primary" href="#run">Run it in one command</a>
           <a class="btn btn-secondary" href="#how">See how it works</a>
         </div>
-        <div class="shot rise" style="--d:320ms"><img src="assets/console-overview.png" alt="PropDocs console overview: document lifecycle from connect to publish" width="1536" height="1000"></div>
+        <div class="shot rise" style="--d:320ms"><img src="assets/console-overview.jpg" alt="PropDocs overview: listings with documents, share filed without a person, what waits on people, and the five-step process" width="1536" height="679"></div>
       </div>
     </div>
 
@@ -267,15 +267,23 @@
       <div class="wrap">
         <div class="section-head">
           <span class="eyebrow">Product</span>
-          <h2>A console built for reviewers, a site built for the public</h2>
+          <h2>Three roles, one console, a site built for the public</h2>
+          <p>Administrators see everything. The documents team checks matches and runs the engine. The website team keeps
+            buildings and pages current. The backend enforces each role, not just the menu.</p>
+        </div>
+        <div class="grid-2" style="margin-bottom:16px">
+          <figure><div class="frame"><img src="assets/console-properties.jpg" alt="A property with its documents, each readable in a small viewer" loading="lazy"></div>
+            <figcaption><b>Properties and documents, both ways.</b> Each building lists its documents with a small viewer, and suggests the ones waiting to be filed. Each document shows the buildings it may belong to, with a photo.</figcaption></figure>
+          <figure><div class="frame"><img src="assets/console-editor.jpg" alt="Website editor with the page on the left and its parts on the right" loading="lazy"></div>
+            <figcaption><b>Edit the website like a document.</b> Point at a part to see its name, click to edit just that part, or type over a heading. Review before and after, then publish.</figcaption></figure>
         </div>
         <figure><div class="frame"><img src="assets/console-review.jpg" alt="Review queue with the PDF beside plain-language evidence" loading="lazy"></div>
           <figcaption><b>Review in plain language.</b> A band in words and the sentences that decide it, next to the PDF. The machine ranks; the person confirms.</figcaption></figure>
         <div class="grid-2" style="margin:16px 0">
           <figure><div class="frame"><img src="assets/console-matching.jpg" alt="Matching page with the live matcher, data quality and settings" loading="lazy"></div>
-            <figcaption><b>Matching.</b> Which matcher is live and how it did on unseen documents, quality checks, and settings.</figcaption></figure>
-          <figure><div class="frame"><img src="assets/airflow-pipeline.jpg" alt="Airflow pipeline DAG runs" loading="lazy"></div>
-            <figcaption><b>Airflow.</b> Sync and read, match, quality gate, publish metadata: every 15 minutes.</figcaption></figure>
+            <figcaption><b>Matching.</b> How a document is decided, which matcher is live and how it did on unseen documents, and the settings, each in its own tab.</figcaption></figure>
+          <figure><div class="frame"><img src="assets/console-runs.jpg" alt="Scheduled Airflow runs, page by page, with run now and pause" loading="lazy"></div>
+            <figcaption><b>Runs.</b> Engine jobs and the scheduled Airflow runs, page by page. Run now or pause the schedule from the console.</figcaption></figure>
         </div>
         <div class="grid-2">
           <figure><div class="frame"><img src="assets/console-discover.jpg" alt="Discover tools on any MCP server" loading="lazy"></div>

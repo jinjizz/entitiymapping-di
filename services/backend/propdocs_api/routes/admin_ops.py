@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session
 
+from propdocs_api.identity.roles import area_guard
 from propdocs_api.schemas.common import Page, PageParams
 from propdocs_api.schemas.dto import AuditOut, JobOut, PropertyOut
 from propdocs_api.services import evaluation, metrics
@@ -21,6 +22,8 @@ from propdocs_core.publish import published_counts
 from propdocs_core.storage import get_object_store
 
 ROUTER = APIRouter(prefix="/api/admin", tags=["admin-ops"])
+# The activity log and system status are the administrator's; the other teams see their own work only.
+ADMIN_ONLY = area_guard("platform")
 
 
 @ROUTER.get("/metrics")
@@ -102,7 +105,7 @@ def property_coverage(
     }
 
 
-@ROUTER.get("/audit", response_model=Page[AuditOut])
+@ROUTER.get("/audit", response_model=Page[AuditOut], dependencies=[Depends(ADMIN_ONLY)])
 def list_audit(
     method: str | None = None, actor: str | None = None, document_id: int | None = None,
     params: PageParams = Depends(), session: Session = Depends(get_session),
@@ -162,7 +165,7 @@ def _orchestrator_health() -> dict:
         return {"scheduler": "airflow", "healthy": False, "detail": str(exc)[:200]}
 
 
-@ROUTER.get("/system")
+@ROUTER.get("/system", dependencies=[Depends(ADMIN_ONLY)])
 def system_status(session: Session = Depends(get_session)) -> dict:
     """Health of every moving part, for the console's status page and the top-bar indicator."""
     now = datetime.now(UTC)

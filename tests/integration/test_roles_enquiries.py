@@ -66,6 +66,17 @@ def test_each_role_sees_only_its_areas(app, demo) -> None:  # noqa: ANN001, ARG0
     assert admin.get("/api/admin/site").status_code == 200
 
 
+def test_activity_log_and_system_status_are_for_administrators_only(app, demo) -> None:  # noqa: ANN001, ARG001
+    for role in ("document_manager", "website_editor"):
+        client = _as(app, role)
+        assert client.get("/api/admin/audit").status_code == 403
+        assert client.get("/api/admin/system").status_code == 403
+        assert client.get("/api/admin/metrics").status_code == 200  # counts on their own pages still work
+    admin = _as(app, "admin")
+    assert admin.get("/api/admin/audit").status_code == 200
+    assert admin.get("/api/admin/system").status_code == 200
+
+
 def test_sign_out_ends_the_session_and_is_recorded(app, demo) -> None:  # noqa: ANN001, ARG001
     docs = _as(app, "document_manager")
     response = docs.post("/api/auth/logout")

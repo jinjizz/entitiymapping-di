@@ -93,7 +93,7 @@ export function Topbar({ title }: { title: string }) {
       <h1 className="truncate text-sm font-medium text-ink">{title}</h1>
       <div className="flex items-center gap-2">
         <PageHelp />
-        <HealthPill />
+        {can('platform') && <HealthPill /> /* system status is the administrator's */}
         <a
           href={WEBSITE_URL}
           target="_blank"

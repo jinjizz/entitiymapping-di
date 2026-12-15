@@ -9,6 +9,7 @@ import { Card, CardBody, CardHeader, Stat } from '@propdocs/shared/ui/Card'
 import { docTypeLabel } from '@propdocs/shared/ui/DocType'
 import { ErrorState, ProgressBar, Skeleton } from '@propdocs/shared/ui/Feedback'
 
+import { useAccess } from '../api/access'
 import { useAudit, useJobs, useMetrics, useSources } from '../api/hooks'
 import { JobStatusBadge } from './JobsPage'
 import { PageHeader } from '../layout/AppShell'
@@ -84,7 +85,9 @@ export function OverviewPage() {
   const metrics = useMetrics()
   const sources = useSources()
   const jobs = useJobs(1, 6)
-  const audit = useAudit(1, { method: 'HUMAN' })
+  const { can } = useAccess()
+  const isAdmin = can('platform')
+  const audit = useAudit(1, { method: 'HUMAN' }, isAdmin)
   const m = metrics.data
 
   if (metrics.isError) return <ErrorState error={metrics.error} onRetry={() => metrics.refetch()} />
@@ -145,6 +148,7 @@ export function OverviewPage() {
             ))}
           </ul>
         </Card>
+        {isAdmin && (
         <Card>
           <CardHeader title="Recent reviewer activity" actions={<Link to="/audit" className="text-sm font-medium text-primary hover:underline">Audit log</Link>} />
           <ul className="divide-y divide-line">
@@ -158,6 +162,7 @@ export function OverviewPage() {
             ))}
           </ul>
         </Card>
+        )}
       </div>
     </>
   )

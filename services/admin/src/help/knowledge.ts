@@ -129,14 +129,14 @@ export const PAGES: PageGuide[] = [
     title: 'Activity log',
     purpose: 'Who did what and when: every decision, sign-in and settings change.',
     youCan: ['Filter by person or action', 'Page through the history'],
-    roles: DOCS,
+    roles: ['ADMIN'],
   },
   {
     path: '/system',
     title: 'System status',
     purpose: 'Whether each part of the system is running: database, search, storage, scheduler.',
     youCan: ['See what is healthy and what needs attention'],
-    roles: ALL,
+    roles: ['ADMIN'],
   },
   {
     path: '/settings',

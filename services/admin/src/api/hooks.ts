@@ -30,8 +30,9 @@ export function useMetrics(enabled = true) {
   return useQuery({ queryKey: ['metrics'], queryFn: () => apiFetch<Metrics>('/api/admin/metrics'), refetchInterval: LIVE_MS, enabled })
 }
 
-export function useSystem() {
+export function useSystem(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['system'],
     queryFn: () => apiFetch<SystemStatus>('/api/admin/system'),
     refetchInterval: 10_000,
@@ -65,8 +66,9 @@ export function useEvaluation() {
   return useQuery({ queryKey: ['evaluation'], queryFn: () => apiFetch<Evaluation>('/api/admin/evaluation') })
 }
 
-export function useAudit(page: number, filters: { method?: string; actor?: string; document_id?: number }) {
+export function useAudit(page: number, filters: { method?: string; actor?: string; document_id?: number }, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['audit', page, filters],
     queryFn: () => apiFetch<Page<AuditEntry>>(`/api/admin/audit${toQuery({ page, page_size: 50, ...filters })}`),
     placeholderData: keepPreviousData,

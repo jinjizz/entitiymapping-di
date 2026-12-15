@@ -5,6 +5,8 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { cx } from '@propdocs/shared/lib/format'
 
 import { IS_PREVIEW, useSiteContent } from '../api/site'
+import { NavSearch } from '../components/NavSearch'
+import { PHOTOS } from '../lib/photos'
 
 export function Logo({ inverted = false }: { inverted?: boolean }) {
   return (
@@ -44,58 +46,89 @@ function ScrollManager() {
   return null
 }
 
+/** Past this many pixels the header lifts into a floating rounded bar, so search and navigation stay in reach. */
+const FLOAT_AFTER_PX = 24
+
+function useScrolledPast(threshold: number) {
+  const [past, setPast] = useState(false)
+  useEffect(() => {
+    const onScroll = () => setPast(window.scrollY > threshold)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [threshold])
+  return past
+}
+
 function Header() {
   const [open, setOpen] = useState(false)
+  const floating = useScrolledPast(FLOAT_AFTER_PX)
   const { pathname, hash } = useLocation()
   useEffect(() => {
     setOpen(false)
   }, [pathname, hash])
   return (
-    <header className="sticky top-0 z-30 border-b border-line/80 bg-surface/90 backdrop-blur-md">
-      <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Logo />
-        <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
-          {NAV.map((item) => (
-            <NavLink
-              key={item.label}
-              to={item.to}
-              end
-              className={() =>
-                cx(
-                  'rounded-md px-3 py-2 text-sm font-medium transition-colors',
-                  pathname === '/' && hash === item.hash ? 'text-ink' : 'text-muted hover:text-ink',
-                )
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
-          <Link
-            to="/#contact"
-            className="ml-3 inline-flex h-10 items-center gap-1.5 rounded-lg bg-night px-4 text-sm font-semibold text-white shadow-card transition hover:bg-night-3"
-          >
-            Talk to leasing <ArrowUpRight className="size-4" aria-hidden />
-          </Link>
-        </nav>
-        <button
-          type="button"
-          className="inline-flex size-10 items-center justify-center rounded-lg text-ink shadow-card md:hidden"
-          onClick={() => setOpen((v) => !v)}
-          aria-label={open ? 'Close menu' : 'Open menu'}
-          aria-expanded={open}
+    <header className={cx('sticky top-0 z-30 motion-safe:transition-[padding] motion-safe:duration-300', floating && 'px-2 pt-2 sm:px-4 sm:pt-3')}>
+      <div
+        className={cx(
+          'mx-auto border-line/80 backdrop-blur-md motion-safe:transition-all motion-safe:duration-300 motion-safe:ease-out',
+          floating
+            ? 'max-w-6xl rounded-2xl border bg-surface/85 shadow-panel'
+            : 'max-w-none rounded-none border-b bg-surface/90',
+        )}
+      >
+        <div
+          className={cx(
+            'mx-auto flex max-w-7xl items-center gap-4 px-4 motion-safe:transition-[height] motion-safe:duration-300 sm:px-6 lg:px-8',
+            floating ? 'h-16' : 'h-[72px]',
+          )}
         >
-          {open ? <X className="size-5" /> : <Menu className="size-5" />}
-        </button>
-      </div>
-      {open && (
-        <nav className="border-t border-line bg-surface px-4 py-3 md:hidden" aria-label="Mobile">
-          {NAV.map((item) => (
-            <Link key={item.label} to={item.to} className="block rounded-md px-3 py-2.5 text-sm font-medium text-ink-2 hover:bg-hover">
-              {item.label}
+          <Logo />
+          <NavSearch className="ml-auto hidden w-full max-w-xs md:block lg:ml-6 xl:max-w-sm" />
+          <nav className="ml-auto hidden items-center gap-1 lg:flex" aria-label="Primary">
+            {NAV.map((item) => (
+              <NavLink
+                key={item.label}
+                to={item.to}
+                end
+                className={() =>
+                  cx(
+                    'rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors',
+                    pathname === '/' && hash === item.hash ? 'text-ink' : 'text-muted hover:text-ink',
+                  )
+                }
+              >
+                {item.label}
+              </NavLink>
+            ))}
+            <Link
+              to="/#contact"
+              className="ml-3 inline-flex h-10 items-center gap-1.5 rounded-full bg-night px-4 text-sm font-semibold whitespace-nowrap text-white shadow-card transition hover:bg-night-3"
+            >
+              Talk to leasing <ArrowUpRight className="size-4" aria-hidden />
             </Link>
-          ))}
-        </nav>
-      )}
+          </nav>
+          <button
+            type="button"
+            className="ml-auto inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-ink shadow-card md:ml-0 lg:hidden"
+            onClick={() => setOpen((v) => !v)}
+            aria-label={open ? 'Close menu' : 'Open menu'}
+            aria-expanded={open}
+          >
+            {open ? <X className="size-5" /> : <Menu className="size-5" />}
+          </button>
+        </div>
+        {open && (
+          <nav className="border-t border-line px-4 py-3 lg:hidden" aria-label="Mobile">
+            <NavSearch className="mb-2 md:hidden" onSearch={() => setOpen(false)} />
+            {NAV.map((item) => (
+              <Link key={item.label} to={item.to} className="block rounded-md px-3 py-2.5 text-sm font-medium text-ink-2 hover:bg-hover">
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+        )}
+      </div>
     </header>
   )
 }
@@ -104,22 +137,22 @@ function Footer() {
   const site = useSiteContent()
   const contact = site?.company.contact
   return (
-    <footer id="contact" className="scroll-mt-20 border-t border-line bg-surface">
+    <footer id="contact" className="scroll-mt-20 bg-night text-white">
       <div className="mx-auto grid max-w-7xl gap-12 px-4 py-16 sm:px-6 md:grid-cols-[1.5fr_1fr_1fr_1fr] lg:px-8">
         <div>
-          <Logo />
-          <p className="mt-5 max-w-sm text-sm leading-6 text-muted">{site?.company.footer.blurb}</p>
+          <Logo inverted />
+          <p className="mt-5 max-w-sm text-sm leading-6 text-white/60">{site?.company.footer.blurb}</p>
         </div>
         <div>
-          <p className="eyebrow text-subtle">Leasing</p>
-          <ul className="mt-4 space-y-3 text-sm text-ink-2">
+          <p className="eyebrow text-white/45">Leasing</p>
+          <ul className="mt-4 space-y-3 text-sm text-white/80">
             <li>
-              <a href={`mailto:${contact?.email ?? ''}`} className="flex items-center gap-2.5 hover:text-copper-dark">
+              <a href={`mailto:${contact?.email ?? ''}`} className="flex items-center gap-2.5 hover:text-white">
                 <Mail className="size-4 text-copper" aria-hidden /> {contact?.email}
               </a>
             </li>
             <li>
-              <a href={`tel:${(contact?.phone ?? '').replace(/[^+\d]/g, '')}`} className="flex items-center gap-2.5 hover:text-copper-dark">
+              <a href={`tel:${(contact?.phone ?? '').replace(/[^+\d]/g, '')}`} className="flex items-center gap-2.5 hover:text-white">
                 <Phone className="size-4 text-copper" aria-hidden /> {contact?.phone}
               </a>
             </li>
@@ -129,24 +162,27 @@ function Footer() {
           </ul>
         </div>
         <div>
-          <p className="eyebrow text-subtle">Office</p>
-          <p className="mt-4 flex gap-2.5 text-sm leading-6 text-ink-2">
+          <p className="eyebrow text-white/45">Office</p>
+          <p className="mt-4 flex gap-2.5 text-sm leading-6 text-white/80">
             <MapPin className="mt-1 size-4 shrink-0 text-copper" aria-hidden /> {contact?.office}
           </p>
         </div>
         <div>
-          <p className="eyebrow text-subtle">Explore</p>
-          <ul className="mt-4 space-y-3 text-sm text-ink-2">
-            <li><Link to="/?docs=with#results" className="hover:text-copper-dark">Properties with documents</Link></li>
-            <li><Link to="/?sort=SIZE_DESC#results" className="hover:text-copper-dark">Largest buildings</Link></li>
-            <li><Link to="/?sort=NEWEST#results" className="hover:text-copper-dark">Newest construction</Link></li>
+          <p className="eyebrow text-white/45">Explore</p>
+          <ul className="mt-4 space-y-3 text-sm text-white/80">
+            <li><Link to="/?docs=with#results" className="hover:text-white">Properties with documents</Link></li>
+            <li><Link to="/?sort=SIZE_DESC#results" className="hover:text-white">Largest buildings</Link></li>
+            <li><Link to="/?sort=NEWEST#results" className="hover:text-white">Newest construction</Link></li>
           </ul>
         </div>
       </div>
-      <div className="border-t border-line bg-canvas">
-        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-6 text-xs leading-5 text-muted sm:px-6 md:flex-row md:justify-between lg:px-8">
+      <div className="border-t border-white/10">
+        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-6 text-xs leading-5 text-white/50 sm:px-6 md:flex-row md:justify-between lg:px-8">
           <p className="max-w-3xl">{site?.company.footer.notice}</p>
-          <p className="shrink-0">© {new Date().getFullYear()} Northgate Industrial</p>
+          <p className="shrink-0">
+            © {new Date().getFullYear()} Northgate Industrial ·{' '}
+            <a href={PHOTOS.CREDITS} className="underline-offset-2 hover:text-white hover:underline">Photo credits</a>
+          </p>
         </div>
       </div>
     </footer>

@@ -17,6 +17,7 @@ person in the loop for anything uncertain, and a full audit trail. Then it publi
 
 - [The problem](#the-problem)
 - [Quick start](#quick-start)
+- [Demo accounts and local credentials](#demo-accounts-and-local-credentials)
 - [Who uses it](#who-uses-it)
 - [User journey](#user-journey)
 - [How it works](#how-it-works)
@@ -59,9 +60,39 @@ docker compose run --rm -e PDR_FORCE_RESEED=1 bootstrap    # reset the demo data
 | http://localhost:8081 | Staff console: one-click demo sign-in, no passwords |
 | http://localhost:8090 | Airflow: the pipeline and weekly retraining schedules |
 | http://localhost:8000/docs | API reference (OpenAPI) |
-| http://localhost:9001 | MinIO console (user `propdocs`, password from `PDR_S3_SECRET_KEY`) |
+| http://localhost:9001 | MinIO console (credentials below) |
 
 Stop with `docker compose down` (keeps data); add `-v` to delete the volumes too.
+
+## Demo accounts and local credentials
+
+Everything here is a throwaway default for the local demo, already visible in `docker-compose.yml`. Override every
+value (environment variables or a `.env` file) before running anywhere shared.
+
+**Console, http://localhost:8081:** no passwords. The sign-in page lists one demo account per role; click
+**Sign in** next to it.
+
+| Role | Demo account |
+|---|---|
+| Administrator | Alex Admin |
+| Documents team | Dana Documents |
+| Website team | Wren Website |
+
+**Supporting services**
+
+| Service | Where | User | Password / key |
+|---|---|---|---|
+| MinIO console | http://localhost:9001 | `propdocs` | `dev-only-minio-secret-change-me` (`PDR_S3_SECRET_KEY`) |
+| Airflow | http://localhost:8090 | none | Demo mode: every visitor is an administrator |
+| PostgreSQL | inside Docker only: `docker compose exec postgres psql -U propdocs propdocs` | `propdocs` | `propdocs` |
+| Airflow → backend | internal service token | | `dev-only-orchestrator-token-change-me` (`PDR_SERVICE_TOKEN`) |
+| Secret encryption | | | `dev-only-propdocs-demo-secret-change-me` (`PDR_SECRET_KEY`) |
+
+Microsoft and Google sign-in start switched off; an administrator sets them up in **Settings → Company sign-in**.
+Access keys for AI tools are created in **Settings → Access keys for AI tools** and shown once.
+
+> In any shared deployment: set random `PDR_SECRET_KEY`, `PDR_S3_SECRET_KEY` and `PDR_SERVICE_TOKEN`, change the
+> Postgres password, leave `PDR_DEMO_LOGIN` off, and put Airflow behind real authentication.
 
 ## Who uses it
 

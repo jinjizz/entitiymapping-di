@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 
 import { DOC_STATUSES } from '@propdocs/shared/api/types'
 import type { DocStatus } from '@propdocs/shared/api/types'
@@ -30,7 +31,10 @@ export function DocumentsPage() {
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(50)
-  const [openId, setOpenId] = useState<number | null>(null)
+  // The open document lives in the address (?doc=12) so a property can link straight to it.
+  const [params, setParams] = useSearchParams()
+  const openId = params.get('doc') ? Number(params.get('doc')) : null
+  const setOpenId = (id: number | null) => setParams((p) => { const next = new URLSearchParams(p); if (id === null) next.delete('doc'); else next.set('doc', String(id)); return next })
   const metrics = useMetrics()
   const sources = useSources()
   const score = SCORE_BANDS[band]

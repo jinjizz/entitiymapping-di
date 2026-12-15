@@ -10,7 +10,10 @@ import '@fontsource-variable/geist-mono'
 
 import './index.css'
 import { SiteLayout } from './layout/SiteLayout'
+import { AboutPage } from './pages/AboutPage'
+import { ContactPage } from './pages/ContactPage'
 import { HomePage } from './pages/HomePage'
+import { MarketsPage } from './pages/MarketsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PropertyPage } from './pages/PropertyPage'
 
@@ -25,6 +28,9 @@ const ROUTER = createBrowserRouter([
     children: [
       { path: '/', element: <HomePage /> },
       { path: '/properties/:id', element: <PropertyPage /> },
+      { path: '/about', element: <AboutPage /> },
+      { path: '/markets', element: <MarketsPage /> },
+      { path: '/contact', element: <ContactPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

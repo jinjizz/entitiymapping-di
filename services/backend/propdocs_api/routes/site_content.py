@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 
 from propdocs_api.identity.session import console_actor
 from propdocs_api.identity.store import record
-from propdocs_api.site.definitions import PAGES, ContentError, validate
+from propdocs_api.site.definitions import PHOTO_LIBRARY, PLACEHOLDERS, ContentError, validate
+from propdocs_api.site.pages import PAGES
 from propdocs_core.constants import PlatformAction
 from propdocs_core.db import get_session
 from propdocs_core.models import SiteContent, SiteRevision
@@ -41,6 +42,12 @@ def public_content(session: Session = Depends(get_session)) -> dict:
     """Every page's live content in one response; the website caches it."""
     rows = {r.page_id: r for r in session.scalars(select(SiteContent))}
     return {pid: _merged(pid, rows[pid].published if pid in rows else {}) for pid in PAGES}
+
+
+@ADMIN.get("/library")
+def library() -> dict:
+    """What editors may pick from: the photo library and the placeholders the website fills in."""
+    return {"photos": PHOTO_LIBRARY, "placeholders": [{"token": k, "label": v} for k, v in PLACEHOLDERS.items()]}
 
 
 @ADMIN.get("")

@@ -19,13 +19,15 @@ from propdocs_api.identity.store import (
     set_flag,
     sign_in_required,
 )
-from propdocs_core.constants import PlatformAction
+from propdocs_api.schemas.common import PageParams
+from propdocs_api.services.queries import paginate
+from propdocs_core.constants import PlatformAction, Role
 from propdocs_core.crypto import SecretUnreadableError, encrypt_secret, hash_token, mask, using_dev_secret
 from propdocs_core.db import get_session
 from propdocs_core.models import ApiToken, PlatformEvent, User
 
 ROUTER = APIRouter(prefix="/api/admin/platform", tags=["admin-platform"])
-ROLES = ("ADMIN", "REVIEWER", "VIEWER")
+ROLES = tuple(Role)
 TOKEN_PREFIX = "pdr_"
 
 
@@ -191,7 +193,13 @@ def revoke_token(token_id: int, session: Session = Depends(get_session), actor: 
 
 
 @ROUTER.get("/events")
-def events(limit: int = 50, session: Session = Depends(get_session), _: str = Depends(require_admin)) -> list[dict]:
-    rows = session.scalars(select(PlatformEvent).order_by(PlatformEvent.id.desc()).limit(min(limit, 200)))
-    return [{"id": e.id, "action": e.action, "actor": e.actor, "target": e.target, "detail": e.detail,
-             "created_at": e.created_at} for e in rows]
+def events(action: str | None = None, params: PageParams = Depends(), session: Session = Depends(get_session),
+           _: str = Depends(require_admin)) -> dict:
+    """Settings and sign-in activity, newest first, one page at a time; optionally one action."""
+    stmt = select(PlatformEvent).order_by(PlatformEvent.id.desc())
+    if action:
+        stmt = stmt.where(PlatformEvent.action == action)
+    rows, total = paginate(session, stmt, params)
+    items = [{"id": e.id, "action": e.action, "actor": e.actor, "target": e.target, "detail": e.detail,
+              "created_at": e.created_at} for (e,) in rows]
+    return {"items": items, "total": total, "page": params.page, "page_size": params.page_size}

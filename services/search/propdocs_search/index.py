@@ -82,6 +82,12 @@ def reindex(session: Session, property_ids: Iterable[int] | None = None) -> int:
     if not os_client.indices.exists(index=SETTINGS.OPENSEARCH_INDEX):
         os_client.indices.create(index=SETTINGS.OPENSEARCH_INDEX, body=INDEX_BODY)
     indexed, _ = helpers.bulk(os_client, _documents(session, property_ids), refresh="wait_for")
+    if property_ids is not None:
+        # A property taken off the website must also leave search, or visitors would still find it.
+        hidden = session.scalars(select(Property.id).where(Property.id.in_(list(property_ids)),
+                                                           Property.is_listed.is_(False))).all()
+        actions = ({"_op_type": "delete", "_index": SETTINGS.OPENSEARCH_INDEX, "_id": pid} for pid in hidden)
+        helpers.bulk(os_client, actions, refresh="wait_for", raise_on_error=False)
     return indexed
 
 

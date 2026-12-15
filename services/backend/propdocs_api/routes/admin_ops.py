@@ -2,13 +2,15 @@
 
 from datetime import UTC, datetime
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session
 
+from propdocs_api.identity.roles import area_guard
 from propdocs_api.schemas.common import Page, PageParams
 from propdocs_api.schemas.dto import AuditOut, JobOut, PropertyOut
-from propdocs_api.services import evaluation, metrics
+from propdocs_api.services import evaluation, executive, metrics
 from propdocs_api.services.queries import paginate
 from propdocs_core import search as search_client
 from propdocs_core.config import SETTINGS
@@ -17,13 +19,22 @@ from propdocs_core.db import ENGINE, get_session
 from propdocs_core.jobs import enqueue_job
 from propdocs_core.models import Assignment, AuditLog, Document, EngineHeartbeat, Job, MatchCandidate, Property, Source
 from propdocs_core.publish import published_counts
+from propdocs_core.storage import get_object_store
 
 ROUTER = APIRouter(prefix="/api/admin", tags=["admin-ops"])
+# The activity log and system status are the administrator's; the other teams see their own work only.
+ADMIN_ONLY = area_guard("platform")
 
 
 @ROUTER.get("/metrics")
 def get_metrics(session: Session = Depends(get_session)) -> dict:
     return metrics.dashboard(session)
+
+
+@ROUTER.get("/overview")
+def get_overview(session: Session = Depends(get_session)) -> dict:
+    """The Overview's KPIs: website coverage, automation, risk, and a fortnight of decisions."""
+    return executive.overview(session, metrics.dashboard(session))
 
 
 @ROUTER.get("/evaluation")
@@ -100,7 +111,7 @@ def property_coverage(
     }
 
 
-@ROUTER.get("/audit", response_model=Page[AuditOut])
+@ROUTER.get("/audit", response_model=Page[AuditOut], dependencies=[Depends(ADMIN_ONLY)])
 def list_audit(
     method: str | None = None, actor: str | None = None, document_id: int | None = None,
     params: PageParams = Depends(), session: Session = Depends(get_session),
@@ -117,10 +128,18 @@ def list_audit(
                 page=params.page, page_size=params.page_size)
 
 
-@ROUTER.get("/jobs", response_model=list[JobOut])
-def list_jobs(limit: int = 20, session: Session = Depends(get_session)) -> list[JobOut]:
-    stmt = select(Job).order_by(Job.id.desc()).limit(min(limit, 200))
-    return [JobOut.model_validate(j) for j in session.scalars(stmt)]
+@ROUTER.get("/jobs", response_model=Page[JobOut])
+def list_jobs(kind: str | None = None, status: str | None = None, params: PageParams = Depends(),
+              session: Session = Depends(get_session)) -> Page[JobOut]:
+    """Runs, newest first, one page at a time; optionally one kind or one status."""
+    stmt = select(Job).order_by(Job.id.desc())
+    if kind:
+        stmt = stmt.where(Job.kind == kind)
+    if status:
+        stmt = stmt.where(Job.status == status)
+    rows, total = paginate(session, stmt, params)
+    return Page(items=[JobOut.model_validate(r[0]) for r in rows], total=total,
+                page=params.page, page_size=params.page_size)
 
 
 @ROUTER.post("/jobs/{kind}", response_model=JobOut)
@@ -134,7 +153,25 @@ def start_job(kind: str, session: Session = Depends(get_session)) -> JobOut:
     return JobOut.model_validate(session.get(Job, job_id))
 
 
-@ROUTER.get("/system")
+def _storage_health() -> dict:
+    store = get_object_store()
+    return store.health() if store else {"kind": "none", "ok": True, "location": "read from the sources"}
+
+
+def _orchestrator_health() -> dict:
+    """Who schedules the pipeline, and when it is Airflow, whether its scheduler is alive."""
+    if SETTINGS.SCHEDULER != "airflow" or not SETTINGS.AIRFLOW_URL:
+        return {"scheduler": SETTINGS.SCHEDULER, "healthy": True, "detail": "engine schedules its own syncs"}
+    try:
+        body = httpx.get(f"{SETTINGS.AIRFLOW_URL}/api/v2/monitor/health", timeout=3).json()
+        healthy = body.get("scheduler", {}).get("status") == "healthy"
+        return {"scheduler": "airflow", "healthy": healthy, "detail": "scheduler healthy" if healthy
+                else "scheduler not healthy"}
+    except (httpx.HTTPError, ValueError) as exc:
+        return {"scheduler": "airflow", "healthy": False, "detail": str(exc)[:200]}
+
+
+@ROUTER.get("/system", dependencies=[Depends(ADMIN_ONLY)])
 def system_status(session: Session = Depends(get_session)) -> dict:
     """Health of every moving part, for the console's status page and the top-bar indicator."""
     now = datetime.now(UTC)
@@ -158,5 +195,7 @@ def system_status(session: Session = Depends(get_session)) -> dict:
         "engine": {"mode": "WORKER", "healthy": engine_healthy, "workers": workers, "queued_jobs": queued,
                    "sync_interval_seconds": SETTINGS.SYNC_INTERVAL_SECONDS},
         "search": search_client.health(),
+        "storage": _storage_health(),
+        "orchestrator": _orchestrator_health(),
         "checked_at": now,
     }

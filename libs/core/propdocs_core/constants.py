@@ -74,12 +74,41 @@ class PlatformAction(StrEnum):
     SITE_RESTORED = "SITE_RESTORED"
     MCP_TOKEN_CREATED = "MCP_TOKEN_CREATED"
     MCP_TOKEN_REVOKED = "MCP_TOKEN_REVOKED"
+    SETTINGS_UPDATED = "SETTINGS_UPDATED"
+    MODEL_TRAINING_STARTED = "MODEL_TRAINING_STARTED"
+    MATCHER_CHANGED = "MATCHER_CHANGED"
+    SIGN_OUT = "SIGN_OUT"
+    ENQUIRY_UPDATED = "ENQUIRY_UPDATED"
+    PROPERTY_ADDED = "PROPERTY_ADDED"
+    PROPERTY_CHANGED = "PROPERTY_CHANGED"
+
+
+class Role(StrEnum):
+    """What a console user may do. Three on purpose: ADMIN does everything, the other two own one side each."""
+
+    ADMIN = "ADMIN"
+    DOCUMENT_MANAGER = "DOCUMENT_MANAGER"  # "Documents team": sources, matching, runs, review, properties
+    WEBSITE_EDITOR = "WEBSITE_EDITOR"  # "Website team": website pages, enquiries, properties and their documents
+
+
+# Roles from earlier versions -> what an existing user becomes. None deactivates the account, because no
+# remaining role is read-only and quietly granting changes would widen access (an admin can re-enable them).
+RETIRED_ROLES: dict[str, Role | None] = {"REVIEWER": Role.DOCUMENT_MANAGER, "VIEWER": None}
+
+
+class EnquiryStatus(StrEnum):
+    NEW = "NEW"
+    CONTACTED = "CONTACTED"
+    CLOSED = "CLOSED"
 
 
 class JobKind(StrEnum):
     INGEST = "INGEST"
     RESOLVE = "RESOLVE"
     PIPELINE = "PIPELINE"
+    TRAIN = "TRAIN"  # fit a matching model, promote it only if it beats the live one
+    QUALITY = "QUALITY"  # data-quality checks over the corpus and the publication rule
+    CATALOG = "CATALOG"  # publish datasets, schemas and lineage to the data catalogue
 
 
 class JobStatus(StrEnum):

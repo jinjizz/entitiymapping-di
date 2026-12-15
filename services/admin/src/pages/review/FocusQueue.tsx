@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import type { DocStatus } from '@propdocs/shared/api/types'
 import { cx, formatNumber } from '@propdocs/shared/lib/format'
-import { ScoreBar } from '@propdocs/shared/ui/Badge'
 import { IconButton } from '@propdocs/shared/ui/Button'
 import { EmptyState, Kbd, Skeleton, Spinner } from '@propdocs/shared/ui/Feedback'
 import { SearchInput } from '@propdocs/shared/ui/Form'
@@ -12,6 +11,7 @@ import { useToast } from '@propdocs/shared/ui/Toast'
 import { useAssign, useDocument, useDocuments } from '../../api/hooks'
 import { DecisionPanel } from '../../components/DecisionPanel'
 import { PdfViewer } from '../../components/PdfViewer'
+import { ScoreBandBadge } from '../../components/Evidence'
 
 const FOCUS_PAGE_SIZE = 50
 
@@ -92,7 +92,7 @@ export function FocusQueue({ statuses, q, onQ }: { statuses: DocStatus[]; q: str
                 <p className="truncate text-[11px] text-muted">{row.source_name} / {row.folder || '(root)'}</p>
                 <div className="mt-1.5 flex items-center justify-between gap-2">
                   <span className="font-mono text-[11px] text-ink-2">{row.top_property_code ?? 'no candidate'}</span>
-                  <ScoreBar score={row.top_score} />
+                  <ScoreBandBadge score={row.top_score} status={row.status} />
                 </div>
                 {row.status === 'CONFLICT' && <p className="mt-1 text-[11px] font-medium text-bad">Conflict: competing document</p>}
               </button>

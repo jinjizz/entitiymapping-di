@@ -26,12 +26,13 @@ export interface BulkResult {
 
 const LIVE_MS = 5_000
 
-export function useMetrics() {
-  return useQuery({ queryKey: ['metrics'], queryFn: () => apiFetch<Metrics>('/api/admin/metrics'), refetchInterval: LIVE_MS })
+export function useMetrics(enabled = true) {
+  return useQuery({ queryKey: ['metrics'], queryFn: () => apiFetch<Metrics>('/api/admin/metrics'), refetchInterval: LIVE_MS, enabled })
 }
 
-export function useSystem() {
+export function useSystem(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['system'],
     queryFn: () => apiFetch<SystemStatus>('/api/admin/system'),
     refetchInterval: 10_000,
@@ -65,20 +66,22 @@ export function useEvaluation() {
   return useQuery({ queryKey: ['evaluation'], queryFn: () => apiFetch<Evaluation>('/api/admin/evaluation') })
 }
 
-export function useAudit(page: number, filters: { method?: string; actor?: string; document_id?: number }) {
+export function useAudit(page: number, filters: { method?: string; actor?: string; document_id?: number }, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['audit', page, filters],
     queryFn: () => apiFetch<Page<AuditEntry>>(`/api/admin/audit${toQuery({ page, page_size: 50, ...filters })}`),
     placeholderData: keepPreviousData,
   })
 }
 
-export function useJobs(limit = 20) {
+export function useJobs(page = 1, pageSize = 20) {
   return useQuery({
-    queryKey: ['jobs', limit],
-    queryFn: () => apiFetch<Job[]>(`/api/admin/jobs${toQuery({ limit })}`),
+    queryKey: ['jobs', page, pageSize],
+    queryFn: () => apiFetch<Page<Job>>(`/api/admin/jobs${toQuery({ page, page_size: pageSize })}`),
+    placeholderData: keepPreviousData,
     refetchInterval: (query) =>
-      query.state.data?.some((j) => j.status === 'RUNNING' || j.status === 'QUEUED') ? 1_000 : LIVE_MS,
+      query.state.data?.items.some((j) => j.status === 'RUNNING' || j.status === 'QUEUED') ? 1_000 : LIVE_MS,
   })
 }
 

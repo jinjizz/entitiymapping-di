@@ -3,16 +3,15 @@
 The website's reverse proxy forwards /api/listings/* only; admin routes are unreachable from it."""
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from propdocs_api.schemas.common import Page, PageParams
 from propdocs_api.schemas.dto import ListingCard, ListingDetail, PropertyOut, PublishedDocOut
 from propdocs_api.search import ListingQuery, ListingSort, search_listings
-from propdocs_core.connectors.registry import build_connector
+from propdocs_api.services.files import pdf_response
 from propdocs_core.db import get_session
-from propdocs_core.models import Assignment, Document, Property, Source
+from propdocs_core.models import Assignment, Document, Property
 from propdocs_core.publish import published_counts
 
 ROUTER = APIRouter(prefix="/api/listings", tags=["listings"])
@@ -87,11 +86,9 @@ def get_property(property_id: int, session: Session = Depends(get_session)) -> L
 
 
 @ROUTER.get("/documents/{document_id}/file")
-def published_file(document_id: int, session: Session = Depends(get_session)) -> FileResponse:
+def published_file(document_id: int, session: Session = Depends(get_session)) -> Response:
     assignment = session.scalar(select(Assignment).where(Assignment.document_id == document_id))
     if assignment is None or not assignment.is_published:
         raise HTTPException(404, "document not published")
     doc = session.get(Document, document_id)
-    path = build_connector(session.get(Source, doc.source_id)).local_path(doc.rel_path)
-    return FileResponse(path, media_type="application/pdf", filename=doc.file_name,
-                        content_disposition_type="inline")
+    return pdf_response(session, doc, doc.file_name)

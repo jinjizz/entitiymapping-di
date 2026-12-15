@@ -59,6 +59,30 @@ class Settings(BaseSettings):
     ADMIN_PUBLIC_URL: str = "http://localhost:8081"  # SSO redirect URIs are built from this
     SESSION_HOURS: int = 10
     SESSION_COOKIE_SECURE: bool = False  # True behind HTTPS
+    # One-click sign-in as a demo user of each role, for local demos only. Anyone who can reach the console gets
+    # in, so it must stay off wherever real data or a public network is involved.
+    DEMO_LOGIN: bool = False
+
+    # Object storage for document bytes (see propdocs_core.storage): none | local | s3.
+    OBJECT_STORE: str = "none"
+    OBJECT_STORE_DIR: Path = VAR_DIR / "objects"
+    S3_ENDPOINT: str = "localhost:9000"  # host:port, no scheme
+    S3_ACCESS_KEY: str = ""
+    S3_SECRET_KEY: str = ""
+    S3_BUCKET: str = "propdocs-documents"
+    S3_SECURE: bool = False  # True for TLS endpoints such as AWS S3
+    S3_REGION: str = ""
+
+    # Orchestration. SCHEDULER=airflow hands the schedule to Airflow (the engine stops self-scheduling);
+    # SERVICE_TOKEN authenticates Airflow on the internal API (empty = internal API off).
+    SCHEDULER: str = "engine"
+    SERVICE_TOKEN: str = ""
+    AIRFLOW_URL: str = ""  # for the system page's health check, e.g. http://airflow:8080
+
+    # Data catalogue (DataHub). Either or both: the metadata service URL, and/or a JSON file of proposals.
+    DATAHUB_GMS_URL: str = ""
+    DATAHUB_TOKEN: str = ""
+    CATALOG_FILE: str = ""
 
     # Search service. Empty URL = no search service; the API answers listing searches from SQL.
     SEARCH_SERVICE_URL: str = ""

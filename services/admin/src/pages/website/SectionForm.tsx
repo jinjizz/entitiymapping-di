@@ -1,84 +1,54 @@
-import { ChevronDown } from 'lucide-react'
-import { useId, useState } from 'react'
+import { ChevronDown, CircleAlert } from 'lucide-react'
 
 import { cx } from '@propdocs/shared/lib/format'
-import { Input } from '@propdocs/shared/ui/Form'
 
 import type { SiteField } from '../../api/platform'
+import type { Values } from './fields'
+import { FieldInput, ListField, sectionErrors } from './fields'
 
-type Values = Record<string, unknown>
-
-function Counter({ value, max }: { value: string; max: number }) {
-  const near = value.length > max * 0.9
-  return <span className={cx('text-[11px] tabular', value.length > max ? 'text-bad' : near ? 'text-warn' : 'text-subtle')}>{value.length}/{max}</span>
+export interface SectionDef {
+  id: string
+  label: string
+  fields: SiteField[]
 }
 
-function TextField({ field, value, onChange }: { field: SiteField; value: string; onChange: (v: string) => void }) {
-  const id = useId()
-  return (
-    <label htmlFor={id} className="block">
-      <span className="flex items-center justify-between">
-        <span className="text-xs font-medium text-ink-2">{field.label}</span>
-        <Counter value={value} max={field.max} />
-      </span>
-      {field.kind === 'textarea' ? (
-        <textarea
-          id={id}
-          value={value}
-          rows={3}
-          onChange={(e) => onChange(e.target.value)}
-          className="mt-1 w-full resize-y rounded-lg bg-surface px-3 py-2 text-sm text-ink shadow-card-strong outline-none ring-inset focus:ring-2 focus:ring-primary"
-        />
-      ) : (
-        <Input
-          id={id}
-          className="mt-1"
-          value={value}
-          type={field.kind === 'email' ? 'email' : field.kind === 'phone' ? 'tel' : 'text'}
-          inputMode={field.kind === 'phone' ? 'tel' : undefined}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      )}
-    </label>
-  )
-}
-
+/** One fixed section of a page: a header that opens it, and its fields. Opened by the editor or by a click on
+ * the matching part of the live preview. */
 export function SectionForm({
-  section, value, onChange,
-}: { section: { id: string; label: string; fields: SiteField[] }; value: Values; onChange: (next: Values) => void }) {
-  const [open, setOpen] = useState(true)
+  section, value, onChange, open, onToggle, changed,
+}: {
+  section: SectionDef
+  value: Values
+  onChange: (next: Values) => void
+  open: boolean
+  onToggle: () => void
+  changed: boolean
+}) {
+  const problems = sectionErrors(section.fields, value).length
   return (
-    <section className="rounded-xl shadow-card">
-      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between px-4 py-3 text-left">
-        <span className="text-sm font-medium text-ink">{section.label}</span>
-        <ChevronDown className={cx('size-4 text-subtle transition', open && 'rotate-180')} />
+    <section id={`section-${section.id}`} className={cx('scroll-mt-4 rounded-xl bg-surface shadow-card transition', open && 'ring-2 ring-primary/30')}>
+      <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-2 px-4 py-3 text-left">
+        <span className="flex-1 text-sm font-medium text-ink">{section.label}</span>
+        {problems > 0 && (
+          <span className="flex items-center gap-1 text-[11px] font-medium text-bad">
+            <CircleAlert className="size-3.5" aria-hidden /> {problems} to fix
+          </span>
+        )}
+        {changed && problems === 0 && <span className="size-2 rounded-full bg-warn" title="Changed, not published" />}
+        <ChevronDown className={cx('size-4 text-subtle transition', open && 'rotate-180')} aria-hidden />
       </button>
       {open && (
         <div className="space-y-4 border-t border-line px-4 py-4">
           {section.fields.map((field) =>
             field.kind === 'list' ? (
-              <div key={field.key} className="space-y-3">
-                <p className="text-xs font-medium text-ink-2">{field.label}</p>
-                {((value[field.key] as Values[]) ?? []).map((item, i) => (
-                  <div key={i} className="space-y-3 rounded-lg bg-canvas p-3 shadow-card">
-                    <p className="text-[11px] font-medium tracking-wide text-subtle uppercase">Item {i + 1}</p>
-                    {field.item_fields?.map((sub) => (
-                      <TextField
-                        key={sub.key}
-                        field={sub}
-                        value={String(item[sub.key] ?? '')}
-                        onChange={(v) => {
-                          const list = [...((value[field.key] as Values[]) ?? [])]
-                          list[i] = { ...list[i], [sub.key]: v }
-                          onChange({ ...value, [field.key]: list })
-                        }}
-                      />
-                    ))}
-                  </div>
-                ))}
-              </div>
+              <ListField
+                key={field.key}
+                field={field}
+                items={(value[field.key] as Values[]) ?? []}
+                onChange={(items) => onChange({ ...value, [field.key]: items })}
+              />
             ) : (
-              <TextField
+              <FieldInput
                 key={field.key}
                 field={field}
                 value={String(value[field.key] ?? '')}

@@ -7,6 +7,8 @@
 #   search    http://localhost:8100/docs   search service (OpenSearch facade)
 #   connectors http://localhost:8200/mcp   MCP server over the document repositories
 #   platform  http://localhost:8000/platform/mcp   read-only platform MCP (token from Settings -> MCP access)
+#   minio     http://localhost:9001        object store console (document bytes, keyed by sha256)
+#   airflow   http://localhost:8090        orchestrator: pipeline every 15 min, weekly retraining, run history
 #
 # Services talk over the internal network by name; only the ports above are published, on 127.0.0.1.
 # Reset the demo data: docker compose run --rm -e PDR_FORCE_RESEED=1 bootstrap
@@ -20,11 +22,28 @@ x-python-env: &python-env
   PDR_GROUND_TRUTH_PATH: /data/hidden/ground_truth.csv
   PDR_DEMO_STATE_PATH: /data/demo_state.json
   PDR_SEARCH_SERVICE_URL: http://search:8100
-  PDR_SYNC_INTERVAL_SECONDS: "300"
   PDR_CONNECTORS_MCP_URL: http://connectors:8200/mcp
   # Encrypts stored SSO / connector secrets and signs sessions. Set a random value in .env for real use.
   PDR_SECRET_KEY: ${PDR_SECRET_KEY:-dev-only-propdocs-demo-secret-change-me}
   PDR_ADMIN_PUBLIC_URL: ${PDR_ADMIN_PUBLIC_URL:-http://localhost:8081}
+  # One-click sign-in as each demo role on the console's sign-in page. Local demos only: set it to false
+  # (or leave it out) anywhere real data or a shared network is involved.
+  PDR_DEMO_LOGIN: ${PDR_DEMO_LOGIN:-true}
+  # Document bytes live in MinIO under their sha256. Any S3-compatible store works: change these four.
+  PDR_OBJECT_STORE: s3
+  PDR_S3_ENDPOINT: minio:9000
+  PDR_S3_ACCESS_KEY: ${PDR_S3_ACCESS_KEY:-propdocs}
+  PDR_S3_SECRET_KEY: ${PDR_S3_SECRET_KEY:-dev-only-minio-secret-change-me}
+  # Airflow owns the schedule and calls the internal API with this token; the engine executes.
+  PDR_SCHEDULER: airflow
+  PDR_AIRFLOW_URL: http://airflow:8080
+  PDR_SYNC_INTERVAL_SECONDS: "900"  # expected cadence, used by the source-freshness check
+  PDR_SERVICE_TOKEN: ${PDR_SERVICE_TOKEN:-dev-only-orchestrator-token-change-me}
+  # Data catalogue: metadata proposals are always written to this file (load it with `datahub ingest`), and
+  # also sent to DataHub when its metadata service URL is set, e.g. http://host.docker.internal:8080.
+  PDR_CATALOG_FILE: /data/catalog/propdocs_metadata.json
+  PDR_DATAHUB_GMS_URL: ${PDR_DATAHUB_GMS_URL:-}
+  PDR_DATAHUB_TOKEN: ${PDR_DATAHUB_TOKEN:-}
 
 x-engine-env: &engine-env
   <<: *python-env
@@ -51,6 +70,25 @@ services:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U propdocs -d propdocs"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  minio:
+    # MinIO server, community build (upstream stopped publishing images in 2025). Same server, same S3 API.
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${PDR_S3_ACCESS_KEY:-propdocs}
+      MINIO_ROOT_PASSWORD: ${PDR_S3_SECRET_KEY:-dev-only-minio-secret-change-me}
+    volumes:
+      - objects:/data
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -143,6 +181,7 @@ services:
       postgres: { condition: service_healthy }
       search: { condition: service_healthy }
       connectors: { condition: service_healthy }
+      minio: { condition: service_healthy }
     restart: "no"
 
   # ---- entity-resolution engine: claims jobs from the queue ------------------------------------
@@ -192,7 +231,46 @@ services:
       backend: { condition: service_healthy }
     restart: unless-stopped
 
+  # ---- orchestrator: Apache Airflow schedules the stages; engine workers run them -------------------
+  airflow-db:
+    image: postgres:16-alpine
+    # Airflow keeps its metadata in its own database on the same Postgres server.
+    command: ["sh", "-c", "psql -tc \"SELECT 1 FROM pg_database WHERE datname='airflow'\" | grep -q 1 || psql -c 'CREATE DATABASE airflow'"]
+    environment:
+      PGHOST: postgres
+      PGUSER: propdocs
+      PGPASSWORD: propdocs
+      PGDATABASE: propdocs
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  airflow:
+    build:
+      context: .
+      dockerfile: services/orchestrator/Dockerfile
+    image: propdocs-orchestrator:1.0.0
+    # Single-node Airflow (scheduler, DAG processor, triggerer and UI in one container). For larger estates run
+    # the same image as separate components, e.g. with the official Helm chart and the Celery or K8s executor.
+    command: ["standalone"]
+    environment:
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://propdocs:propdocs@postgres:5432/airflow
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "False"
+      # Local demo only: every visitor is an admin. Use an SSO auth manager in a real deployment.
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "True"
+      PROPDOCS_API_URL: http://backend:8000
+      PROPDOCS_SERVICE_TOKEN: ${PDR_SERVICE_TOKEN:-dev-only-orchestrator-token-change-me}
+    ports:
+      - "127.0.0.1:8090:8080"
+    depends_on:
+      airflow-db: { condition: service_completed_successfully }
+      backend: { condition: service_healthy }
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  objects:
   osdata:
   corpus:

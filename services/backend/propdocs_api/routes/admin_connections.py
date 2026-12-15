@@ -15,8 +15,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from propdocs_api.identity.session import require_admin
+from propdocs_api.identity.session import console_actor
 from propdocs_api.identity.store import record
+from propdocs_api.schemas.common import PageParams
+from propdocs_api.services.queries import paginate
 from propdocs_core.config import SETTINGS
 from propdocs_core.connectors.catalog import CATALOG, NAME_PATTERN, config_problems, secret_field
 from propdocs_core.constants import JobKind, PlatformAction
@@ -26,7 +28,11 @@ from propdocs_core.jobs import enqueue_job
 from propdocs_core.models import Connection, ConnectorCall, Document, Source
 
 ROUTER = APIRouter(prefix="/api/admin/connections", tags=["admin-connections"])
-CALLS_SHOWN = 100
+
+
+def connection_actor(actor: str = Depends(console_actor)) -> str:
+    """Who changes connections. Roles are enforced by the router's area guard (administrators, documents managers)."""
+    return actor or "admin@console"
 
 
 class ConnectionIn(BaseModel):
@@ -86,12 +92,12 @@ def _counts(session: Session) -> dict[int, int]:
 
 
 @ROUTER.get("/catalog")
-def catalog(_: str = Depends(require_admin)) -> list[dict]:
+def catalog(_: str = Depends(connection_actor)) -> list[dict]:
     return [{"kind": kind, **entry} for kind, entry in CATALOG.items()]
 
 
 @ROUTER.get("")
-def connections(session: Session = Depends(get_session), _: str = Depends(require_admin)) -> list[dict]:
+def connections(session: Session = Depends(get_session), _: str = Depends(connection_actor)) -> list[dict]:
     counts, rows = _counts(session), session.scalars(select(Connection).order_by(Connection.id)).all()
     managed = {r.source_id for r in rows}
     builtin = [{"id": None, "name": s.name, "kind": s.kind, "kind_name": "Mounted share (built-in)", "enabled": True,
@@ -102,7 +108,7 @@ def connections(session: Session = Depends(get_session), _: str = Depends(requir
 
 
 @ROUTER.post("")
-def create(body: ConnectionIn, session: Session = Depends(get_session), actor: str = Depends(require_admin)) -> dict:
+def create(body: ConnectionIn, session: Session = Depends(get_session), actor: str = Depends(connection_actor)) -> dict:
     name = body.name.strip()
     if body.kind not in CATALOG:
         raise HTTPException(422, f"unknown connector kind {body.kind}")
@@ -125,7 +131,7 @@ def create(body: ConnectionIn, session: Session = Depends(get_session), actor: s
 
 @ROUTER.put("/{connection_id}")
 def update(connection_id: int, body: ConnectionUpdate, session: Session = Depends(get_session),
-           actor: str = Depends(require_admin)) -> dict:
+           actor: str = Depends(connection_actor)) -> dict:
     row = session.get(Connection, connection_id)
     if row is None:
         raise HTTPException(404, "unknown connection")
@@ -153,7 +159,7 @@ def update(connection_id: int, body: ConnectionUpdate, session: Session = Depend
 
 
 @ROUTER.post("/{connection_id}/test")
-def test(connection_id: int, session: Session = Depends(get_session), actor: str = Depends(require_admin)) -> dict:
+def test(connection_id: int, session: Session = Depends(get_session), actor: str = Depends(connection_actor)) -> dict:
     row = session.get(Connection, connection_id)
     if row is None:
         raise HTTPException(404, "unknown connection")
@@ -165,23 +171,26 @@ def test(connection_id: int, session: Session = Depends(get_session), actor: str
 
 
 @ROUTER.post("/discover")
-def discover(body: DiscoverIn, _: str = Depends(require_admin)) -> dict:
+def discover(body: DiscoverIn, _: str = Depends(connection_actor)) -> dict:
     """What another MCP server offers, and a suggested mapping. The connectors service makes the call (and
     applies the egress guard): the backend never connects to an administrator-supplied URL."""
     return _mcp("discover_server", {"url": body.url.strip(), "token": body.token.strip()})
 
 
 @ROUTER.post("/sync")
-def sync(_: str = Depends(require_admin)) -> dict:
+def sync(_: str = Depends(connection_actor)) -> dict:
     """Read every enabled source now (the engine also syncs on its schedule)."""
     return {"job_id": enqueue_job(JobKind.PIPELINE)}
 
 
 @ROUTER.get("/calls")
-def calls(source: str | None = None, session: Session = Depends(get_session),
-          _: str = Depends(require_admin)) -> list[dict]:
-    stmt = select(ConnectorCall).order_by(ConnectorCall.id.desc()).limit(CALLS_SHOWN)
+def calls(source: str | None = None, params: PageParams = Depends(), session: Session = Depends(get_session),
+          _: str = Depends(connection_actor)) -> dict:
+    """Every read the connectors made, newest first, one page at a time; optionally one source."""
+    stmt = select(ConnectorCall).order_by(ConnectorCall.id.desc())
     if source:
         stmt = stmt.where(ConnectorCall.source == source)
-    return [{"id": c.id, "tool": c.tool, "source": c.source, "outcome": c.outcome, "detail": c.detail,
-             "duration_ms": c.duration_ms, "created_at": c.created_at} for c in session.scalars(stmt)]
+    rows, total = paginate(session, stmt, params)
+    items = [{"id": c.id, "tool": c.tool, "source": c.source, "outcome": c.outcome, "detail": c.detail,
+              "duration_ms": c.duration_ms, "created_at": c.created_at} for (c,) in rows]
+    return {"items": items, "total": total, "page": params.page, "page_size": params.page_size}

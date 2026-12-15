@@ -9,12 +9,9 @@ import { Select } from '@propdocs/shared/ui/Form'
 import { useToast } from '@propdocs/shared/ui/Toast'
 
 import { useIdentity, useMe, useSetAccess, useUpdateUser, useUsers } from '../../api/platform'
+import { ROLES as KNOWN_ROLES } from '../../help/knowledge'
 
-const ROLES = [
-  { value: 'ADMIN', label: 'Administrator' },
-  { value: 'REVIEWER', label: 'Reviewer' },
-  { value: 'VIEWER', label: 'Viewer' },
-]
+const ROLES = KNOWN_ROLES.map((r) => ({ value: r.id, label: r.label }))
 
 export function AccessTab() {
   const identity = useIdentity()

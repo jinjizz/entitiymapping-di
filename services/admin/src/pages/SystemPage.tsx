@@ -1,4 +1,4 @@
-import { Cpu, Database, Search, Server } from 'lucide-react'
+import { Cpu, Database, HardDrive, Search, Server, Workflow } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
@@ -57,6 +57,16 @@ export function SystemPage() {
             <ServiceCard icon={Search} name="Search" healthy={s.search.backend === 'DB' || s.search.healthy} warn={s.search.backend === 'OPENSEARCH' && !s.search.healthy}>
               <DefinitionList items={[['Backend', titleCase(s.search.backend)], ['Detail', s.search.detail]]} />
             </ServiceCard>
+            {s.storage && (
+              <ServiceCard icon={HardDrive} name="Object storage" healthy={s.storage.ok}>
+                <DefinitionList items={[['Backend', s.storage.kind === 's3' ? 'S3 (MinIO)' : titleCase(s.storage.kind)], ['Location', s.storage.error ?? s.storage.location]]} />
+              </ServiceCard>
+            )}
+            {s.orchestrator && (
+              <ServiceCard icon={Workflow} name="Orchestrator" healthy={s.orchestrator.healthy}>
+                <DefinitionList items={[['Scheduler', s.orchestrator.scheduler === 'airflow' ? 'Apache Airflow' : 'Engine (built in)'], ['Detail', s.orchestrator.detail]]} />
+              </ServiceCard>
+            )}
           </div>
           {s.engine.workers.length > 0 && (
             <Card className="mt-4 overflow-hidden">

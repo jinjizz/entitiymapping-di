@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { Pagination } from '@propdocs/shared/ui/Pagination'
 import { Play, RefreshCcw, Workflow } from 'lucide-react'
 
 import { formatDateTime, formatNumber, titleCase } from '@propdocs/shared/lib/format'
@@ -6,11 +9,14 @@ import type { Tone } from '@propdocs/shared/ui/Badge'
 import { Button } from '@propdocs/shared/ui/Button'
 import { Card, CardHeader } from '@propdocs/shared/ui/Card'
 import { EmptyState, ErrorState, ProgressBar, Skeleton } from '@propdocs/shared/ui/Feedback'
+import { SegmentedControl } from '@propdocs/shared/ui/Form'
 import { useToast } from '@propdocs/shared/ui/Toast'
 
+import { useAccess } from '../api/access'
 import { useJobs, useStartJob, useSystem } from '../api/hooks'
 import type { JobKind } from '../api/hooks'
 import { PageHeader } from '../layout/AppShell'
+import { PipelineRuns } from './PipelineRuns'
 
 const JOB_TONE: Record<string, Tone> = { QUEUED: 'neutral', RUNNING: 'info', SUCCEEDED: 'ok', FAILED: 'bad' }
 
@@ -19,34 +25,44 @@ export function JobStatusBadge({ status }: { status: string }) {
 }
 
 const JOB_KINDS: { kind: JobKind; title: string; description: string; icon: typeof Play }[] = [
-  { kind: 'PIPELINE', title: 'Full pipeline', description: 'Sync every source, extract new or changed PDFs, then resolve.', icon: Play },
-  { kind: 'INGEST', title: 'Sync and extract', description: 'Pick up new, changed and removed files without re-matching.', icon: Workflow },
-  { kind: 'RESOLVE', title: 'Second pass', description: 'Re-score open items with learned aliases and verified duplicates.', icon: RefreshCcw },
+  { kind: 'PIPELINE', title: 'Full run', description: 'Collect new and changed files from every source, read them, then match them to buildings.', icon: Play },
+  { kind: 'INGEST', title: 'Collect files only', description: 'Pick up new, changed and removed files without matching them again.', icon: Workflow },
+  { kind: 'RESOLVE', title: 'Match again', description: 'Look again at documents still waiting, using what reviewers have taught the system.', icon: RefreshCcw },
 ]
 
 export function JobsPage() {
-  const jobs = useJobs(50)
-  const system = useSystem()
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
+  const jobs = useJobs(page, pageSize)
+  const { can } = useAccess()
+  const system = useSystem(can('platform'))
   const start = useStartJob()
   const toast = useToast()
   const engine = system.data?.engine
+  const [params, setParams] = useSearchParams()
+  const view = params.get('view') === 'scheduled' ? 'scheduled' : 'engine'
 
   return (
     <>
       <PageHeader
-        title="Jobs"
+        title="Runs"
         description={engine ? `Executed by the resolver engine (${engine.mode === 'WORKER' ? `${engine.workers.filter((w) => w.alive).length} worker(s) online` : 'inline in the API process'}). ${engine.sync_interval_seconds ? `Automatic sync every ${Math.round(engine.sync_interval_seconds / 60)} min.` : ''}` : 'Pipeline runs and their progress.'}
       />
-      <div className="mb-6 grid gap-4 md:grid-cols-3">
+      <SegmentedControl<'engine' | 'scheduled'> className="mb-4" value={view}
+        onChange={(v) => setParams(v === 'scheduled' ? { view: v } : {}, { replace: true })}
+        options={[{ value: 'engine', label: 'Engine jobs' }, { value: 'scheduled', label: 'Scheduled (Airflow)' }]} />
+      {view === 'scheduled' ? <PipelineRuns /> : (
+      <>
+      <div className="mb-4 grid gap-3 md:grid-cols-3">
         {JOB_KINDS.map(({ kind, title, description, icon: Icon }) => (
-          <Card key={kind} className="flex flex-col p-5">
-            <div className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded-lg bg-primary-soft text-primary"><Icon className="size-4" aria-hidden /></span>
+          <Card key={kind} className="flex items-start gap-3 p-4">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary"><Icon className="size-4" aria-hidden /></span>
+            <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-ink">{title}</p>
+              <p className="mt-0.5 text-xs leading-5 text-muted">{description}</p>
             </div>
-            <p className="mt-2 flex-1 text-sm text-muted">{description}</p>
             <Button
-              className="mt-4 self-start"
+              className="shrink-0"
               size="sm"
               variant={kind === 'PIPELINE' ? 'primary' : 'secondary'}
               disabled={start.isPending}
@@ -63,12 +79,24 @@ export function JobsPage() {
         ))}
       </div>
       <Card>
-        <CardHeader title="History" description="Most recent first. Progress updates live while a job runs." />
+        <CardHeader title="Engine work" description="Each job the engine ran, newest first. Progress updates live." />
+        {/* Page controls sit above the list, beside its filters. */}
+        {jobs.data && jobs.data.total > 0 && (
+          <Pagination
+            className="border-b border-line px-5 py-3"
+            page={page}
+            pageSize={pageSize}
+            total={jobs.data.total}
+            onPage={setPage}
+            pageSizes={[10, 20, 50]}
+            onPageSize={(size) => { setPageSize(size); setPage(1) }}
+          />
+        )}
         {jobs.isError ? (
           <div className="p-5"><ErrorState error={jobs.error} /></div>
         ) : !jobs.data ? (
           <div className="space-y-2 p-5">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-10" />)}</div>
-        ) : jobs.data.length === 0 ? (
+        ) : jobs.data.items.length === 0 ? (
           <EmptyState title="No jobs yet" description="The initial load ran during bootstrap. Run a job above to see it here." />
         ) : (
           <table className="w-full text-sm">
@@ -82,7 +110,7 @@ export function JobsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {jobs.data.map((job) => (
+              {jobs.data.items.map((job) => (
                 <tr key={job.id}>
                   <td className="px-5 py-3"><span className="font-medium text-ink">{titleCase(job.kind)}</span> <span className="text-muted">#{job.id}</span></td>
                   <td className="px-3 py-3"><JobStatusBadge status={job.status} /></td>
@@ -100,6 +128,8 @@ export function JobsPage() {
           </table>
         )}
       </Card>
+      </>
+      )}
     </>
   )
 }

@@ -33,7 +33,8 @@ def _directory(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"access_token": "graph", "expires_in": 3600})
     now = int(time.time())
     token = jwt.encode({"iss": ISSUER, "aud": CLIENT_ID, "iat": now, "exp": now + 600, "nonce": STATE["nonce"],
-                        "tid": STATE["tid"], "sub": "s-1", "oid": "o-1", "email": STATE["email"], "name": "Northgate Admin"},
+                        "tid": STATE["tid"], "sub": "s-1", "oid": "o-1", "email": STATE["email"],
+                        "name": "Northgate Admin"},
                        KEY, algorithm="RS256", headers={"kid": "k1"})
     return httpx.Response(200, json={"id_token": token, "access_token": "x"})
 
@@ -139,7 +140,7 @@ def test_connections_need_a_passing_test(client: TestClient, monkeypatch: pytest
     assert client.put(f"/api/admin/connections/{created['id']}", json={"enabled": True}).json()["enabled"]
     names = [c["name"] for c in client.get("/api/admin/connections").json()]
     assert "Leasing SharePoint" in names
-    events = [e["action"] for e in client.get("/api/admin/platform/events").json()]
+    events = [e["action"] for e in client.get("/api/admin/platform/events").json()["items"]]
     assert {"CONNECTION_CREATED", "CONNECTION_TESTED", "SSO_UPDATED", "SIGN_IN"} <= set(events)
 
 

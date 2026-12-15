@@ -48,7 +48,7 @@ class User(Base):
     name: Mapped[str | None] = mapped_column(String(200), nullable=True)
     provider: Mapped[str] = mapped_column(String(16))
     subject: Mapped[str] = mapped_column(String(200))  # the directory's stable id (oid / sub)
-    role: Mapped[str] = mapped_column(String(16), default="REVIEWER")
+    role: Mapped[str] = mapped_column(String(16), default="DOCUMENT_MANAGER")
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     last_sign_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -139,3 +139,23 @@ class ConnectorCall(Base):
     detail: Mapped[str | None] = mapped_column(String(300), nullable=True)
     duration_ms: Mapped[float] = mapped_column(Float)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class Enquiry(Base):
+    """A message sent from the public website's contact form, handled by the website team in the console."""
+
+    __tablename__ = "ENQUIRIES"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    email: Mapped[str] = mapped_column(String(200))
+    phone: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    company: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    topic: Mapped[str] = mapped_column(String(24))
+    property_code: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    message: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16), default="NEW", index=True)
+    note: Mapped[str | None] = mapped_column(String(400), nullable=True)
+    handled_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

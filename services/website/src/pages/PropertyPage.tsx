@@ -54,6 +54,7 @@ function DocumentRow({ doc }: { doc: PublishedDoc }) {
 
 function Documents({ docs, copy }: { docs: PublishedDoc[]; copy?: SiteContent['property']['documents'] }) {
   return (
+    <div data-edit="property.documents">
     <Card className="rounded-2xl">
       <header className="flex items-center justify-between border-b border-line px-6 py-5">
         <div>
@@ -72,6 +73,7 @@ function Documents({ docs, copy }: { docs: PublishedDoc[]; copy?: SiteContent['p
         <ul className="divide-y divide-line">{docs.map((doc) => <DocumentRow key={doc.id} doc={doc} />)}</ul>
       )}
     </Card>
+    </div>
   )
 }
 
@@ -127,12 +129,12 @@ function Loaded({ data }: { data: ListingDetail }) {
             <MapPin className="size-4" aria-hidden /> {p.city}, WA {p.zipcode}
           </p>
         </div>
-        <a
-          href={`mailto:${contact?.email ?? ''}?subject=${encodeURIComponent(`Enquiry: ${p.property_code}`)}`}
+        <Link
+          to={`/contact?topic=TOUR&property=${encodeURIComponent(p.property_code)}`}
           className="inline-flex h-12 items-center gap-2 rounded-full bg-night px-6 text-sm font-semibold text-white shadow-card transition hover:bg-night-3"
         >
           <Mail className="size-4" aria-hidden /> Request a tour
-        </a>
+        </Link>
       </div>
       <div className="mt-8">
         <Gallery seed={p.id} title={`${p.street_number} ${p.street_name}`} />
@@ -167,15 +169,18 @@ function Loaded({ data }: { data: ListingDetail }) {
               <MapPin className="size-4" aria-hidden /> View on map
             </a>
           </Card>
-          <section className="rounded-2xl bg-night p-6 text-white shadow-pop">
+          <section data-edit="property.leasing" className="rounded-2xl bg-night p-6 text-white shadow-pop">
             <p className="eyebrow text-copper">Leasing</p>
             <h2 className="mt-2 text-lg font-semibold">{leasing?.title}</h2>
             <p className="mt-1.5 text-sm leading-6 text-white/70">
               {leasing?.body} <span className="font-mono text-white/90">{p.property_code}</span>
             </p>
             <div className="mt-5 space-y-2 text-sm">
-              <a href={`mailto:${contact?.email ?? ''}?subject=${encodeURIComponent(`Enquiry: ${p.property_code}`)}`} className="flex items-center justify-center gap-2 rounded-lg bg-copper px-3 py-2.5 font-semibold hover:bg-copper-dark">
+              <Link to={`/contact?topic=TOUR&property=${encodeURIComponent(p.property_code)}`} className="flex items-center justify-center gap-2 rounded-lg bg-copper px-3 py-2.5 font-semibold hover:bg-copper-dark">
                 <Mail className="size-4" aria-hidden /> {leasing?.button}
+              </Link>
+              <a href={`mailto:${contact?.email ?? ''}?subject=${encodeURIComponent(`Enquiry: ${p.property_code}`)}`} className="flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-white/80 ring-1 ring-white/15 hover:bg-white/10">
+                Email {contact?.email}
               </a>
               <p className="flex items-center justify-center gap-2 px-3 py-1 text-white/70">
                 <Phone className="size-4" aria-hidden /> {contact?.phone}

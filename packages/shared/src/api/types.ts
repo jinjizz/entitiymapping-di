@@ -41,6 +41,7 @@ export interface Property {
   lat: number
   long: number
   full_address: string
+  is_listed?: boolean
 }
 
 export interface ListingCard extends Property {
@@ -124,6 +125,17 @@ export interface DocumentDetail {
   candidates: Candidate[]
   assignment: Assignment | null
   audit: AuditEntry[]
+  lineage?: Lineage | null
+}
+
+export interface Lineage {
+  source: string
+  source_kind: string
+  sha256: string
+  stored_in: string | null
+  object_key: string | null
+  model_version: string | null
+  policy_version: string | null
 }
 
 export interface Metrics {
@@ -192,6 +204,8 @@ export interface SystemStatus {
     sync_interval_seconds: number
   }
   search: { backend: string; healthy: boolean; detail: string }
+  storage?: { kind: string; ok: boolean; location: string; error?: string }
+  orchestrator?: { scheduler: string; healthy: boolean; detail: string }
   checked_at: string
 }
 

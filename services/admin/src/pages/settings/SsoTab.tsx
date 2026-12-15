@@ -1,6 +1,7 @@
-import { ExternalLink, FlaskConical, Power, ShieldAlert } from 'lucide-react'
+import { ChevronDown, ExternalLink, FlaskConical, Power, ShieldAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
+import { cx } from '@propdocs/shared/lib/format'
 import { Badge } from '@propdocs/shared/ui/Badge'
 import { Button } from '@propdocs/shared/ui/Button'
 import { Card } from '@propdocs/shared/ui/Card'
@@ -13,7 +14,7 @@ import { CheckList, ConfigFields, CopyField } from '../../components/platform/Co
 function ProviderLogo({ id }: { id: string }) {
   if (id === 'ENTRA') {
     return (
-      <svg viewBox="0 0 24 24" className="size-9" aria-hidden>
+      <svg viewBox="0 0 24 24" className="size-5" aria-hidden>
         <rect x="2" y="2" width="9.5" height="9.5" fill="#f25022" />
         <rect x="12.5" y="2" width="9.5" height="9.5" fill="#7fba00" />
         <rect x="2" y="12.5" width="9.5" height="9.5" fill="#00a4ef" />
@@ -22,7 +23,7 @@ function ProviderLogo({ id }: { id: string }) {
     )
   }
   return (
-    <svg viewBox="0 0 24 24" className="size-9" aria-hidden>
+    <svg viewBox="0 0 24 24" className="size-5" aria-hidden>
       <path fill="#4285f4" d="M22.5 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.9a5 5 0 0 1-2.2 3.3v2.7h3.5c2.1-1.9 3.3-4.7 3.3-8z" />
       <path fill="#34a853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.5-2.7c-1 .7-2.3 1.1-3.8 1.1-2.9 0-5.4-2-6.3-4.6H2.1v2.8A11 11 0 0 0 12 23z" />
       <path fill="#fbbc05" d="M5.7 14.1a6.6 6.6 0 0 1 0-4.2V7.1H2.1a11 11 0 0 0 0 9.8z" />
@@ -35,6 +36,7 @@ function ProviderCard({ provider }: { provider: ProviderView }) {
   const [config, setConfig] = useState(provider.config)
   const [secret, setSecret] = useState('')
   const [result, setResult] = useState<TestResult | null>(provider.last_test)
+  const [open, setOpen] = useState(false)
   const save = useSaveProvider()
   const test = useTestProvider()
   const toast = useToast()
@@ -58,25 +60,21 @@ function ProviderCard({ provider }: { provider: ProviderView }) {
     )
 
   return (
-    <Card className="overflow-hidden rounded-2xl">
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line px-6 py-5">
-        <div className="flex items-center gap-4">
-          <span className="flex size-14 items-center justify-center rounded-xl bg-canvas shadow-card">
-            <ProviderLogo id={provider.id} />
-          </span>
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-lg font-medium text-ink">{provider.name}</h3>
-              {provider.enabled ? <Badge tone="ok" dot>Sign-in on</Badge> : <Badge>Off</Badge>}
-            </div>
-            <p className="mt-0.5 text-sm text-muted">OpenID Connect · authorization code with PKCE · no broker in between</p>
-          </div>
-        </div>
-        <a href={provider.docs_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
-          Setup guide <ExternalLink className="size-3.5" aria-hidden />
-        </a>
-      </div>
-      <div className="grid gap-8 px-6 py-6 lg:grid-cols-[1fr_320px]">
+    <Card className="overflow-hidden rounded-xl">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
+        className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-hover">
+        <span className="flex size-9 items-center justify-center rounded-lg bg-canvas shadow-card">
+          <ProviderLogo id={provider.id} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium text-ink">{provider.name}</span>
+          <span className="block truncate text-xs text-muted">OpenID Connect with PKCE</span>
+        </span>
+        {provider.enabled ? <Badge tone="ok" dot>Sign-in on</Badge> : <Badge>Off</Badge>}
+        <ChevronDown className={cx('size-4 text-subtle transition-transform', open && 'rotate-180')} aria-hidden />
+      </button>
+      {open && (
+      <div className="grid gap-6 border-t border-line px-4 py-4 lg:grid-cols-[1fr_280px]">
         <div className="space-y-5">
           <ConfigFields
             fields={provider.fields}
@@ -119,7 +117,10 @@ function ProviderCard({ provider }: { provider: ProviderView }) {
             )}
           </div>
         </div>
-        <aside className="space-y-4">
+        <aside className="space-y-3">
+          <a href={provider.docs_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+            Setup guide <ExternalLink className="size-3.5" aria-hidden />
+          </a>
           <CopyField label="Redirect URI (register this with the app)" value={provider.redirect_uri} />
           <div className="rounded-xl bg-canvas p-4 shadow-card">
             <p className="text-xs font-medium tracking-wide text-muted uppercase">Steps</p>
@@ -138,6 +139,7 @@ function ProviderCard({ provider }: { provider: ProviderView }) {
           </p>
         </aside>
       </div>
+      )}
     </Card>
   )
 }
@@ -146,7 +148,7 @@ export function SsoTab() {
   const identity = useIdentity()
   if (!identity.data) return null
   return (
-    <div className="space-y-6">
+    <div className="max-w-4xl space-y-3">
       {identity.data.dev_secret_key && (
         <div className="flex items-start gap-3 rounded-xl bg-warn-soft p-4 text-sm text-warn ring-1 ring-warn/25">
           <ShieldAlert className="mt-0.5 size-4 shrink-0" />

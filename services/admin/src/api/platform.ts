@@ -52,13 +52,17 @@ export interface SessionUser {
   email: string
   name: string | null
   role: string
+  role_label: string
   provider: string
 }
+
+export type Area = 'documents' | 'matching' | 'operations' | 'connections' | 'website' | 'enquiries' | 'platform'
 
 export interface Me {
   signed_in: boolean
   sign_in_required: boolean
   user: SessionUser | null
+  permissions: Record<Area, { read: boolean; write: boolean }>
 }
 
 export interface ProviderView {
@@ -148,8 +152,10 @@ export interface ConnectorCallRow {
 export interface SiteField {
   key: string
   label: string
-  kind: 'text' | 'textarea' | 'email' | 'phone' | 'url' | 'list'
+  kind: 'text' | 'textarea' | 'rich' | 'email' | 'phone' | 'url' | 'image' | 'list'
   max: number
+  optional?: boolean
+  help?: string
   min?: number
   max_items?: number
   item_fields?: SiteField[]
@@ -181,10 +187,24 @@ const patch = <T>(path: string, body: unknown) => apiFetch<T>(path, { method: 'P
 
 export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => apiFetch<Me>('/api/auth/me'), staleTime: 30_000 })
 
+export interface DemoRole {
+  role: string
+  name: string
+  email: string
+  label: string
+  summary: string
+}
+
+export interface AuthProviders {
+  providers: { id: string; name: string }[]
+  sign_in_required: boolean
+  demo_roles: DemoRole[]
+}
+
 export const useAuthProviders = () =>
   useQuery({
     queryKey: ['auth-providers'],
-    queryFn: () => apiFetch<{ providers: { id: string; name: string }[]; sign_in_required: boolean }>('/api/auth/providers'),
+    queryFn: () => apiFetch<AuthProviders>('/api/auth/providers'),
   })
 
 export const useIdentity = () =>
@@ -253,8 +273,19 @@ export function useRevokeToken() {
   })
 }
 
-export const useEvents = () =>
-  useQuery({ queryKey: ['events'], queryFn: () => apiFetch<PlatformEvent[]>('/api/admin/platform/events?limit=100') })
+export interface Paged<T> {
+  items: T[]
+  total: number
+  page: number
+  page_size: number
+}
+
+export const useEvents = (page = 1, pageSize = 25) =>
+  useQuery({
+    queryKey: ['events', page, pageSize],
+    queryFn: () => apiFetch<Paged<PlatformEvent>>(`/api/admin/platform/events?page=${page}&page_size=${pageSize}`),
+    placeholderData: (previous) => previous,
+  })
 
 export const useCatalog = () =>
   useQuery({ queryKey: ['catalog'], queryFn: () => apiFetch<CatalogEntry[]>('/api/admin/connections/catalog'), staleTime: Infinity })
@@ -262,8 +293,13 @@ export const useCatalog = () =>
 export const useConnections = () =>
   useQuery({ queryKey: ['connections'], queryFn: () => apiFetch<ConnectionRow[]>('/api/admin/connections'), refetchInterval: 10_000 })
 
-export const useConnectorCalls = () =>
-  useQuery({ queryKey: ['connector-calls'], queryFn: () => apiFetch<ConnectorCallRow[]>('/api/admin/connections/calls'), refetchInterval: 5_000 })
+export const useConnectorCalls = (page = 1, pageSize = 25) =>
+  useQuery({
+    queryKey: ['connector-calls', page, pageSize],
+    queryFn: () => apiFetch<Paged<ConnectorCallRow>>(`/api/admin/connections/calls?page=${page}&page_size=${pageSize}`),
+    placeholderData: (previous) => previous,
+    refetchInterval: page === 1 ? 5_000 : false,
+  })
 
 export function useCreateConnection() {
   const done = useInvalidate('connections', 'events')

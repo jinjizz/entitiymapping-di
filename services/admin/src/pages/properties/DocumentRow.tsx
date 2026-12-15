@@ -9,6 +9,7 @@ import { DocTypeIcon, docTypeLabel } from '@propdocs/shared/ui/DocType'
 import { useAccess } from '../../api/access'
 import type { AttachedDocument } from '../../api/properties'
 import { documentFileUrl } from '../../api/properties'
+import { SourceLogo } from '../../components/SourceLogo'
 
 /** One document in a property's panel. Click it to read it right here in a small viewer; the Documents team also
  * gets a link to the full review panel, which shows the other buildings it might belong to. */
@@ -22,7 +23,7 @@ export function DocumentRow({ doc, detail, aside }: { doc: AttachedDocument; det
           <DocTypeIcon docType={doc.doc_type} className="size-4 shrink-0 text-muted" />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm text-ink">{doc.file_name}</span>
-            <span className="block truncate text-xs text-subtle">{docTypeLabel(doc.doc_type)} · {doc.source_name}{detail ? ` · ${detail}` : ''}</span>
+            <span className="block truncate text-xs text-subtle">{docTypeLabel(doc.doc_type)} · <SourceLogo name={doc.source_name} className="mr-1 inline size-3.5 align-[-3px]" />{doc.source_name}{detail ? ` · ${detail}` : ''}</span>
           </span>
           <ChevronDown className={cx('size-4 shrink-0 text-subtle transition-transform', open && 'rotate-180')} aria-hidden />
         </button>

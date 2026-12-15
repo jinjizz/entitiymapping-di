@@ -14,6 +14,7 @@ import { useToast } from '@propdocs/shared/ui/Toast'
 import { useBulk } from '../api/hooks'
 import type { BulkAction } from '../api/hooks'
 import { ScoreBandBadge } from './Evidence'
+import { SourceLogo } from './SourceLogo'
 
 export const PAGE_SIZES = [25, 50, 100]
 
@@ -133,7 +134,7 @@ export function DocumentsTable({ data, loading, selectedId, onOpen, onPage, onPa
                     <td className="max-w-md px-3 py-3">
                       <p className="truncate font-medium text-ink" title={row.file_name}>{row.file_name}</p>
                       <p className="truncate text-xs text-muted" title={`${row.source_name} / ${row.folder}`}>
-                        {row.source_name} / {row.folder || '(root)'}
+                        <SourceLogo name={row.source_name} className="mr-1 inline size-3.5 align-[-3px]" />{row.source_name} / {row.folder || '(root)'}
                       </p>
                     </td>
                     <td className="px-3 py-3 whitespace-nowrap text-ink-2">

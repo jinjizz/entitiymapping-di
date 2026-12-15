@@ -13,8 +13,9 @@ import { useToast } from '@propdocs/shared/ui/Toast'
 import type { ConnectionRow } from '../../api/platform'
 import { useConnections, useConnectorCalls, useSyncConnections, useTestConnection, useUpdateConnection } from '../../api/platform'
 import { CheckList } from '../../components/platform/ConfigForm'
+import { SourceLogo } from '../../components/SourceLogo'
 import { PageHeader } from '../../layout/AppShell'
-import { AddConnector, KIND_ICON } from './AddConnector'
+import { AddConnector } from './AddConnector'
 
 function status(row: ConnectionRow) {
   if (!row.managed) return <Badge tone="ok" dot>Live</Badge>
@@ -28,13 +29,12 @@ function ConnectionCard({ row, expanded, onToggle }: { row: ConnectionRow; expan
   const test = useTestConnection()
   const update = useUpdateConnection()
   const toast = useToast()
-  const Icon = KIND_ICON[row.kind] ?? KIND_ICON.LOCAL_FOLDER
   const location = row.config.site_url || row.config.folder_id || row.config.url || row.config.path || ''
   return (
     <Card className="rounded-xl">
       <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-        <span className="flex size-9 items-center justify-center rounded-lg bg-primary-soft text-primary">
-          <Icon className="size-4" />
+        <span className="flex size-9 items-center justify-center rounded-lg bg-surface shadow-bevel">
+          <SourceLogo kind={row.kind} name={row.name} className="size-5" fallback />
         </span>
         <button type="button" onClick={onToggle} className="min-w-0 flex-1 text-left">
           <div className="flex flex-wrap items-center gap-2">
@@ -157,7 +157,7 @@ function CallLog() {
                 <td className="px-3 py-2">
                   <span className={cx('font-mono text-xs', c.outcome === 'OK' ? 'text-ink' : 'text-bad')}>{c.tool}</span>
                 </td>
-                <td className="px-3 py-2 whitespace-nowrap text-ink-2">{c.source ?? '—'}</td>
+                <td className="px-3 py-2 whitespace-nowrap text-ink-2">{c.source && <SourceLogo name={c.source} className="mr-1 inline size-3.5 align-[-3px]" />}{c.source ?? '—'}</td>
                 <td className="max-w-xl truncate px-3 py-2 font-mono text-xs text-muted" title={c.detail ?? ''}>{c.detail}</td>
                 <td className="px-5 py-2 text-right text-muted tabular">{c.duration_ms.toFixed(0)}</td>
               </tr>

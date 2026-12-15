@@ -4,6 +4,7 @@ import type { DocumentDetail } from '@propdocs/shared/api/types'
 import { EmptyState } from '@propdocs/shared/ui/Feedback'
 
 import { adminFileUrl } from '../api/hooks'
+import { SourceLogo } from './SourceLogo'
 
 const ERROR_HELP: Record<string, string> = {
   NO_TEXT_LAYER: 'Scanned image with no text layer. Matching used the file name and folder only; OCR is the planned fix.',
@@ -18,7 +19,7 @@ export function PdfViewer({ detail }: { detail: DocumentDetail }) {
     <div className="flex h-full flex-col bg-night-2">
       <div className="flex h-10 items-center justify-between gap-3 border-b border-white/10 px-4 text-xs text-white/70">
         <span className="truncate font-mono" title={`${doc.source_name} / ${detail.rel_path}`}>
-          {doc.source_name} / {detail.rel_path}
+          <SourceLogo name={doc.source_name} className="mr-1 inline size-3.5 align-[-3px]" />{doc.source_name} / {detail.rel_path}
         </span>
         <a href={url} target="_blank" rel="noreferrer" className="flex shrink-0 items-center gap-1 hover:text-white">
           Open <ExternalLink className="size-3.5" aria-hidden />

@@ -1,4 +1,4 @@
-import { ArrowLeft, Cloud, FolderTree, HardDrive, Plug, X } from 'lucide-react'
+import { ArrowLeft, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { Button } from '@propdocs/shared/ui/Button'
@@ -8,14 +8,8 @@ import { useToast } from '@propdocs/shared/ui/Toast'
 import type { CatalogEntry } from '../../api/platform'
 import { useCatalog, useCreateConnection } from '../../api/platform'
 import { ConfigFields } from '../../components/platform/ConfigForm'
+import { SourceLogo } from '../../components/SourceLogo'
 import { McpMapping } from './McpMapping'
-
-export const KIND_ICON: Record<string, typeof Cloud> = {
-  SHAREPOINT: Cloud,
-  GOOGLE_DRIVE: FolderTree,
-  MCP_REMOTE: Plug,
-  LOCAL_FOLDER: HardDrive,
-}
 
 export function AddConnector({ onClose, onCreated }: { onClose: () => void; onCreated: (id: number) => void }) {
   const catalog = useCatalog()
@@ -46,7 +40,6 @@ export function AddConnector({ onClose, onCreated }: { onClose: () => void; onCr
         {!entry ? (
           <div className="grid gap-3 p-6 sm:grid-cols-2">
             {catalog.data?.map((item) => {
-              const Icon = KIND_ICON[item.kind] ?? Plug
               return (
                 <button
                   key={item.kind}
@@ -55,7 +48,7 @@ export function AddConnector({ onClose, onCreated }: { onClose: () => void; onCr
                   className="group pressable cursor-pointer rounded-2xl bg-surface p-5 text-left shadow-card hover:shadow-raise-active [&:active]:scale-[0.98]"
                 >
                   <span className="flex size-10 items-center justify-center rounded-xl bg-surface text-primary shadow-bevel">
-                    <Icon className="size-5" />
+                    <SourceLogo kind={item.kind} className="size-5" fallback />
                   </span>
                   <p className="mt-4 text-[15px] font-medium tracking-[-0.01em] text-ink">{item.name}</p>
                   <p className="text-xs text-subtle">{item.vendor}</p>

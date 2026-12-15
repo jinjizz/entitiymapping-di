@@ -10,6 +10,7 @@ import { SegmentedControl } from '@propdocs/shared/ui/Form'
 import { useSystem } from '../api/hooks'
 import type { ConnectionRow, ProviderView } from '../api/platform'
 import { useConnections, useIdentity } from '../api/platform'
+import { sourceBrand } from '../components/SourceLogo'
 import { PageHeader } from '../layout/AppShell'
 import { ServiceCard } from './system/ServiceCard'
 import type { Health } from './system/ServiceCard'
@@ -33,13 +34,6 @@ function Group({ title, hint, children }: { title: string; hint: string; childre
       <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{children}</div>
     </section>
   )
-}
-
-const SOURCE_KIND: Record<string, { logo?: string; product: string }> = {
-  SHAREPOINT: { logo: LOGO('microsoft'), product: 'Microsoft SharePoint' },
-  GOOGLE_DRIVE: { logo: LOGO('googledrive'), product: 'Google Drive' },
-  MCP_REMOTE: { logo: LOGO('modelcontextprotocol'), product: 'Any MCP server' },
-  LOCAL_FOLDER: { product: 'Mounted network share' },
 }
 
 function sourceHealth(row: ConnectionRow): [Health, string] {
@@ -86,7 +80,7 @@ function Services({ s, sources, providers }: { s: SystemStatus; sources: Connect
           usedFor="The only part of the system that can reach your repositories. It lists and fetches files; it never writes."
           facts={[['Sources', String(sources.length)]]} href="/connectors?view=log" hrefLabel="Read log" />
         {sources.map((row) => {
-          const kind = SOURCE_KIND[row.kind] ?? { product: row.kind_name }
+          const kind = sourceBrand(row.kind, row.name)
           const [health, label] = sourceHealth(row)
           return (
             <ServiceCard key={row.name} logo={kind.logo} name={row.name} product={kind.product} health={health} statusLabel={label}

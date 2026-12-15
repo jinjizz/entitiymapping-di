@@ -1,4 +1,8 @@
 Third-party logos, used only to name the services this platform runs on. Brand names and logos belong to their owners.
-minio, opensearch, fastapi, googledrive, modelcontextprotocol, postgresql: Simple Icons 16.36.0 (CC0-1.0), brand colour added.
+minio, opensearch, fastapi, modelcontextprotocol, postgresql: Simple Icons 16.36.0 (CC0-1.0), brand colour added.
 airflow, docker: Simple Icons / gilbarbara logos (CC0-1.0), brand colour added. datahub: DataHub project repository (Apache-2.0).
 microsoft, google: official brand marks, used only to name the sign-in provider.
+googledrive: official Google Drive product mark (2020), via thesvg (MIT, github.com/glincker/thesvg); used only to name the
+  Google Drive connector, per Google's brand terms for referring to its products.
+sharepoint: official Microsoft SharePoint product icon (Fluent, 2019), via thesvg (MIT, github.com/glincker/thesvg); used only
+  to name the SharePoint connector, per Microsoft's trademark guidelines for referring to its products.

@@ -12,6 +12,7 @@ import { useAssign, useDocument, useDocuments } from '../../api/hooks'
 import { DecisionPanel } from '../../components/DecisionPanel'
 import { PdfViewer } from '../../components/PdfViewer'
 import { ScoreBandBadge } from '../../components/Evidence'
+import { SourceLogo } from '../../components/SourceLogo'
 
 const FOCUS_PAGE_SIZE = 50
 
@@ -89,7 +90,7 @@ export function FocusQueue({ statuses, q, onQ }: { statuses: DocStatus[]; q: str
                   row.id === selectedId ? 'border-primary bg-primary-soft/70' : 'border-transparent hover:bg-hover')}
               >
                 <p className="truncate text-sm font-medium text-ink" title={row.file_name}>{row.file_name}</p>
-                <p className="truncate text-[11px] text-muted">{row.source_name} / {row.folder || '(root)'}</p>
+                <p className="truncate text-[11px] text-muted"><SourceLogo name={row.source_name} className="mr-1 inline size-3 align-[-2px]" />{row.source_name} / {row.folder || '(root)'}</p>
                 <div className="mt-1.5 flex items-center justify-between gap-2">
                   <span className="font-mono text-[11px] text-ink-2">{row.top_property_code ?? 'no candidate'}</span>
                   <ScoreBandBadge score={row.top_score} status={row.status} />

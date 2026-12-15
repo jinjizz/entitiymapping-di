@@ -7,6 +7,7 @@ import { SearchInput } from '@propdocs/shared/ui/Form'
 import { useToast } from '@propdocs/shared/ui/Toast'
 
 import { useAssign, useDocuments } from '../../api/hooks'
+import { SourceLogo } from '../../components/SourceLogo'
 
 /** Find a document by file name and file it to this property. Filing it is a person's approval, like the review
  * queue; whether it then shows on the website still depends on its type. */
@@ -33,7 +34,7 @@ export function AttachDocument({ propertyId, attached }: { propertyId: number; a
               <DocTypeIcon docType={d.doc_type} className="size-4 shrink-0 text-muted" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm text-ink">{d.file_name}</p>
-                <p className="truncate text-xs text-subtle">{docTypeLabel(d.doc_type)} · {d.source_name}{d.top_property_code ? ` · suggested ${d.top_property_code}` : ''}</p>
+                <p className="truncate text-xs text-subtle">{docTypeLabel(d.doc_type)} · <SourceLogo name={d.source_name} className="mr-1 inline size-3.5 align-[-3px]" />{d.source_name}{d.top_property_code ? ` · suggested ${d.top_property_code}` : ''}</p>
               </div>
               <Button size="xs" icon={<Paperclip className="size-3.5" />} loading={assign.isPending && assign.variables?.id === d.id} onClick={() => attach(d.id, d.file_name)}>
                 Attach

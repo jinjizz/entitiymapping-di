@@ -13,13 +13,12 @@ from sqlalchemy.orm import Session
 from propdocs_api.identity.session import console_actor
 from propdocs_api.identity.store import record
 from propdocs_core import runtime
-from propdocs_core.constants import JobKind, JobStatus, PlatformAction
+from propdocs_core.constants import RULES_VERSION, JobKind, JobStatus, PlatformAction
 from propdocs_core.db import get_session
 from propdocs_core.jobs import enqueue_job
 from propdocs_core.models import Job, MatchModel
 
 ROUTER = APIRouter(prefix="/api/admin/matching", tags=["admin-matching"])
-RULES_VERSION = "rules-v1"
 
 
 class SettingsIn(BaseModel):
@@ -82,7 +81,7 @@ def train(session: Session = Depends(get_session), actor: str = Depends(console_
 
 @ROUTER.post("/models/{version}/activate")
 def activate(version: str, session: Session = Depends(get_session), actor: str = Depends(console_actor)) -> dict:
-    """Make a model live, or pass ``rules-v1`` to go back to the rule matcher. Re-scores the open queue."""
+    """Make a model live, or pass ``RULES_VERSION`` to go back to the rule matcher. Re-scores the open queue."""
     if version != RULES_VERSION and session.scalar(select(MatchModel).where(MatchModel.version == version)) is None:
         raise HTTPException(404, "model not found")
     session.execute(update(MatchModel).values(is_active=False))

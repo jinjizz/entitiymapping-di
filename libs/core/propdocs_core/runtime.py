@@ -48,7 +48,7 @@ TUNABLES: tuple[Tunable, ...] = (
             "Longer documents are read up to this page; codes and addresses are almost always early.",
             "int", 1, 200, 1),
     Tunable("TEXT_EXCERPT_CHARS", "Reading documents", "Characters kept per document",
-            "Text kept for matching and for the reviewer's text view.", "int", 500, 50000, 500),
+            "Text kept for matching and for the reviewer's text view.", "int", 4000, 200000, 1000),
     Tunable("SYNC_INTERVAL_SECONDS", "Pipeline", "Check sources every (seconds)",
             "How often new and changed files are picked up. With Airflow scheduling, this is the cadence the "
             "freshness check expects.", "int", 0, 86400, 60),

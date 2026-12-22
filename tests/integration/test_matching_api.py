@@ -36,11 +36,11 @@ def test_settings_are_editable_validated_and_resettable(client: TestClient) -> N
 
 def test_matcher_registry_and_rollback(client: TestClient) -> None:
     body = client.get("/api/admin/matching/models").json()
-    assert body["live"] in ("rules-v1", *(m["version"] for m in body["models"]))
+    assert body["live"] in ("rules-v2", *(m["version"] for m in body["models"]))
     assert client.post("/api/admin/matching/models/fs-missing/activate").status_code == 404
-    rolled = client.post("/api/admin/matching/models/rules-v1/activate").json()
-    assert rolled["live"] == "rules-v1" and rolled["rescore_job_id"] > 0
-    assert client.get("/api/admin/matching/models").json()["live"] == "rules-v1"
+    rolled = client.post("/api/admin/matching/models/rules-v2/activate").json()
+    assert rolled["live"] == "rules-v2" and rolled["rescore_job_id"] > 0
+    assert client.get("/api/admin/matching/models").json()["live"] == "rules-v2"
 
 
 def test_internal_api_needs_the_service_token(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:

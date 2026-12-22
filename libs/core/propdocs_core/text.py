@@ -1,6 +1,7 @@
 """Text normalisation shared by property addresses and document text, so both sides compare equally."""
 
 import re
+import unicodedata
 
 # USPS-style canonical short forms.
 STREET_SUFFIXES: dict[str, str] = {
@@ -17,12 +18,17 @@ NOISE_TOKENS: frozenset[str] = frozenset(
 )
 CANONICAL: dict[str, str] = {**STREET_SUFFIXES, **DIRECTIONALS}
 
-_NON_ALNUM = re.compile(r"[^a-z0-9]+")
-_ZIPCODE = re.compile(r"(?<!\d)(98\d{3})(?!\d)")
+_NON_ALNUM = re.compile(r"[\W_]+")
+
+
+def fold(value: str) -> str:
+    """Lower case without accents, so "Königstraße" and "KONIGSTRASSE" compare equal."""
+    decomposed = unicodedata.normalize("NFKD", value.casefold())
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
 
 
 def tokens(value: str) -> list[str]:
-    return [tok for tok in _NON_ALNUM.split(value.lower()) if tok]
+    return [tok for tok in _NON_ALNUM.split(fold(value)) if tok]
 
 
 def normalize(value: str, drop_noise: bool = False) -> str:
@@ -32,7 +38,3 @@ def normalize(value: str, drop_noise: bool = False) -> str:
             continue
         out.append(CANONICAL.get(tok, tok))
     return " ".join(out)
-
-
-def find_zipcodes(value: str) -> set[str]:
-    return set(_ZIPCODE.findall(value))

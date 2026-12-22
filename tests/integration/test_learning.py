@@ -36,7 +36,7 @@ def _run(kind: JobKind) -> Job:
 def test_rule_decisions_are_stamped_with_scorer_and_policy() -> None:
     with session_scope() as session:
         row = session.scalar(select(AuditLog).where(AuditLog.model_version.is_not(None)).limit(1))
-        assert row.model_version == "rules-v1" and row.policy_version.startswith("policy-")
+        assert row.model_version == "rules-v2" and row.policy_version.startswith("policy-")
 
 
 def test_training_promotes_a_better_model_and_rescoring_uses_it() -> None:

@@ -41,6 +41,14 @@ class CodeHitKind(StrEnum):
     NEAR = "CODE_NEAR"
 
 
+class AddressRole(StrEnum):
+    """Whose address a matching address is, judged from the words around it (stored in candidate features)."""
+
+    SUBJECT = "SUBJECT"  # the file name, the folder, or a label such as "Premises:" says it is the property
+    UNLABELLED = "UNLABELLED"  # in the text, but nothing says what it is
+    OTHER_PARTY = "OTHER_PARTY"  # a landlord, tenant, mailing or comparable address: not the subject
+
+
 class MatchMethod(StrEnum):
     AUTO = "AUTO"
     HUMAN = "HUMAN"
@@ -149,3 +157,6 @@ REVIEWABLE_STATUSES: frozenset[DocStatus] = frozenset(
 )
 
 ENGINE_ACTOR = "resolver-engine"
+
+# The built-in rule matcher. Raise the number when its scoring changes: every decision records it.
+RULES_VERSION = "rules-v2"

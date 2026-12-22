@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     AMBIGUITY_MARGIN: float = 0.05
     TOP_K_CANDIDATES: int = 3
     MAX_PDF_PAGES: int = 20
-    TEXT_EXCERPT_CHARS: int = 4000
+    TEXT_EXCERPT_CHARS: int = 60_000  # matching reads all of it; a lease can name its premises pages in
 
     # API
     DEFAULT_PAGE_SIZE: int = 50

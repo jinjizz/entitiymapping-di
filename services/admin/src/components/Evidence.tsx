@@ -29,6 +29,9 @@ const f = (c: Candidate) => c.features as {
   code?: string | null
   code_location?: string | null
   address?: number
+  address_role?: 'SUBJECT' | 'UNLABELLED' | 'OTHER_PARTY' | null
+  subject_elsewhere?: boolean
+  subjects_named?: number
   zip?: string
   alias?: boolean
   duplicate?: boolean
@@ -68,6 +71,13 @@ export function evidenceLines(candidate: Candidate, others: Candidate[]): Line[]
   if (close && candidate.score >= 0.5) {
     lines.push({ text: `${close.address ?? close.property_code} fits about as well; check which one the document names.`, tone: 'warn' })
   }
+  if (features.address_role === 'OTHER_PARTY') {
+    lines.push({ text: "This property's address appears only as someone else's (landlord, tenant, mailing or comparable).", tone: 'bad' })
+  } else if (features.address_role === 'UNLABELLED' && !features.code) {
+    lines.push({ text: 'The address appears, but nothing says it is the property the document is about.', tone: 'warn' })
+  }
+  if (features.subject_elsewhere) lines.push({ text: 'The document names a different property as its subject.', tone: 'bad' })
+  if (features.subjects_named) lines.push({ text: `The document covers ${features.subjects_named} of your properties; attach it to each one it belongs to.`, tone: 'warn' })
   if (features.duplicate) lines.push({ text: 'An identical copy of this file was already approved for this property.', tone: 'ok' })
   if (features.alias) lines.push({ text: 'A reviewer matched a file like this to this property before.', tone: 'ok' })
   if (features.code === 'CODE_EXACT') {

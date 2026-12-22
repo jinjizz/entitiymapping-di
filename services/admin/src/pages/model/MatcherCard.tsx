@@ -9,7 +9,7 @@ import { useToast } from '@propdocs/shared/ui/Toast'
 
 import { type MatcherModel, useActivateMatcher, useMatchers, useTrainMatcher } from '../../api/matching'
 
-const RULES = 'rules-v1'
+const RULES = 'rules-v2'
 
 /** One sentence an operations lead can repeat: how much it automates, and how often it was right. */
 function verdict(model: MatcherModel): string {

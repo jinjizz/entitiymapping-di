@@ -27,6 +27,7 @@ from propdocs_core.models import Assignment, AuditLog, Document, MatchCandidate,
 from propdocs_core.storage import ObjectStoreError, get_object_store, object_key
 
 ROUTER = APIRouter(prefix="/api/admin/documents", tags=["admin-documents"])
+TEXT_VIEW_CHARS = 20_000  # the console shows the start of the text; matching reads all of it
 
 
 def _actor(body_actor: str, header_actor: str | None) -> str:
@@ -89,7 +90,7 @@ def _detail(session: Session, document_id: int) -> DocumentDetail:
     engine_decision = next((a for a in reversed(audit) if a.model_version), None)
     return DocumentDetail(
         document=to_row(doc, source.name, top_code, top_reason), rel_path=doc.rel_path, page_count=doc.page_count,
-        text_excerpt=doc.text_excerpt, candidates=candidates,
+        text_excerpt=doc.text_excerpt[:TEXT_VIEW_CHARS], candidates=candidates,
         assignment=AssignmentOut.model_validate(assignment) if assignment else None,
         audit=[AuditOut.model_validate(a) for a in audit],
         lineage=Lineage(source=source.name, source_kind=source.kind, sha256=doc.sha256,

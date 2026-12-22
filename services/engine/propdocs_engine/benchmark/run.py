@@ -151,7 +151,7 @@ def markdown(results: dict) -> str:
         f"{results['documents']:,} synthetic documents of {results['families']} kinds against "
         f"{results['properties']:,} properties in business parks: neighbouring buildings, consecutive codes. "
         "Nothing here was seen in training: other buildings, other addresses, and in the blind set other wording, "
-        "written after the matcher was frozen.", "",
+        "never used to tune the matcher.", "",
         "## Results", "",
         "| Matcher and wording | Filed right | Filed wrong | To a person | Filed without a person | Precision "
         "| Precision is at least (95% confidence) |", "|---|---|---|---|---|---|---|",
@@ -180,6 +180,9 @@ def markdown(results: dict) -> str:
         "bias; it does not remove it. Real precision is measured by the spot checks in the console.",
         "- Two earlier blind sets failed badly (10% and 9% of filed documents were wrong) and led to the rules in "
         "`matching/router.py`. They are now part of the known wording.",
+        "- On first contact with the current blind set, the frozen matcher filed 5 of 1,131 documents wrongly (99.6% "
+        "precision). Two later safety changes, prompted by other tests, led to the figures above. So the blind set has "
+        "been looked at, and a new one is due before the next large change.",
         "- When the blind set stops producing surprises, write a new one. Never tune the matcher to it.", "",
     ]
     return "\n".join(lines)

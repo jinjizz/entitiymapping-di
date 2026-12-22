@@ -45,17 +45,17 @@
       items: [
         {
           q: 'Can a wrong document end up on the public site?',
-          a: `<p>Not without a person. A document is published only when it was matched confidently or approved by a
-            person, and only if it is a public type (brochures, flyers, plans, photos). Leases and reports stay internal.</p>
-            <p>That rule lives in one place on the server, and it is monitored as a hard zero: the console's Overview
-            banner and the quality gate after every run both check it.</p>`,
-          link: ['#how', 'Connect, resolve, review, publish'],
+          a: `<p>It is built to make that rare, and to notice when it happens. A document is published only when it was
+            matched confidently or approved by a person, and only if it is a public type (brochures, flyers, plans, photos).</p>
+            <p>A confident match can still be wrong. So a document that names another of your buildings without saying why
+            always goes to a person, and one automatic filing in twenty is picked at random for someone to confirm.</p>`,
+          link: ['#whose', 'The hard part'],
         },
         {
           q: 'How does it decide which building a document belongs to?',
-          a: `<p>Three steps: read the PDF (type, addresses, codes, dates, plus the file name and folder), score the
-            likely buildings, then route by confidence:</p>
-            <ul><li>a clear, confident winner is filed automatically;</li>
+          a: `<p>It reads the PDF or scan, works out whose address each one is (the building, the landlord's office, a
+            comparable), scores the likely buildings, then decides:</p>
+            <ul><li>a clear winner with nothing unexplained is filed automatically;</li>
             <li>likely but not sure, or two buildings nearly tied, goes to a person;</li>
             <li>no good match is set aside and kept for the record.</li></ul>`,
           link: ['#how', 'How it works'],
@@ -77,9 +77,11 @@
         },
         {
           q: 'How good are the numbers on this page?',
-          a: `<p>They come from a <b>synthetic</b> demo corpus of 300 files, built on purpose to break naive matchers.
-            Read them as calibration, not as a result on real data.</p>`,
-          link: ['#scale', 'Scale and numbers'],
+          a: `<p>They come from a <b>synthetic</b> benchmark: 3,800 documents of 19 kinds, in wording never used
+            to tune the matcher. It has not met real documents yet.</p>
+            <p>Your own number comes from the spot checks in the console, which say how often it was right and how much
+            that proves.</p>`,
+          link: ['#results', 'Results'],
         },
       ],
     },
@@ -117,11 +119,18 @@
       items: [
         {
           q: 'How do I run it myself?',
-          a: `<p>With Docker installed, clone the repository and run <code>docker compose up -d --build</code>.</p>
+          a: `<p>For the demo, with Docker installed, clone the repository and run <code>docker compose up -d --build</code>.</p>
             <ul><li>Public site: <code>http://localhost:8080</code></li>
             <li>Console: <code>http://localhost:8081</code> (one-click demo accounts, one per role)</li>
             <li>API reference: <code>http://localhost:8000/docs</code></li></ul>`,
-          link: ['#run', 'Run it'],
+          link: ['#yours', 'Your data'],
+        },
+        {
+          q: 'What do I need to use it with my own documents?',
+          a: `<p>A CSV with a code and an address per building, and read access to where the documents are. Column names and
+            code formats are recognised by themselves.</p>
+            <p>It works outside the United States: any postcode format, and scans in over 100 languages.</p>`,
+          link: ['#yours', 'Your data'],
         },
         {
           q: 'What is it built with?',
@@ -131,14 +140,14 @@
         },
         {
           q: 'Where is the code?',
-          a: `<p>On GitHub, with the README, architecture notes, an end-to-end user journey and the MCP guide.</p>`,
+          a: `<p>On GitHub, under the Apache 2.0 licence, with a setup guide, a handoff, the architecture, the benchmark and an end-to-end journey.</p>`,
           link: [REPO, 'Open the repository on GitHub'],
         },
         {
           q: 'What is planned next?',
-          a: `<ul><li>OCR for scanned PDFs, so scans stop waiting for a person.</li>
-            <li>Incremental sync from SharePoint and Drive for libraries with millions of files.</li>
-            <li>Embeddings for near-duplicates and "ask the documents", suggesting candidates but never deciding.</li></ul>`,
+          a: `<ul><li>A run on real documents, measured by the spot checks.</li>
+            <li>Reading only what changed from SharePoint and Drive, for very large libraries.</li>
+            <li>Approval by two people for sensitive document types.</li></ul>`,
           link: ['#next', 'Roadmap'],
         },
       ],

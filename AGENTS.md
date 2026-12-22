@@ -8,6 +8,11 @@ Rules for anyone changing PropDocs, person or coding agent. Read `README.md` fir
 - **Nothing reaches the public site without a calibrated match or a human approval.** Never add a path around
   `libs/core/propdocs_core/publish.py`; the invariant is monitored as a hard zero (the Overview banner and the
   quality gate both read it). Attaching a document from a property goes through `review.assign()` like any approval.
+- **A score never files a document by itself.** Anything the matcher cannot explain goes to a person
+  (`matching/router.py`, `needs_person`). Do not trade that for automation: the benchmark gate fails when a document
+  with known wording is filed wrongly.
+- **Never tune matching to the `BLIND` wording** in `benchmark/documents.py`. When it stops being a surprise, move it
+  to `TUNE` and write a new set after freezing the code.
 - **Roles are enforced on the server.** Three roles only: administrator, documents team, website team
   (`services/backend/propdocs_api/identity/roles.py`). Mount every console router with an area guard in `main.py`;
   hiding a page in the console is a convenience, not the control. The activity log and platform status are
@@ -47,6 +52,8 @@ Rules for anyone changing PropDocs, person or coding agent. Read `README.md` fir
 |---|---|
 | New document repository | a folder in `services/connectors/propdocs_connectors/providers/` (copy `_template/`) |
 | New question for Claude | `services/backend/propdocs_api/platform_mcp/tools/` (copy `templates/mcp/platform_tool.py`) |
+| Database change | a numbered step appended to `libs/core/propdocs_core/migrations.py`; nullable columns need none |
+| A new way documents mislead the matcher | a family in `services/engine/propdocs_engine/benchmark/documents.py`, first |
 | New infrastructure setting | `libs/core/propdocs_core/config.py`, overridable as `PDR_<NAME>` |
 | New setting people may change at run time | `TUNABLES` in `libs/core/propdocs_core/runtime.py` (range, group, plain-words help); it appears in Matching → Settings |
 | New console page | `services/admin/src/pages/`, a route in `main.tsx`, a menu entry in `layout/navigation.ts`, a guide in `help/knowledge.ts`, and an area guard on its API |
@@ -64,7 +71,10 @@ npm run typecheck
 
 All three must pass. For a UI change, rebuild the container (`docker compose build admin; docker compose up -d
 --force-recreate admin`) and look at it. When a page, role or flow changes, update `README.md`,
-`docs/USER_JOURNEY.md` and the page guide in the same change, so nothing goes stale.
+`docs/USER_JOURNEY.md`, `docs/HANDOFF.md` and the page guide in the same change, so nothing goes stale.
 
-Commits follow Conventional Commits (`feat(connectors): …`, `fix(admin): …`), one concern per commit. Do not push
-without the owner's go-ahead; the owner publishes `feat/data-platform` and `main` together.
+After a change to matching, also run `python -m propdocs_engine.benchmark.run --write docs` and commit the report with it.
+GitHub runs every check on each push, on SQLite and on Postgres, and starts the whole stack in Docker.
+
+Commits follow Conventional Commits (`feat(connectors): …`, `fix(admin): …`), one concern per commit, straight to
+`main` with the owner's go-ahead. Keep the checks green: a red `main` is the next thing to fix.

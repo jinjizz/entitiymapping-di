@@ -1,0 +1,76 @@
+# Design decisions
+
+Why the system is built this way, what the alternatives were, and what would change our mind. Newest first.
+
+## 1. An unexplained second property always goes to a person
+
+**Decided after** two versions of the matcher failed a blind test. Each scored perfectly on wording its author had seen
+and then got about one automatic filing in ten wrong on wording written afterwards. The misses had one thing in common: the
+document also named another of our properties, and the matcher picked one instead of asking why both were there.
+
+**So** a high score is necessary for automatic filing and never sufficient (`matching/router.py`, `needs_person`). The
+cost is automation in the first weeks. The benefit is that an unfamiliar document costs a minute of someone's time
+instead of a wrong page on a public website.
+
+**Would change our mind:** measured spot checks showing the rule sends mostly correct matches to people even after
+retraining.
+
+## 2. A small learned model for whose address it is, not a large one for matching
+
+**The question** was where machine learning pays. Matching codes and addresses was already solved by the
+Fellegi-Sunter model; adding a bigger matcher had nothing left to win. The errors came from reading: is this the
+building, or the landlord's office?
+
+**So** a logistic regression over the words around an address learns that from reviewers' decisions. It trains in
+seconds on a CPU, is stored as plain numbers, names the words behind each decision, and stays silent on wording it has
+not met.
+
+**Instead of a language model per pair.** Large models match well without training data, but
+[comparing pairs one at a time is slow and costly at scale](https://arxiv.org/abs/2606.28823); the same paper studies
+using one as a teacher that labels data for a small model. That is the natural next step for the role model: let an LLM
+suggest labels, keep the small model in production. It would sit behind `role_model.train`.
+
+## 3. Fellegi-Sunter for the match itself
+
+The model behind [Splink](https://github.com/moj-analytical-services/splink), which is used on more than 100 million
+records. Every decision breaks down into evidence per signal that a reviewer can read, it needs little or no labelled
+data, and it is a page of arithmetic. We keep our own small implementation because one side is a document, not a
+record: features come from text, file names and folders.
+
+## 4. Judge a matcher by a blind set, by its lower bound, and on real documents
+
+- **Blind wording** is written while the matcher is frozen, and never tuned to ([BENCHMARK.md](BENCHMARK.md)).
+- **A lower bound** (Clopper-Pearson) is shown beside every precision. 59 right out of 59 proves only 95%. Choosing a
+  threshold on the raw score alone is a
+  [known way to exceed the error rate you promised](https://arxiv.org/abs/2606.15153).
+- **Random spot checks** of automatic filings, because reviewers only ever see what the matcher was unsure of. Document
+  platforms do the same to [catch drift that individual checks miss](https://docs.appian.com/suite/help/26.9/aidc-4.5/risk-tolerance.html).
+
+## 5. Postgres is the queue
+
+Jobs are few and long, their state is shown in the console, and results live in the same database, so a part can be
+closed in the transaction that writes its results. `FOR UPDATE SKIP LOCKED` hands out work, leases detect dead workers,
+and an attempt number stops a stalled one from overwriting its replacement
+([the usual gaps in a hand-made queue](https://encore.dev/articles/postgres-job-queue-skip-locked)). Work is claimed in
+parts of 250 documents, so the queue sees thousands of rows where a queue per file would see millions.
+
+**Would change our mind:** needing results within seconds of a file appearing, or many teams sharing one queue.
+
+## 6. Tesseract for scans
+
+Apache 2.0, CPU only, over 100 languages, nothing leaves the network, and a confidence for every word, which is what the
+filing rule needs. Newer document models (PaddleOCR-VL, Docling) read complex layouts much better and are the upgrade
+for tables or handwriting; they want a GPU or more time per page. One class to replace: `pdf/ocr.py`.
+
+## 7. Formats are learned from the master list
+
+Codes, parcel numbers and postcodes had been written into the code for one county. Now their shapes come from the
+list (`matching/code_match.py`, `matching/blocking.py`). A company in Mumbai or Manchester changes no code.
+
+## 8. Known and not built yet
+
+| | Why it waits |
+|---|---|
+| Reading only changes from SharePoint and Drive | [Delta queries](https://learn.microsoft.com/onedrive/developer/rest-api/concepts/scan-guidance) are the right way to scan large libraries. It needs a live tenant to test against. Until then every sync lists all files (unchanged ones are not downloaded). |
+| Re-opening past decisions when new evidence arrives | Mature engines call this [sequence neutrality](https://senzing.com/how-entity-resolution-works-with-senzing/). Today accepted documents stay put, on purpose, and only the open queue is re-scored. |
+| Weighing common street names less | [Term frequency adjustment](https://moj-analytical-services.github.io/splink/index.html). House numbers do most of that work here. |

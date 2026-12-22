@@ -8,7 +8,7 @@ corpus is synthetic and built to break the matcher, so treat the numbers as cali
 
 ```powershell
 docker compose up -d --build                                # first time, about 3 minutes
-docker compose run --rm -e PDR_FORCE_RESEED=1 bootstrap      # reset the demo data, about 6 seconds
+docker compose run --rm -e PDR_FORCE_RESEED=1 bootstrap      # reset the demo data, about 15 seconds
 ```
 
 | Open | What it is |
@@ -18,7 +18,7 @@ docker compose run --rm -e PDR_FORCE_RESEED=1 bootstrap      # reset the demo da
 | http://localhost:8090 | Airflow, the scheduler |
 | http://localhost:8000/docs | The API reference |
 
-**Expect** after the reset: 300 files read from two sources, 116 filed automatically, 124 waiting for a person,
+**Expect** after the reset: 300 files read from two sources, 127 filed automatically, 113 waiting for a person,
 2 conflicts, 16 unreadable files, and 54 documents on the website.
 
 > Run the reset again whenever you want to repeat the journey. Retraining (step 9) changes the numbers on purpose.
@@ -41,7 +41,7 @@ Open the console. The sign-in card offers Microsoft and Google first.
 
 ## 3. Overview: the business in four numbers
 
-**Expect:** listings with documents, the share filed without a person, what is waiting for a person (124, with the
+**Expect:** listings with documents, the share filed without a person, what is waiting for a person (115, with the
 oldest wait), and website enquiries. The green banner reads *Nothing is public without approval*. The **Process**
 tab shows the five steps with counts; **Documents** and **Activity** hold the breakdowns and recent runs.
 
@@ -81,10 +81,21 @@ property code, so only the address matched.
 4. **Runs → Scheduled (Airflow):** the automatic schedule, each run and its steps. **Run now** and **Pause schedule**
    work from here; **Open Airflow** shows the same runs at http://localhost:8090.
 
+## 6b. Double-check what was filed automatically
+
+**Review queue → Spot checks.** One automatic filing in twenty is picked at random. Open one and click **Yes, this is
+right**, or correct it. **Expect:** *Matching → Measured on your documents* counts it and says what the sample proves.
+
+Now open any filed document, choose **Covers another property too** and pick a second building. **Expect:** it is listed
+under both, and a brochure shows on both pages of the website.
+
+Find a file in the `2023 scans` folder. **Expect:** *Read from a scan. The reader was 9x% sure of the words.* The page is an
+image with no text of its own.
+
 ## 7. How matching decides
 
-**Matching → How it works:** read the PDF, score the likely buildings, then the five ways a document can leave
-(filed automatically, a person checks, near tie, conflict, set aside). **Settings** holds the thresholds, each
+**Matching → How it works:** read the PDF, score the likely buildings, then the ways a document can leave
+(filed automatically, a person checks, another building unexplained, near tie, conflict, set aside). **Settings** holds the thresholds, each
 explained; every change is recorded.
 
 ## 8. The website team
@@ -108,7 +119,7 @@ Sign out and sign in as **Administrator**. **Expect:** everything, plus Activity
    Airflow, the MinIO console and the API reference.
 3. **Settings → Company sign-in:** paste a Microsoft or Google app registration, **Test connection**, switch it on.
 4. **Matching → Retrain now:** the matcher learns from the decisions made so far and goes live only if it beats the
-   current one on documents it has never seen. **Expect:** the review queue drops sharply (to about 35 in our runs)
+   current one on documents it has never seen. **Expect:** the review queue drops sharply (to about 20 in our runs)
    while the banner still reads *Nothing is public without approval*.
 5. **Help centre:** the *Pages* tab lists every page beside its guide; pick *Matching* and see its tabs and tip. The
    role filter shows only the pages one role uses; the *Roles* tab shows the three role cards, yours highlighted.
@@ -116,7 +127,7 @@ Sign out and sign in as **Administrator**. **Expect:** everything, plus Activity
 ## 10. Prove the rules hold
 
 ```powershell
-python -m pytest -q        # 100+ tests: pipeline, publishing rule, roles, MCP contracts, properties, overview
+python -m pytest -q        # 160 tests: pipeline, scans, learning, queue, publishing rule, roles, MCP contracts, production mode
 ruff check .
 npm run typecheck
 ```

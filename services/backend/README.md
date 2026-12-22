@@ -4,7 +4,7 @@ FastAPI service for the public listings API and the admin console API. It reads 
 jobs for the engine and calls the search service. It never runs pipeline code.
 
 - `routes/listings.py`: `/api/listings/*`, the only routes the public website can reach
-- `routes/admin_documents.py`: documents, review decisions (assign, discard, bulk), document files
+- `routes/admin_documents.py`: documents, review decisions (assign, discard, bulk, several properties), spot checks, files
 - `routes/admin_ops.py`: metrics, the Overview KPIs (`/overview`), evaluation, sources, coverage, jobs; the activity log
   (`/audit`) and platform status (`/system`) are administrator-only
 - `routes/admin_properties.py`: add, edit and hide properties; a property's documents and suggested documents
@@ -19,6 +19,7 @@ jobs for the engine and calls the search service. It never runs pipeline code.
 - `platform_mcp/`: the read-only platform MCP server at `/platform/mcp` (see `docs/MCP_GUIDE.md`)
 - `search/`: listing search through the search service, with SQL fallback (`X-Search-Backend` header says which)
 - `services/`: queries, review decisions, metrics, the Overview KPIs (`executive.py`), evaluation
+- `identity/setup_link.py`, `cli/setup_link.py`: the one-time administrator link for a new installation
 - `identity/roles.py`: the three roles and the area guard every console router is mounted with
 - `cli/evaluate.py`: offline evaluation against the hidden ground truth
 

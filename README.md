@@ -4,9 +4,15 @@
 real-world entity it belongs to (here, a building in the property master list), with a calibrated confidence, a
 person in the loop for anything uncertain, and a full audit trail. Then it publishes only what is safe to publish.
 
+[![Checks](https://github.com/jinjizz/entitiymapping-di/actions/workflows/checks.yml/badge.svg)](https://github.com/jinjizz/entitiymapping-di/actions/workflows/checks.yml)
+
 [Project page](https://jinjizz.github.io/entitiymapping-di/) ·
-[Test it end to end](docs/USER_JOURNEY.md) ·
+[**Use your own documents**](docs/YOUR_DATA.md) ·
+[Test the demo end to end](docs/USER_JOURNEY.md) ·
+[Benchmark](docs/BENCHMARK.md) ·
 [Architecture](docs/ARCHITECTURE.md) ·
+[Design decisions](docs/DECISIONS.md) ·
+[Handoff](docs/HANDOFF.md) ·
 [MCP guide](docs/MCP_GUIDE.md) ·
 [Swap guide](docs/SWAP_GUIDE.md)
 
@@ -16,6 +22,7 @@ person in the loop for anything uncertain, and a full audit trail. Then it publi
 ## Contents
 
 - [The problem](#the-problem)
+- [Does it work?](#does-it-work)
 - [Quick start](#quick-start)
 - [Demo accounts and local credentials](#demo-accounts-and-local-credentials)
 - [Who uses it](#who-uses-it)
@@ -43,16 +50,39 @@ one belongs to before a brochure can go on a listing, and a wrong guess publishe
 PropDocs connects those sources, reads every PDF, scores it against the master list, files the confident matches,
 routes the uncertain ones to a person, and learns from every decision.
 
+The hard part is not matching a clean address. It is that a lease names several: the building, the landlord's
+office, the tenant's old warehouse, a comparable down the road. A fuzzy matcher finds them all and picks one. PropDocs
+works out **whose address each one is**, and asks a person when it cannot tell.
+
 **Connect → Resolve → Review → Publish.** Nothing reaches the public site without either a match above a calibrated
 threshold or a person's approval. The rule is enforced server-side and monitored as a hard-zero invariant.
 
+## Does it work?
+
+3,800 synthetic documents of 19 kinds, 1,500 buildings, and wording never used to tune the matcher:
+
+| | Filed without a person | Filed wrong |
+|---|---|---|
+| Fixed rules | 15% | 0 |
+| Learned matcher, first day, wording it has never met | 35% | 0 of 848 |
+| The same after 285 reviewed documents in that wording | 83% | 0 |
+| After 570 | 89% | 0 |
+
+On first contact with that wording the matcher filed 5 of 1,131 wrongly; two later safety changes, prompted by other
+tests, gave the table above. Zero wrong in 848 proves at least 99.7% precision on this set, with 95% confidence. In between, at 95 reviewed
+documents, it filed 3 wrongly out of about 1,500. It is a synthetic test by the same people who built the matcher; the
+[full report](docs/BENCHMARK.md) says what it does not show. Your real number comes from the
+[spot checks](docs/YOUR_DATA.md#5-the-first-two-weeks) the console asks your team to do.
+
+Matching one document takes a few milliseconds against 100,000 buildings on one CPU core. More engine workers share a run.
+
 ## Quick start
 
-Requires Docker Desktop.
+Requires Docker Desktop. This starts the demo; for your own documents follow [docs/YOUR_DATA.md](docs/YOUR_DATA.md).
 
 ```powershell
 docker compose up -d --build                              # about 3 minutes the first time
-docker compose run --rm -e PDR_FORCE_RESEED=1 bootstrap    # reset the demo data at any time (about 6 seconds)
+docker compose run --rm -e PDR_FORCE_RESEED=1 bootstrap    # reset the demo data at any time (about 15 seconds)
 ```
 
 | URL | What |
@@ -92,8 +122,8 @@ value (environment variables or a `.env` file) before running anywhere shared.
 Microsoft and Google sign-in start switched off; an administrator sets them up in **Settings → Company sign-in**.
 Access keys for AI tools are created in **Settings → Access keys for AI tools** and shown once.
 
-> In any shared deployment: set random `PDR_SECRET_KEY`, `PDR_S3_SECRET_KEY` and `PDR_SERVICE_TOKEN`, change the
-> Postgres password, leave `PDR_DEMO_LOGIN` off, and put Airflow behind real authentication.
+> Anywhere shared, run `python scripts/new_env.py https://<console address>`. It writes a `.env` with random secrets and
+> `PDR_ENVIRONMENT=production`, which refuses to start with any value from this table and always requires sign-in.
 
 ## Who uses it
 
@@ -119,7 +149,7 @@ The full guide, with what to expect at every step, is **[docs/USER_JOURNEY.md](d
 minutes, from a fresh reset). In short:
 
 1. **Visitor:** the website page for *19726 10th St SE* has no documents yet.
-2. **Documents team:** the Overview shows 124 documents waiting. In the review queue, that building's brochure
+2. **Documents team:** the Overview shows 115 documents waiting. In the review queue, that building's brochure
    scored 0.80 (it sat in an old marketing folder with no code). Approve it; the website shows it at once.
 3. **Properties:** the building now lists the brochure, readable in a small viewer. Other buildings suggest waiting
    documents to attach with one click; leases attach but stay internal.
@@ -127,28 +157,33 @@ minutes, from a fresh reset). In short:
 5. **Website team:** edit the home page by clicking it, review before and after, publish, restore a version, then
    answer an enquiry sent from the website.
 6. **Administrator:** see the approval in the activity log, open Platform (Postgres, MinIO, OpenSearch, Airflow, sources and sign-in at a glance), set up company sign-in, and
-   retrain the matcher: the queue drops to about 35 while nothing unapproved goes public.
+   retrain the matcher: the queue drops to about 20 while nothing unapproved goes public.
 
 ## How it works
 
 ```
  1 Collect   connectors read SharePoint, Google Drive, shared folders or any MCP server (read-only, every call logged)
- 2 Read      the engine stores each file once by content hash and pulls out its text, codes and addresses
- 3 Match     each document is scored against the buildings that share a code, parcel, alias or ZIP
- 4 Decide    a confident match is filed automatically; anything less waits in the review queue for a person
+ 2 Read      the engine stores each file once by content hash and pulls out its text; scans go through OCR
+ 3 Match     each document is scored against the buildings it shares evidence with, and each address is labelled:
+             the subject, somebody else's, or unexplained
+ 4 Decide    a confident, explained match is filed automatically; anything less waits for a person
  5 Publish   the website shows only documents that passed step 4, and every decision is in the activity log
  6 Learn     reviewer decisions become aliases and training labels; a better matcher goes live only if it wins
+ 7 Measure   one automatic filing in twenty is picked at random for a person to confirm: the real error rate
 ```
 
 **Built to scale**
 
-- **Blocking, not brute force:** each document is scored only against candidates sharing a code, parcel, alias or
-  ZIP, so cost grows with documents, not documents × entities.
+- **Blocking, not brute force:** each document is compared only with buildings sharing a code (exact or one typo away),
+  parcel, alias, house number and street, or postcode. Every rule is an index lookup: a list 100 times longer costs
+  about 6 times more per document, not 100.
 - **Incremental by content hash:** unchanged files are never re-read; byte-identical copies inherit a verified match.
-- **Horizontal workers:** the engine claims jobs with `FOR UPDATE SKIP LOCKED`, so `--scale engine=N` just works.
-- **Learns from people:** every correction becomes a scoped alias and a training label. A Fellegi-Sunter matcher
-  learns how much each clue is worth and goes live only if it beats the current matcher on documents it has never
-  seen (95% vs 40% automated at 100% precision on the synthetic held-out set).
+- **Workers share a run and may die:** large jobs are cut into parts that any idle worker takes from the Postgres queue.
+  Leases and fencing hand over the work of a crashed worker; a test kills one mid-run and checks that every document
+  was still decided exactly once.
+- **Learns from people:** every correction becomes a scoped alias and a training label. A Fellegi-Sunter model learns
+  how much each clue is worth, and a small classifier over the words around an address learns whose it is. Both go
+  live only if they beat the current matcher on documents they have never seen.
 - **Orchestrated, not cron'd:** Airflow schedules the pipeline and weekly retraining, retries failures and fails the
   run when a data-quality invariant breaks; engine workers do the work.
 - **Content-addressed storage:** every file is stored once in MinIO (any S3 API) under its sha256.
@@ -188,7 +223,7 @@ bytes in MinIO, from which the backend streams PDFs.
 | `website` | `services/website` | Public site: property search, markets, building pages with verified documents, About and Contact with a working enquiry form. Its nginx forwards `/api/listings/*` only, so admin routes do not exist on the public origin. |
 | `admin` | `services/admin` | Staff console, filtered by role: overview, review queue, documents, properties, connections, runs, matching, website editor, enquiries, activity log, platform, settings and a help centre. Ctrl/⌘ K jumps anywhere. |
 | `backend` | `services/backend` | FastAPI. Read models, review decisions, job enqueueing. Never runs pipeline code. Stateless, 2 workers. |
-| `engine` | `services/engine` | Entity-resolution worker: sync, archive, extract, match, route, train, quality checks. Claims jobs (`FOR UPDATE SKIP LOCKED`, so `--scale engine=N` works) and heartbeats. Also runs the one-shot `bootstrap`. |
+| `engine` | `services/engine` | Entity-resolution worker: sync, archive, extract (with OCR), match, route, train, quality checks. Claims jobs and parts of jobs on leases, so `--scale engine=N` shares the work. Also runs the one-shot `bootstrap`. |
 | `connectors` | `services/connectors` | MCP server over the document repositories (`list_sources`, `list_files`, `fetch_file`, `test_source`, `discover_server`). The only service with source access; one JSON log line per call. The engine reads sources through it. |
 | `search` | `services/search` | Owns the OpenSearch index: listing search, full rebuild, per-property refresh. If it or OpenSearch is down, the backend answers from SQL. |
 | `orchestrator` | `services/orchestrator` | Apache Airflow 3 with two DAGs: the pipeline every 15 minutes (sync and read, match, quality gate) and weekly retraining. Each task queues an engine job on the backend's internal API and waits for it. |
@@ -201,12 +236,12 @@ bytes in MinIO, from which the backend streams PDFs.
 | Page | Who | What it does |
 |---|---|---|
 | Overview | everyone | Four KPIs (listings with documents, share filed without a person, waiting for a person, enquiries), the publish invariant, and tabs for the five-step process with a 14-day decision trend, breakdowns and activity |
-| Review queue | admin, documents team | Uncertain matches with the PDF, candidate buildings (photo and hover card) and the evidence in sentences |
+| Review queue | admin, documents team | Uncertain matches with the PDF, candidate buildings (photo and hover card) and the evidence in sentences; a *Spot checks* lane to confirm a random share of automatic filings; one document can be filed under several buildings |
 | Documents | admin, documents team | Every file with its status, journey and the buildings it may belong to |
 | Properties | everyone | Every building, filtered by state (no public documents, documents waiting, hidden), city, or a document type it has or is missing, and sorted by what needs attention; add, edit or hide; read documents in a small viewer; attach suggested ones |
 | Connections | admin, documents team | Sources with their status and test; *Read log* of every read |
 | Runs | admin, documents team | Engine jobs with live progress; the Airflow schedule page by page, run now, pause |
-| Matching | admin, documents team | *How it works* (the decision drawn out), the live matcher and retraining, settings, calibration |
+| Matching | admin, documents team | *How it works* (the decision drawn out), the live matcher and retraining, accuracy measured on your documents, settings, calibration |
 | Website editor, Enquiries | admin, website team | Edit and publish the public site; answer enquiries |
 | Activity log, Platform, Settings | admin | Every decision; every service with its logo, purpose and health; sign-in, people and access keys |
 
@@ -273,15 +308,24 @@ address, the sidebar folds to icons (Ctrl+B), and Ctrl/⌘ K jumps anywhere.
 | Near-miss code (1 edit / transposition / look-alike) | 0.55 + 0.25 × address similarity |
 | Address only | 0.80 × address similarity × ZIP factor |
 
-That is the rule matcher (`rules-v1`). The learned matcher scores the same candidate pairs with Fellegi-Sunter
+That is the rule matcher (`rules-v2`). The learned matcher scores the same candidate pairs with Fellegi-Sunter
 match weights (`log2(m/u)` per signal level, learned from reviewer decisions) and calibrates its own threshold;
 it goes live only through a champion/challenger comparison on held-out documents. Every decision records the
 matcher and policy version. Details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#entity-resolution).
 
-Candidates are blocked by code, parcel, alias and ZIP, so a document is never scored against every property.
-Scans with no text layer are capped at human review. The 0.85 auto-accept threshold is chosen on a calibration
-split and checked on a 20% held-out split. On the synthetic set it reaches 100% held-out precision and automates
-43% of matchable documents. In production, the same curve is recomputed from reviewer decisions.
+**A high score is not enough.** Whichever matcher is live, these always go to a person (`matching/router.py`):
+
+| The document | Because |
+|---|---|
+| names another of our buildings and nothing says why | it may be the landlord's office, or a lease for both |
+| has an address, but nothing says it is the subject | it may be a letterhead |
+| points to a building only through its folder | files are saved in the wrong folder all the time |
+| names several buildings as its subject | one person decides, and can file it under all of them |
+| is a scan the reader was not sure about | a misread digit is another building |
+
+**Whose address is it?** Labels decide first ("Premises:", "Landlord:", "notices to"). Where there is none, a small
+model trained on your reviewers' decisions reads the words around the address, and says nothing about wording it has not
+met. More in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#entity-resolution) and [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 ## Data
 
@@ -296,7 +340,7 @@ split and checked on a 20% held-out split. On the synthetic set it reaches 100% 
   - street-only references
   - lease succession and a true conflict
   - noise
-  - image-only scans
+  - image-only scans, three in four of them readable by OCR
   - truncated uploads
   - HTML saved as `.pdf`
   - extensionless PDFs
@@ -313,6 +357,9 @@ ones that matter most:
 |---|---|
 | `PDR_DATABASE_URL` | Postgres in Docker; SQLite when unset for local development |
 | `PDR_SECRET_KEY` | Encrypts stored secrets and signs sessions; **must** be a random value outside the demo |
+| `PDR_ENVIRONMENT` | `demo` or `production`; production refuses demo secrets and always requires sign-in |
+| `PDR_DEMO_DATA`, `PDR_MASTER_LIST_PATH` | `false` and a CSV path start with your own properties |
+| `PDR_OCR_LANGUAGES` | Tesseract languages, for example `eng+hin` |
 | `PDR_DEMO_LOGIN` | One-click demo accounts; local only |
 | `PDR_SESSION_COOKIE_SECURE` | `true` behind HTTPS |
 | `PDR_SCHEDULER` | `airflow` or the engine's built-in timer |
@@ -337,9 +384,12 @@ scripts\run_demo.ps1 -Local                     # website :5173, admin :5174, ap
 python -m pytest -q        # every Python test, from the repository root
 ruff check .               # lint
 npm run typecheck          # both web apps and the shared UI kit
+python -m propdocs_engine.benchmark.run --gate   # after any change to matching (about 3 minutes)
 ```
 
-The test suite (100+ tests) seeds the synthetic corpus and drives the real API: the pipeline end to end, the
+GitHub runs all of it on every push, with the tests on SQLite and on Postgres, and starts the whole stack in Docker.
+
+The test suite (160 tests) seeds the synthetic corpus and drives the real API: the pipeline end to end, the
 publish invariant, review and properties flows, roles and area guards, MCP read-only contracts, Airflow paging, the
 Overview KPIs, sign-in and the website editor. For a manual pass, follow [docs/USER_JOURNEY.md](docs/USER_JOURNEY.md).
 
@@ -347,10 +397,10 @@ Overview KPIs, sign-in and the website editor. For a manual pass, follow [docs/U
 
 ```
 libs/core/propdocs_core      shared library: settings, constants, db, ORM models, connectors, text normalisation,
-                             publication policy, job-queue contract, search contract + HTTP client
+                             publication policy, job-queue contract, migrations, production checks, spot checks
 services/backend             propdocs_api: routes, schemas, queries, review decisions, metrics, evaluation
-services/engine              propdocs_engine: worker, pipeline (ingest, resolve, train, quality), pdf, matching
-                             (rules, Fellegi-Sunter), seed, cli
+services/engine              propdocs_engine: worker, queue, pipeline (ingest, resolve, train, quality), pdf and OCR,
+                             matching (rules, Fellegi-Sunter, address roles), benchmark, master list import, seed, cli
 services/orchestrator        Airflow image and DAGs (pipeline, learning); talks to the engine only through jobs
 services/search              propdocs_search: FastAPI facade over the OpenSearch index
 services/connectors          propdocs_connectors: MCP server exposing the document repositories
@@ -360,9 +410,14 @@ services/admin               staff console (same stack, plus a cmdk command pale
 packages/shared              design tokens, UI primitives, API client and types for both frontends: a "lit surface"
                              language (depth from shadow stacks, not borders), Geist type, sonner toasts. The website
                              overrides the primary colour with the Northgate brand
+examples/buildings.csv       the smallest useful master list
 templates/mcp                copy-ready starting points for a platform tool, a provider and a source server
 tests/integration            cross-service tests (seed -> pipeline -> review -> publish through the API)
 deploy/nginx                 shared nginx security headers
+docs/YOUR_DATA.md            from a CSV of your buildings to your first matched documents
+docs/HANDOFF.md              state of play, running it, what to watch, when things go wrong, what is next
+docs/DECISIONS.md            why it is built this way, with sources
+docs/BENCHMARK.md            how well it matches, generated by the benchmark
 docs/USER_JOURNEY.md         a guided end-to-end test of the platform, with expected results
 docs/ARCHITECTURE.md         how it all works: diagrams, matching maths, orchestration, scale, limits
 docs/MCP_GUIDE.md            both MCP servers, how to add a tool or a repository, the security model
@@ -373,25 +428,23 @@ AGENTS.md                    working rules for anyone (person or agent) changing
 
 ## Honest limits
 
-- The document corpus and its labels are synthetic. Precision has to be measured on real reviewer decisions, which
-  the system is built to collect; the numbers here are calibration, not a result.
-- Scans without a text layer wait for a person until OCR is added.
-- Airflow runs as one container in demo mode; its own UI does not ask for a password.
-- Schema changes are additive-only; there is no migration history yet.
+- **It has not met a real document yet.** The corpus, the labels and the benchmark are synthetic. The spot checks exist
+  to replace these numbers with yours.
+- SharePoint and Google Drive are tested against recorded responses, not a live tenant, and every sync lists all files.
+  Unchanged files are not downloaded again, but very large libraries need delta queries.
+- OCR handles printed text. Handwriting, stamps over text and complex tables need a stronger reader.
+- Address roles know English labels. Other languages work through learning, or by adding words to one file.
+- Airflow runs as one container.
 
 ## Path to production
 
-- **Identity:** SSO and roles are built in (above); set a random `PDR_SECRET_KEY`, `PDR_SESSION_COOKIE_SECURE=true`
-  behind HTTPS, leave `PDR_DEMO_LOGIN` off, and turn on "sign-in required". Add four-eyes approval for sensitive
-  document types.
-- **Connectors:** the SharePoint and Drive providers do full listings today; switch them to Graph delta and Drive
-  changes tokens for large libraries.
-- **OCR:** add OCR for scans (ocrmypdf/Tesseract) at the existing `NO_TEXT_LAYER` plug point.
-- **Semantic layer:** pgvector in the same Postgres for near-duplicate detection and retrieval, kept out of the
-  match decision.
-- **Catalogue:** the quality checks as DataHub assertions, and Airflow's DataHub plugin for task-level lineage.
-- **Scale:** the engine is a horizontally scalable worker on a Postgres queue, ingest is batched and hash-incremental,
-  and search is a projection that can be rebuilt at any time.
+[docs/YOUR_DATA.md](docs/YOUR_DATA.md) covers the setup and [docs/HANDOFF.md](docs/HANDOFF.md) the running. What is left
+for your platform team:
+
+- **HTTPS** in front of the console and the website, **backups** of Postgres and `PDR_SECRET_KEY`, and **alerts** on the
+  numbers in the handoff.
+- **Delta sync** for libraries with hundreds of thousands of files.
+- **Four-eyes approval** for sensitive document types, if your auditors ask.
 
 ## License
 

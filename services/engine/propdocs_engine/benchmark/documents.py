@@ -4,7 +4,7 @@ The world is a portfolio of business parks: neighbouring buildings on one street
 postcodes. Each **family** below is one kind of trap, seen in real leasing and property files.
 
 Wording comes in three sets. ``LEARN`` trains the models. ``TUNE`` says the same things differently and was looked at
-while the matcher was being developed. ``BLIND`` was written after the matcher was frozen and is the honest one: never
+while the matcher was being developed. ``BLIND`` was written with the matcher frozen and is the honest one: never
 change the matcher to please it. When it stops being a surprise, write a new set.
 
 ``truth`` is the set of properties a careful person would file the document under. It is empty when the document is not

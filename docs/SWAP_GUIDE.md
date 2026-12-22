@@ -9,7 +9,7 @@ source and runs on your own infrastructure.
 | Piece | What it does | Today | Your equivalent (swap in) | Interface | Effort |
 |---|---|---|---|---|---|
 | **Source** | Lists and fetches documents | Mounted folder exports in the demo; SharePoint (Graph, app-only) and Google Drive (service account) providers built and tested against recorded API responses; any MCP server via Discover + tool mapping | Graph delta tokens, Drive `changes.list`, Box, S3 | `probe` / `list_files` / `read_bytes` per provider folder (`services/connectors/propdocs_connectors/providers/`, contract in `providers/base.py`) | A live tenant: app registration, admin consent and a sandbox site (about a day once access exists) |
-| **Matcher** | Decides which property a document belongs to | Text extraction + blocking, then the rule scorer or a trained Fellegi-Sunter model (one live, promoted by champion/challenger on held-out documents) | Your property master (Yardi/MRI/listings DB) as the target list; OCR (ocrmypdf, Textract, Azure DI) for scans; Splink or another model behind the same `score(doc, top_k)` | `PROPERTIES` table, `extract_pdf()`, `Scorer` / `ProbabilisticScorer` + `route()` (`propdocs_engine/matching`); `MATCH_MODELS` registry; thresholds in the console | Days; thresholds are a console change |
+| **Matcher** | Decides which property a document belongs to | Text extraction with OCR for scans, whose-address reading, indexed blocking, then the rule scorer or a trained model (one live, promoted by champion/challenger on held-out documents), then routing rules no score can override | Your property master as a CSV ([YOUR_DATA.md](YOUR_DATA.md)) or straight from Yardi/MRI; another OCR reader (PaddleOCR, Docling, Textract, Azure DI) as one class in `pdf/ocr.py`; Splink or another model behind the same `score(doc, top_k)` | `PROPERTIES` table, `extract_pdf()`, `Scorer` / `ProbabilisticScorer` + `route()` (`propdocs_engine/matching`); `MATCH_MODELS` registry; thresholds in the console | Days; thresholds are a console change |
 | **Review** | A person confirms or corrects anything not certain | Admin console queue, every decision in the audit log | Your team's existing approval step, or keep the console | `POST /api/admin/documents/{id}/assign` and `/discard`; `AUDIT_LOG` table | Hours to keep, days to embed elsewhere |
 | **Publish** | Puts approved public documents on the listing | Accepted + public doc type only; listings site reads a read-only API | Your existing website calls the same API or reads the `ASSIGNMENTS` table; your own policy (e.g. four-eyes for leases) | `PUBLIC_DOC_TYPES`, `refresh_publication` (`libs/core/propdocs_core/publish.py`); `GET /api/listings/*` | Hours |
 | **Auth** | Who may review, and who did what | Built-in OIDC sign-in with Entra ID or Google Workspace (PKCE, JWKS-verified id_token, tenant check); every decision records the signed-in person. Local demo sign-in offers one account per role instead | Okta, Auth0 or any OIDC directory: add a provider beside `identity/providers.py`; or an SSO proxy in front | `identity/` in the backend (`oidc.py`, `providers.py`, `session.py`); `USERS` table | Hours for another OIDC directory |
@@ -18,7 +18,7 @@ source and runs on your own infrastructure.
 
 | Part | Today | Swap in |
 |---|---|---|
-| Database + job queue | Postgres 16 (`SKIP LOCKED` queue) | Managed Postgres (RDS, Cloud SQL, Azure); SQS/Celery only if volume demands it |
+| Database + job queue | Postgres 16 (`SKIP LOCKED` queue with leases; runs split into parts) | Managed Postgres (RDS, Cloud SQL, Azure); SQS/Celery only if volume demands it |
 | Search | OpenSearch behind its own service; SQL fallback | Elasticsearch, Postgres full-text, Algolia |
 | File storage | MinIO, content-addressed by sha256 (`propdocs_core/storage.py`; `PDR_OBJECT_STORE=s3`) | AWS S3, Cloudflare R2, Ceph: change the four `PDR_S3_*` settings. Azure Blob: one more class behind `ObjectStore` |
 | Orchestration | Airflow 3: pipeline DAG every 15 min, learning DAG weekly; tasks queue engine jobs on `/internal/jobs/{kind}` | Dagster, Prefect, Argo or cron calling the same endpoint; managed Airflow (MWAA, Cloud Composer, Astronomer) with the same DAGs |
@@ -31,6 +31,6 @@ sources (SharePoint, Drive, any MCP server, a network share: Connectors), and ma
 **What stays yours regardless:** the audit log (who approved what, when, and why), the ground truth built by
 reviewers, and the rule that nothing reaches the public site without a calibrated match or a human approval.
 
-**Monitoring, if asked:** alert on three numbers: published documents not accepted (must be zero), age of the oldest
-item in review, and auto-match rate against its baseline. The console shows all three; any metrics stack can
+**Monitoring, if asked:** alert on four numbers: published documents not accepted (must be zero), measured accuracy from
+the spot checks, age of the oldest item in review, and auto-match rate against its baseline. The console shows all four; any metrics stack can
 scrape them from `/api/admin/metrics`.

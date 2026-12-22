@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PropDocs Resolver: entity resolution for documents, at scale</title>
-  <meta name="description" content="Map every document in SharePoint, Google Drive and any MCP source to the entity it belongs to, with calibrated confidence, human review and a full audit trail.">
+  <meta name="description" content="Open source. Files every document in SharePoint, Google Drive and shared folders under the building it belongs to, reads scans, learns your wording, and asks a person when it cannot explain a match.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -113,6 +113,25 @@
       font: 13.5px/1.7 "Geist Mono", monospace; box-shadow: var(--sh-panel); }
     pre .c { color: #7c8aa8; }
 
+    .paper { padding: 28px 30px; border-radius: 16px; background: var(--surface); box-shadow: var(--sh-panel); font-size: 14.5px;
+      line-height: 1.5; color: var(--ink-2); }
+    .paper h3 { font-size: 13px; letter-spacing: .04em; margin-bottom: 16px; }
+    .paper p { color: inherit; margin-top: 12px; }
+    .paper .who { display: block; margin-top: 4px; font-size: 12.5px; }
+    .mark { padding: 1px 5px; border-radius: 5px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+    .mark.yes { background: #dcfce7; color: #14532d; }
+    .mark.no { background: #eceef3; color: #475067; }
+    .who.yes { color: #15803d; } .who.no { color: var(--muted); }
+    .asks { margin: 4px 0 0; padding: 0; list-style: none; }
+    .asks li { padding: 12px 0; font-size: 15px; color: var(--ink-2); box-shadow: inset 0 -1px 0 var(--line); }
+    .asks li:last-child { box-shadow: none; }
+    .chart { padding: 24px; border-radius: 16px; background: var(--surface); box-shadow: var(--sh-card); }
+    .chart svg { display: block; width: 100%; height: auto; }
+    .chart text { font: 12px "Geist", system-ui, sans-serif; fill: var(--muted); }
+    .chart .val { font-weight: 500; font-size: 14px; fill: var(--ink); }
+    .results td:last-child { font-family: inherit; color: var(--ink); font-size: 14.5px; }
+    .results td + td, .results th + th { text-align: right; white-space: nowrap; }
+
     footer { padding: 40px 0 56px; box-shadow: inset 0 1px 0 var(--line); font-size: 14px; color: var(--muted); }
     footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 
@@ -146,11 +165,12 @@
       </a>
       <nav aria-label="Sections">
         <a href="#how">How it works</a>
+        <a href="#results">Results</a>
         <a href="#scale">Scale</a>
         <a href="#platform">Platform</a>
         <a href="#product">Product</a>
         <a href="#mcp">MCP</a>
-        <a href="#run">Run it</a>
+        <a href="#yours">Your data</a>
       </nav>
       <a class="gh" href="https://github.com/jinjizz/entitiymapping-di" target="_blank" rel="noreferrer" aria-label="Source code on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12c0 5.303 3.438 9.8 8.205 11.385c.6.113.82-.258.82-.577c0-.285-.01-1.04-.015-2.04c-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729c1.205.084 1.838 1.236 1.838 1.236c1.07 1.835 2.809 1.305 3.495.998c.108-.776.417-1.305.76-1.605c-2.665-.3-5.466-1.332-5.466-5.93c0-1.31.465-2.38 1.235-3.22c-.135-.303-.54-1.523.105-3.176c0 0 1.005-.322 3.3 1.23c.96-.267 1.98-.399 3-.405c1.02.006 2.04.138 3 .405c2.28-1.552 3.285-1.23 3.285-1.23c.645 1.653.24 2.873.12 3.176c.765.84 1.23 1.91 1.23 3.22c0 4.61-2.805 5.625-5.475 5.92c.42.36.81 1.096.81 2.22c0 1.606-.015 2.896-.015 3.286c0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg><span class="gh-label">GitHub</span></a>
     </div>
@@ -159,14 +179,13 @@
   <main id="top">
     <div class="hero">
       <div class="wrap">
-        <span class="pill rise"><span class="dot"></span>100% held-out precision on the benchmark corpus</span>
-        <h1 class="rise" style="--d:80ms">Every document, mapped to the <span>right entity</span>. At scale.</h1>
-        <p class="lead rise" style="--d:160ms">PropDocs connects SharePoint, Google Drive and any MCP source, reads every PDF,
-          and matches it to the entity it belongs to, with a calibrated confidence, a human in the loop for anything
-          uncertain, and a full audit trail.</p>
+        <span class="pill rise"><span class="dot"></span>Open source, Apache 2.0</span>
+        <h1 class="rise" style="--d:80ms">Every document, filed under the <span>right building</span></h1>
+        <p class="lead rise" style="--d:160ms">PropDocs reads the PDFs and scans in your SharePoint, Google Drive and shared
+          folders, works out which building each one is about, and asks a person when it cannot explain the match.</p>
         <div class="actions rise" style="--d:240ms">
-          <a class="btn btn-primary" href="#run">Run it in one command</a>
-          <a class="btn btn-secondary" href="#how">See how it works</a>
+          <a class="btn btn-primary" href="#yours">Use your own documents</a>
+          <a class="btn btn-secondary" href="#results">See the results</a>
           <a class="btn btn-secondary" href="https://github.com/jinjizz/entitiymapping-di" target="_blank" rel="noreferrer"><span style="display:inline-flex;width:18px;height:18px"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12c0 5.303 3.438 9.8 8.205 11.385c.6.113.82-.258.82-.577c0-.285-.01-1.04-.015-2.04c-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729c1.205.084 1.838 1.236 1.838 1.236c1.07 1.835 2.809 1.305 3.495.998c.108-.776.417-1.305.76-1.605c-2.665-.3-5.466-1.332-5.466-5.93c0-1.31.465-2.38 1.235-3.22c-.135-.303-.54-1.523.105-3.176c0 0 1.005-.322 3.3 1.23c.96-.267 1.98-.399 3-.405c1.02.006 2.04.138 3 .405c2.28-1.552 3.285-1.23 3.285-1.23c.645 1.653.24 2.873.12 3.176c.765.84 1.23 1.91 1.23 3.22c0 4.61-2.805 5.625-5.475 5.92c.42.36.81 1.096.81 2.22c0 1.606-.015 2.896-.015 3.286c0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></span>View on GitHub</a>
         </div>
         <div class="shot rise" style="--d:320ms"><img src="assets/console-overview.jpg" alt="PropDocs overview: listings with documents, share filed without a person, what waits on people, and the five-step process" width="2048" height="1013"></div>
@@ -175,10 +194,10 @@
 
     <section style="padding-top:24px">
       <div class="wrap stats">
-        <div class="stat"><b>0</b><span>documents published without a confident match or a human approval</span></div>
-        <div class="stat"><b>95%</b><span>of unseen documents matched without a person at 100% precision, up from 40% with fixed rules (synthetic held-out set)</span></div>
-        <div class="stat"><b>N×</b><span>engine workers scale horizontally on a Postgres job queue</span></div>
-        <div class="stat"><b>4</b><span>source types behind one contract: SharePoint, Drive, shares, any MCP server</span></div>
+        <div class="stat"><b>0 of 848</b><span>filed wrongly on wording it was never tuned to (synthetic benchmark)</span></div>
+        <div class="stat"><b>35% → 89%</b><span>filed without a person, from the first day to 570 reviewed documents in the same test</span></div>
+        <div class="stat"><b>1 in 20</b><span>automatic filings picked at random for a person to confirm, so you know your real error rate</span></div>
+        <div class="stat"><b>1 CSV</b><span>of your buildings is all it needs. Code and postcode formats are learned from it</span></div>
       </div>
     </section>
 
@@ -192,9 +211,73 @@
         </div>
         <div class="flow">
           <div class="step"><h3>Connect</h3><p>Read-only connectors list and fetch files from every repository through one MCP service. Every read is logged.</p></div>
-          <div class="step"><h3>Resolve</h3><p>Extract text, classify the document type, block candidates, score against the master list, route by confidence.</p></div>
-          <div class="step"><h3>Review</h3><p>Uncertain matches and conflicts go to a focused review queue, with the PDF beside the ranked candidates.</p></div>
+          <div class="step"><h3>Resolve</h3><p>Read the text, with OCR for scans. Work out whose address each one is. Score the buildings that share evidence.</p></div>
+          <div class="step"><h3>Review</h3><p>Anything uncertain or unexplained goes to a person, with the PDF beside the candidates and the reasons in sentences.</p></div>
           <div class="step"><h3>Publish</h3><p>Approved, public-safe documents appear on the listing. Every decision is in the audit log.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="whose" class="tinted">
+      <div class="wrap grid-2" style="align-items:center;gap:56px">
+        <div class="section-head" style="margin:0">
+          <span class="eyebrow">The hard part</span>
+          <h2>One lease, three addresses. Which one is it about?</h2>
+          <p>All three are your buildings, and a fuzzy matcher finds all three. PropDocs reads the words around each one.
+            Where there is no label, a small model trained on your reviewers' decisions reads the wording.</p>
+          <p style="margin-top:28px;font-size:15px;font-weight:500;color:var(--ink)">Always sent to a person, whatever the score:</p>
+          <ul class="asks" aria-label="Always sent to a person">
+            <li>Another of your buildings is named and nothing says why</li>
+            <li>An address with nothing to say it is the subject</li>
+            <li>Only the folder name points to a building</li>
+            <li>A scan the reader was not sure about</li>
+          </ul>
+        </div>
+        <div class="paper" role="img" aria-label="A lease that names the landlord's office, the leased premises and a comparable building. Only the premises count as evidence.">
+          <h3>INDUSTRIAL LEASE AGREEMENT</h3>
+          <p>Landlord: Northgate Industrial LLC,<br><span class="mark no">4521 Rainier Ave S, WA 98103</span><span class="who no">the landlord's office: never evidence</span></p>
+          <p>Premises: <span class="mark yes">88 Commerce Way NE, WA 98103</span><span class="who yes">the subject: file it here</span></p>
+          <p>Base rent is in line with comparable space at <span class="mark no">15154 194th St S</span><span class="who no">a comparable: never evidence</span></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="results">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="eyebrow">Results</span>
+          <h2>Careful on day one, then it learns your wording</h2>
+          <p>3,800 synthetic documents of 19 kinds against 1,500 buildings with neighbours one digit apart. The wording
+            was never used to tune the matcher.</p>
+        </div>
+        <div class="grid-2" style="align-items:start">
+          <div class="chart">
+            <svg viewBox="0 0 520 300" role="img" aria-label="Share filed without a person: 35 percent with no reviews, 62 percent after 95, 83 percent after 285, 89 percent after 570">
+              <g stroke="#e5e8f0"><path d="M44 250H500M44 200H500M44 150H500M44 100H500M44 50H500"/></g>
+              <g text-anchor="end"><text x="36" y="254">0%</text><text x="36" y="154">50%</text><text x="36" y="54">100%</text></g>
+              <path d="M60 179.4 131 125.8 273 83 486 72.4V250H60Z" fill="#1447e6" opacity=".08"/>
+              <path d="M60 179.4 131 125.8 273 83 486 72.4" fill="none" stroke="#1447e6" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+              <g fill="#fff" stroke="#1447e6" stroke-width="2.5"><circle cx="60" cy="179.4" r="4.5"/><circle cx="131" cy="125.8" r="4.5"/><circle cx="273" cy="83" r="4.5"/><circle cx="486" cy="72.4" r="4.5"/></g>
+              <g text-anchor="middle"><text class="val" x="66" y="164">35%</text><text class="val" x="128" y="110">62%</text><text class="val" x="273" y="67">83%</text><text class="val" x="480" y="57">89%</text></g>
+              <g text-anchor="middle"><text x="60" y="272">0</text><text x="131" y="272">95</text><text x="273" y="272">285</text><text x="486" y="272">570</text><text x="272" y="294">documents reviewed by people</text></g>
+            </svg>
+            <p class="note">Share of documents filed without a person</p>
+          </div>
+          <div>
+            <table class="results">
+              <thead><tr><th>Documents reviewed</th><th>Filed wrongly</th><th>Precision</th></tr></thead>
+              <tbody>
+                <tr><td>None: the first day</td><td>0 of 848</td><td>100%</td></tr>
+                <tr><td>95</td><td>3 of 1,493</td><td>99.8%</td></tr>
+                <tr><td>285</td><td>0 of 2,003</td><td>100%</td></tr>
+                <tr><td>570</td><td>0 of 2,131</td><td>100%</td></tr>
+              </tbody>
+            </table>
+            <p class="note">This is a synthetic test, written by the people who built the matcher. Earlier versions
+              passed our own tests and got one filing in ten wrong here. On first contact with the current wording it got 5 of
+              1,131 wrong; two later safety changes gave this table. It runs on every change.
+              <a href="https://github.com/jinjizz/entitiymapping-di/blob/main/docs/BENCHMARK.md" target="_blank" rel="noreferrer">Read the full report</a>.</p>
+          </div>
         </div>
       </div>
     </section>
@@ -209,17 +292,17 @@
         </div>
         <div class="grid-3">
           <div class="card"><div class="icon"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/></svg></div>
-            <h3>Blocking, not brute force</h3><p>Each document is scored only against candidates sharing a code, parcel, alias or postcode. Cost grows with documents, not documents × entities.</p></div>
+            <h3>Blocking, not brute force</h3><p>A document is compared only with buildings that share a code, an address or a postcode with it, found by index. A few milliseconds against 100,000 buildings.</p></div>
           <div class="card"><div class="icon"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/></svg></div>
             <h3>Incremental by content hash</h3><p>Unchanged files are never re-read. Byte-identical copies across sources inherit a verified match.</p></div>
           <div class="card"><div class="icon"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></div>
-            <h3>Horizontal workers</h3><p>The engine claims jobs with <code>FOR UPDATE SKIP LOCKED</code>, so adding workers is a scale flag, not a redesign.</p></div>
+            <h3>Workers that can die</h3><p>Large runs are cut into parts that every worker shares. If one crashes, another takes over, and every document is still decided exactly once.</p></div>
           <div class="card"><div class="icon"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 20v-6M6 20V10M18 20V4"/></svg></div>
-            <h3>Calibrated, not guessed</h3><p>Each matcher's auto-accept threshold is chosen on a calibration split and verified on held-out data, then recomputed from reviewer decisions.</p></div>
+            <h3>Calibrated, not guessed</h3><p>Every accuracy comes with what it proves: 61 right out of 61 proves 95%, not 100%. Thresholds are set on one part of the data and checked on another.</p></div>
           <div class="card"><div class="icon"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 3l2.5 5 5.5.8-4 3.9.9 5.5L12 15.6 7.1 18.2l.9-5.5-4-3.9 5.5-.8z"/></svg></div>
-            <h3>Learns from every decision</h3><p>Corrections become aliases and training labels. A Fellegi-Sunter matcher learns what each clue is worth and goes live only if it beats the current one on documents it has never seen.</p></div>
+            <h3>Learns from every decision</h3><p>Approvals, corrections and discards all teach it. A new matcher goes live only if it beats the current one on documents it has never seen.</p></div>
           <div class="card"><div class="icon"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 7h8M8 12h8M8 17h5M5 3h14v18H5z"/></svg></div>
-            <h3>Any entity list</h3><p>Master list, scorer and thresholds are interfaces. The same pipeline maps documents to tenants, assets, contracts or anything else.</p></div>
+            <h3>Reads scans</h3><p>Pages without text go through Tesseract, on your own servers, in over 100 languages. A scan it was not sure about goes to a person.</p></div>
         </div>
       </div>
     </section>
@@ -227,7 +310,7 @@
     <section>
       <div class="wrap">
         <div class="section-head">
-          <span class="eyebrow">Matching</span>
+          <span class="eyebrow">Scoring</span>
           <h2>Every decision is explainable</h2>
           <p>Candidates are compared signal by signal. The learned matcher gives each signal level a match weight in
             bits, <code>log2(m / u)</code>: how much more often it appears in true matches than in non-matches. Reviewers
@@ -258,7 +341,7 @@
         <div class="grid-3">
           <div class="card"><h3>Airflow orchestrates</h3><p>The pipeline runs every 15 minutes and the matcher retrains weekly. Each task queues an engine job and waits for it, so Airflow owns schedule, retries and history while workers do the work.</p></div>
           <div class="card"><h3>MinIO stores each file once</h3><p>Original bytes are kept under their sha256 in any S3-compatible store. The same file in two repositories is stored once; the key can never go stale.</p></div>
-          <div class="card"><h3>A quality gate that can say no</h3><p>After every run: only approved documents are public, one owner per document, unreadable files, review backlog, storage coverage, source freshness. A broken invariant fails the run.</p></div>
+          <div class="card"><h3>A quality gate that can say no</h3><p>After every run: only approved documents are public, only people share a document between buildings, spot-check accuracy, unreadable files, review backlog, storage coverage, source freshness. A broken invariant fails the run.</p></div>
           <div class="card"><h3>Champion and challenger</h3><p>Models live in a registry. A retrained matcher is compared with the live one on held-out documents and promoted only if it automates more without losing precision. Rollback is one click.</p></div>
           <div class="card"><h3>Catalogued for DataHub</h3><p>Every run publishes datasets, schemas from the ORM, owners, a glossary and lineage from repository to public listing, in DataHub's own metadata format.</p></div>
           <div class="card"><h3>Settings without a deploy</h3><p>Thresholds, candidate counts and cadence are edited in the console with plain labels, validated, logged and applied from the next job. Infrastructure stays read-only.</p></div>
@@ -282,9 +365,11 @@
         </div>
         <figure><div class="frame"><img src="assets/console-review.jpg" alt="Review queue with the PDF beside plain-language evidence" loading="lazy"></div>
           <figcaption><b>Review in plain language.</b> A band in words and the sentences that decide it, next to the PDF. The machine ranks; the person confirms.</figcaption></figure>
+        <figure style="margin-top:16px"><div class="frame"><img src="assets/console-spot-check.jpg" alt="Spot checks: a scanned lease that was filed automatically, with a button to confirm it is right" loading="lazy"></div>
+          <figcaption><b>Spot checks.</b> A random share of automatic filings, here a scanned lease, for a person to confirm.</figcaption></figure>
         <div class="grid-2" style="margin:16px 0">
           <figure><div class="frame"><img src="assets/console-matching.jpg" alt="Matching page with the live matcher, data quality and settings" loading="lazy"></div>
-            <figcaption><b>Matching.</b> How a document is decided, which matcher is live and how it did on unseen documents, and the settings, each in its own tab.</figcaption></figure>
+            <figcaption><b>Measured, not promised.</b> Which matcher is live, how it did on unseen documents, and how often it was right on yours.</figcaption></figure>
           <figure><div class="frame"><img src="assets/console-runs.jpg" alt="Scheduled Airflow runs, page by page, with run now and pause" loading="lazy"></div>
             <figcaption><b>Runs.</b> Engine jobs and the scheduled Airflow runs, page by page. Run now or pause the schedule from the console.</figcaption></figure>
         </div>
@@ -339,39 +424,49 @@ explain_document(document_id)</pre>
           <h2>Roadmap</h2>
         </div>
         <div class="grid-3">
-          <div class="card"><h3>OCR for scans</h3><p>ocrmypdf or a cloud OCR at the existing no-text-layer plug point, so scans stop waiting for a person by default.</p></div>
-          <div class="card"><h3>Incremental sync</h3><p>Graph delta queries and the Drive changes API instead of full listings, for libraries with millions of files.</p></div>
-          <div class="card"><h3>pgvector, outside the decision</h3><p>Embeddings in the same Postgres for near-duplicates and "ask the documents". Matching stays explainable; vectors may suggest candidates, never decide.</p></div>
+          <div class="card"><h3>Real documents</h3><p>Everything so far is synthetic. The next step is a run on a few hundred real files, measured by the spot checks.</p></div>
+          <div class="card"><h3>Reading only what changed</h3><p>Delta queries for SharePoint and Drive instead of listing every file, for very large libraries.</p></div>
+          <div class="card"><h3>Four-eyes approval</h3><p>A second person for leases and title reports, for teams whose auditors ask for it.</p></div>
         </div>
       </div>
     </section>
 
-    <section id="run" class="tinted">
-      <div class="wrap grid-2" style="align-items:center;gap:48px">
-        <div class="section-head" style="margin:0">
-          <span class="eyebrow">Run it</span>
-          <h2>The whole stack in one command</h2>
-          <p style="margin-top:14px">Postgres, OpenSearch, the engine, the connectors, the API, the console and the public site,
-            seeded with a 300-file corpus built to break naive matchers.</p>
+    <section id="yours" class="tinted">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="eyebrow">Your data</span>
+          <h2>From a CSV of your buildings to your first matches</h2>
+          <p>A code and an address per building are enough. No formats to configure: it learns that yours look like
+            <code>MUM-0014</code> or <code>98103-004417</code>, typos included.</p>
         </div>
-        <pre><span class="c"># requires Docker</span>
+        <div class="grid-2" style="align-items:start">
+          <pre><span class="c"># 1. check your list; nothing is stored</span>
+python -m propdocs_engine.cli.import_properties \
+    buildings.csv --check
+
+<span class="c"># 2. random secrets, production mode</span>
+python scripts/new_env.py https://console.example.com
+cp buildings.csv import/
+
+<span class="c"># 3. start</span>
 docker compose up -d --build
 
-<span class="c"># public site     http://localhost:8080</span>
-<span class="c"># console         http://localhost:8081</span>
-<span class="c"># API reference   http://localhost:8000/docs</span>
-
-<span class="c"># checks</span>
-python -m pytest -q
-ruff check .
-npm run typecheck</pre>
+<span class="c"># 4. a one-time link for the first administrator</span>
+docker compose exec backend \
+    python -m propdocs_api.cli.setup_link</pre>
+          <div id="run">
+            <div class="card"><h3>Safe by default</h3><p>In production mode it refuses to start with a demo password, and the console is closed until someone signs in through Microsoft or Google.</p></div>
+            <div class="card" style="margin-top:16px"><h3>Just want to look?</h3><p>With Docker installed, <code>docker compose up -d --build</code> starts the demo: 300 files built to break naive matchers, and one-click accounts for each role.</p></div>
+            <div class="card" style="margin-top:16px"><h3>Taking it over?</h3><p>The <a href="https://github.com/jinjizz/entitiymapping-di/blob/main/docs/HANDOFF.md" target="_blank" rel="noreferrer">handoff</a> says what works, what to watch and what to do when something goes wrong. The <a href="https://github.com/jinjizz/entitiymapping-di/blob/main/docs/YOUR_DATA.md" target="_blank" rel="noreferrer">setup guide</a> has every step.</p></div>
+          </div>
+        </div>
       </div>
     </section>
   </main>
 
   <footer>
     <div class="wrap">
-      <span>PropDocs Resolver: entity resolution for documents, at scale.</span>
+      <span>PropDocs Resolver: entity resolution for documents. Apache 2.0.</span>
       <span>FastAPI · React 19 · PostgreSQL · OpenSearch · MCP · <a href="https://github.com/jinjizz/entitiymapping-di" target="_blank" rel="noreferrer">Source on GitHub</a></span>
     </div>
   </footer>

@@ -27,7 +27,7 @@ flowchart LR
   end
   subgraph Platform
     CON[connectors<br/>MCP, read-only]
-    ENG[engine workers<br/>extract · match · route]
+    ENG[engine workers<br/>read + OCR · match · route]
     AF[Airflow<br/>schedule · retries · history]
     API[backend API]
     PG[(Postgres<br/>system of record + job queue)]
@@ -79,10 +79,11 @@ sequenceDiagram
   C-->>E: path, size, sha256
   E->>C: fetch_file (new or changed sha256 only)
   E->>S: put documents/ab/cd/<sha256>.pdf (skipped if present)
-  E->>E: extract text, classify type
+  E->>E: extract text (OCR for scanned pages), classify type
   E->>Q: job SUCCEEDED
   AF->>API: poll job, then queue RESOLVE
-  E->>E: block → compare → score → route
+  E->>E: cut into parts, shared with idle workers
+  E->>E: whose address? → block → compare → score → route
   E->>Q: candidates, assignment, audit row (model + policy version)
   AF->>API: queue QUALITY
   E->>Q: checks; a blocking failure fails the job and the Airflow run
@@ -93,13 +94,17 @@ sequenceDiagram
 2. **Archive.** The bytes go to MinIO under their sha256. The same file in two sources is stored once. The key
    never changes for the same bytes, so a stored object can never be stale.
 3. **Extract.** Text and page count, with two PDF backends in fallback order, and a document type from the name
-   and the text. Unreadable files are kept and marked, not dropped.
+   and the text. Pages without a text layer go through OCR (Tesseract), and the reader's average confidence is kept
+   with the document. A byte-identical copy reuses the text already read. Unreadable files are kept and marked, not
+   dropped; a file the source cannot deliver right now stays *new* for the next run.
 4. **Match.** See [Entity resolution](#entity-resolution).
-5. **Route.** Confident and clearly ahead of the runner-up: auto-accepted. Plausible or too close to call: a person
-   decides. Implausible: set aside, kept for audit. Two accepted documents of an exclusive type (two current
-   leases) on one property: a conflict, unless the newer one declares itself a successor with a later date.
-6. **Review.** A reviewer approves, corrects or discards. Each correction becomes an alias scoped to the
-   document type, so the next similar file matches on its own, and a training label for the matcher.
+5. **Route.** Confident, clearly ahead of the runner-up **and explained**: filed automatically. Plausible, too close to
+   call, or with something unexplained in the text: a person decides. Implausible: set aside, kept for audit. Two
+   accepted documents of an exclusive type (two current leases) on one property: a conflict, unless the newer one
+   declares itself a successor with a later date.
+6. **Review.** A reviewer approves, corrects, discards, or files a document under several properties. Each correction
+   becomes an alias scoped to the document type, so the next similar file matches on its own, and a training label. One
+   automatic filing in twenty is also picked at random for someone to confirm.
 7. **Publish.** An assignment is public only if accepted (calibrated or human), of a public document type and not
    superseded. This rule is one function, `libs/core/propdocs_core/publish.py`, and a blocking quality check.
 
@@ -127,10 +132,38 @@ With `PDR_SCHEDULER=airflow` the engine stops scheduling itself. Without Airflow
 default outside Docker), the worker queues a sync every `SYNC_INTERVAL_SECONDS`, so small deployments need
 nothing else.
 
-**Why a Postgres queue and not a message broker:** jobs are few and long (minutes), they need durable state the
-console can show (progress, result), and `FOR UPDATE SKIP LOCKED` gives exactly-once claiming across any number
-of workers. A broker would add a service without adding a guarantee. Fine-grained work (one message per file) is
-the point at which a broker pays off; see [Scale](#scale).
+### Sharing work, and losing a worker
+
+```mermaid
+sequenceDiagram
+  participant A as Worker A (owns the job)
+  participant Q as Postgres (JOBS, JOB_PARTS)
+  participant B as Worker B (idle)
+  A->>Q: claim the job: lease 90 s, attempt 1
+  A->>Q: write parts of 250 documents
+  par
+    A->>Q: claim part 1, do it, close it with its results
+  and
+    B->>Q: claim part 2, do it, close it with its results
+  end
+  Note over A: killed
+  Note over Q: the lease runs out
+  B->>Q: claim the job: attempt 2, plan only what is left
+  B->>Q: finish: conflicts, publication, done
+```
+
+- **Leases** are renewed from a background thread, so a long job is not mistaken for a dead worker
+  (`propdocs_engine/queue.py`).
+- **A part and its results share one transaction**, and closing it checks the attempt number. A worker that stalls past
+  its lease and wakes up later finds its part closed or taken over, and its work is rolled back.
+- **Three attempts**, then the job fails with the reason. A document that breaks a part cannot block the queue forever.
+- **One bad file does not stop a run.** Errors are recorded per document.
+
+`tests/integration/test_queue.py` starts three real workers on Postgres, kills the owner of a run with no warning, and
+checks that every document was decided exactly once.
+
+**Why a Postgres queue and not a message broker:** jobs are few and long, they need durable state the console can show,
+and results commit together with the queue row. See [DECISIONS.md](DECISIONS.md#5-postgres-is-the-queue).
 
 ## Storage
 
@@ -145,19 +178,71 @@ and the archive step, or with storage switched off). Responses say which with `X
 the digest, so a truncated download can never be stored under the wrong key. `PDR_OBJECT_STORE` selects `s3`
 (MinIO, AWS S3, R2, any S3 API), `local` (a directory with the same layout) or `none`.
 
-Schema changes are additive: new columns are nullable and are added on start-up (`add_missing_columns` in
-`libs/core/propdocs_core/db.py`). Renames or type changes need a migration tool such as Alembic.
+New tables and nullable columns are added on start-up. Anything else (a wider column, a relaxed constraint) is a numbered
+step in `libs/core/propdocs_core/migrations.py`: each runs once, in order, is recorded in `SCHEMA_MIGRATIONS`, and
+services starting at the same moment take turns.
 
 ## Entity resolution
 
-### 1. Blocking: which pairs are worth comparing
+```mermaid
+flowchart TB
+  D[Document<br/>name · folder · whole text] --> R{Whose address?<br/>address_roles.py}
+  R -->|Premises:, located at ...| S[subject]
+  R -->|Landlord:, notices to ...| O[somebody else's:<br/>never evidence]
+  R -->|no label| L[learned model<br/>role_model.py]
+  L -->|sure| S
+  L -->|sure| O
+  L -->|unfamiliar wording| U[unexplained]
+  S & U --> B[Blocking<br/>code · alias · number + street · postcode]
+  B --> C[Compare and score<br/>rules or Fellegi-Sunter]
+  C --> T{Router<br/>router.py}
+  T -->|high score, explained| A[Filed automatically]
+  T -->|anything unexplained| P[A person]
+  T -->|no match| X[Set aside]
+  A -.->|1 in 20 at random| P
+  P -.->|approve · correct · discard| M[(training labels)]
+  M -.-> C & L
+```
 
-Comparing every document with every property costs documents × properties. Instead a document is compared only
-with properties it shares evidence with: a property code or parcel number found in it (exact or one edit away), a
-learned alias, or a postcode. Cost grows with evidence, not with the size of the master list. A document with no
-evidence at all falls back to the whole list and is almost always routed to a person.
+### 1. Reading: whose address is it
 
-### 2. Comparison: what each pair looks like
+A lease names the building and, often first, the landlord's office. To a fuzzy matcher both are perfect matches. Before
+anything is scored, the text is split into three parts (`matching/address_roles.py`):
+
+- **subject:** introduced by "Premises:", "property located at", "Re:" and similar, on that line only;
+- **somebody else's:** tied to a party or purpose by a label, a possessive or an explicit phrase ("Landlord:", "the
+  Tenant's mailing address", "notices to", "comparable"). A party merely mentioned nearby explains nothing;
+- **the rest.**
+
+Somebody else's text is never evidence. An address in the rest is **unlabelled**, and a small model may settle it:
+
+**The learned reading** (`matching/role_model.py`) is a logistic regression over the nine words on each side of an
+address, with digits masked and the address itself left out, so it learns how documents talk and not which buildings are
+popular. Its examples come from reviewers: in a document they filed, the chosen property's address is a subject and
+every other address of ours is not. Three limits keep it honest:
+
+1. it makes no claim below 90% probability, and none its calibration set does not support (95% precision proven, with
+   95% confidence);
+2. it says nothing when it knows less than 60% of the closest words;
+3. a label in the document always overrules it.
+
+### 2. Blocking and comparison
+
+Comparing every document with every property costs documents × properties. Instead a document is compared only with
+properties it shares evidence with (`matching/blocking.py`). The rules are a union, so one missing signal does not lose
+the match, and each is a dictionary lookup:
+
+| Rule | How it stays independent of the list's size |
+|---|---|
+| a code or parcel number, exact or one edit away | the roughly 110 codes one edit from the token are looked up directly |
+| a learned alias | lookup |
+| a house number followed by a word of its street | lookup on the pair |
+| a postcode | lookup; above 200 properties it is narrowed by street word and house number |
+
+A document with no evidence at all is compared with everything only when the list is under 5,000 properties.
+
+The formats of codes, parcel numbers and postcodes are learned from the master list, so nothing here is specific to a
+country or a numbering scheme.
 
 For each candidate pair the engine records features, then a **comparison vector**, one level per signal:
 
@@ -168,14 +253,15 @@ For each candidate pair the engine records features, then a **comparison vector*
 | Postcode | same · different · *absent* |
 | Learned alias | reviewer-confirmed alias · none |
 
-Address similarity is a fuzzy partial alignment (RapidFuzz) of the normalised address inside the normalised
-document text. Normalisation maps street suffixes and directionals to USPS short forms and drops noise words such
-as "final" or "scan", so "2326 Commerce Rd NE" and "2326 Commerce Road Northeast" agree. A missing house number
-cuts the score, because a street name alone is weak evidence.
+Address similarity is a fuzzy partial alignment (RapidFuzz) of the normalised address inside the normalised text.
+Normalisation folds case and accents, maps street suffixes and directionals to short forms, and drops noise words such as
+"final" or "scan". The house number must stand beside the matched street, or the score is cut: a street name alone is
+weak evidence, and in a long document the number can turn up anywhere. Long documents are reduced to their opening and
+the words after every house number the list knows, so the premises on page nine still count.
 
 ### 3. Scoring: two matchers, one live
 
-**Rule matcher** (`rules-v1`, `matching/scorer.py`): hand-set weights (an exact code is worth more than an
+**Rule matcher** (`rules-v2`, `matching/scorer.py`): hand-set weights (an exact code is worth more than an
 address). It needs no data, so it runs from day one.
 
 **Probabilistic matcher** (`matching/fellegi_sunter.py`): the Fellegi-Sunter model, the theory behind record-linkage
@@ -193,33 +279,56 @@ Training (`pipeline/train.py`):
 
 1. `u` from random document/property pairs, which are almost all non-matches.
 2. `m` and `λ` from labelled pairs when there are at least 30: reviewer decisions in production, the hidden
-   ground truth in the demo. With fewer labels, expectation-maximisation over the blocked pairs is the fallback.
+   ground truth in the demo. Discarded documents count too: they teach what is not ours. With fewer labels, expectation-maximisation over the blocked pairs is the fallback.
    Labels win because EM can latch onto the blocking key: pairs are blocked on postcode, so nearly every candidate
    "agrees" on it, and EM may learn "same postcode" as the definition of a match. We saw exactly that on the demo
    corpus.
-3. A threshold is **calibrated**: the lowest score at which precision on the calibration split is at least 99%.
+3. The address-role model learns on two thirds of the labelled documents and sets its limits on the other third.
+4. A threshold is **calibrated**: the lowest score at which precision on the calibration split is at least 99%.
    It is chosen over the observed scores, because probabilities crowd just below 1.0 where a fixed 0.01 grid
    cannot separate them.
 
-### 4. Champion / challenger
+### 4. Routing: a high score is not enough
+
+`route()` applies the thresholds; `needs_person()` lists evidence that looks strong and is known to mislead. Both
+matchers go through it. A document goes to a person, whatever its score, when it
+
+- also mentions another of our properties and nothing explains why, unless a code and a labelled address agree;
+- names several properties as its subject, or a different one from the top candidate;
+- has only an unlabelled address, or only a folder name, pointing at the property;
+- was read from a scan with less than 80% word confidence.
+
+The best address of a named subject always outranks an address or code mentioned in passing. The reason is stored on the
+decision and shown to the reviewer in words.
+
+### 5. Champion and challenger, and what a number proves
 
 A fixed ~20% of documents (by a hash of their path) is held out. It is never used for fitting or for choosing a
-threshold. A newly trained model (the challenger) and the live matcher (the champion) are both scored on it at
-their own calibrated thresholds. The challenger goes live only if it automates more held-out documents without
-falling below the champion's precision or 99%. Either way, both results are stored in `MATCH_MODELS`, so a
-decision not to promote is visible too.
+threshold. A newly trained model (the challenger) is scored on it at its own calibrated threshold, the live matcher (the
+champion) at the threshold it really runs with, and both through the live routing rules. The challenger goes live only if
+it files more held-out documents without falling below the champion's precision or 99%. Either way, both results are
+stored in `MATCH_MODELS`, so a decision not to promote is visible too.
 
-Exactly one matcher is live. Every engine decision in `AUDIT_LOG` records the matcher version (`rules-v1` or
-`fs-<hash>`) and the routing-policy version (a hash of the thresholds). An audit can therefore say which model,
-with which weights and thresholds, made a decision, months later and after retraining. Rolling back to the rules
-is one click in the console, and it re-scores only the open queue; accepted decisions are never silently changed.
+Every precision comes with the lowest value it proves (`precision_lower_bound`, a one-sided 95% Clopper-Pearson bound).
+61 right out of 61 is 100% and proves 95%.
 
-**On the synthetic corpus** (300 files designed to break the matcher, 69 held out): the rule matcher automates
-40% of held-out matchable documents at 100% precision; the trained Fellegi-Sunter matcher automates 95% at 100%
-precision. The corpus is small and synthetic, so treat these numbers as evidence the loop works, not as a
-production result. In production the same comparison runs on reviewer decisions.
+Exactly one matcher is live. Every engine decision in `AUDIT_LOG` records the matcher version (`rules-v2` or
+`fs-<hash>`) and the routing-policy version. An audit can therefore say which model, with which weights and thresholds,
+made a decision, months later and after retraining. Rolling back to the rules is one click in the console, and it
+re-scores only the open queue; accepted decisions are never silently changed.
 
-### 5. What vectors are, and are not, used for
+**How well it works** is measured in three places, each harder to fool than the last:
+
+| | What it answers |
+|---|---|
+| Held-out split of the demo corpus | does the loop work? |
+| [Benchmark](BENCHMARK.md) with blind wording, run on every push | does it stay safe on documents nobody tuned for? |
+| Spot checks on your documents (`propdocs_core/spot_checks.py`) | how often is it wrong here, this month? |
+
+Spot checks are chosen by a hash of the document, so a re-run picks the same ones and nobody can steer them. Reviewers'
+corrections cannot replace them: people only see what the matcher was unsure of.
+
+### 6. What vectors are, and are not, used for
 
 Embeddings and a vector store are planned for near-duplicate detection (same document, different bytes) and for
 retrieval on the listing side. They are deliberately **not** a matching signal: matching stays deterministic,
@@ -269,7 +378,8 @@ kept in the address (`?tab=`), and the sidebar folds to icons (Ctrl+B).
 | Check | Severity | Passes when |
 |---|---|---|
 | Only approved documents are public | blocking | no public document lacks a calibrated match or a human approval |
-| Each document belongs to one property | blocking | no document has two assignments |
+| Only people attach a document to several properties | blocking | no automatic filing shares a document with another property |
+| Automatic filing is accurate | warning | at least 98% of spot checks were right (once 20 are done) |
 | Unreadable files | warning | at most 10% of files fail extraction |
 | Documents waiting for a person | warning | at most 35% wait for review (above that, retrain) |
 | Files kept in object storage | warning | at least 99% of a 200-file sample is archived |
@@ -323,6 +433,9 @@ Three layers, each where it belongs:
 
 ## Security
 
+- **Production mode** (`PDR_ENVIRONMENT=production`) refuses to start with demo secrets, demo sign-in or insecure cookies
+  (`propdocs_core/preflight.py`), and the console needs a session whatever its switches say. The first administrator
+  gets in through a one-time link made on the server (`propdocs_api/identity/setup_link.py`).
 - **Sources are read-only and isolated.** Only `connectors` holds repository credentials. Both MCP servers
   register every tool as read-only, and contract tests fail otherwise.
 - **Egress guard.** A remote MCP URL is resolved and refused if it points at loopback, link-local, private ranges
@@ -359,12 +472,12 @@ Three layers, each where it belongs:
 
 | Concern | How it scales today | Next step at much larger volume |
 |---|---|---|
-| Matching cost | blocking: work grows with evidence per document | partition blocking keys; run comparison in batches per block |
+| Matching cost | indexed blocking: a few milliseconds per document at 100,000 properties, one core | load only the blocks a part needs instead of the whole list per worker |
 | Re-processing | sha256-incremental: unchanged files are never re-read | Graph delta queries and the Drive changes API instead of full listings |
-| Throughput | add engine workers; jobs claimed with `SKIP LOCKED`; inserts batched | one queue message per file (broker or partitioned queue), so many workers share a single large sync |
+| Throughput | runs are cut into parts that every worker shares; a lost worker is replaced | parallel listing per source; OCR on its own worker pool |
 | Storage | content-addressed object store, deduplicated across sources | lifecycle rules and a cold tier; nothing in the key scheme changes |
 | Search | rebuildable projection | index sharding; incremental refresh already exists per property |
-| Training | a few seconds on thousands of pairs; pure Python | sample pairs per block, or move fitting to Spark or DuckDB (the model is just m, u and λ) |
+| Training | about 8 seconds on a thousand labelled documents; pure Python | sample pairs per block, or move fitting to Spark or DuckDB (the model is just m, u and λ) |
 | Orchestration | single-node Airflow | Airflow's Helm chart with the Kubernetes executor; the DAGs do not change |
 
 ## Observability
@@ -379,13 +492,14 @@ Three layers, each where it belongs:
 
 - Labels in the demo are synthetic ground truth. Real precision has to be measured on real reviewer decisions,
   which the system is built to collect.
-- Scans without a text layer are capped at human review until OCR is added.
+- Handwriting, stamps over text and complex tables are beyond Tesseract. Such scans go to a person.
+- SharePoint and Google Drive have been tested on recorded responses, not on a live tenant.
 - Airflow runs as one container here; its own UI is in demo mode (every visitor is an administrator).
-- Schema evolution is additive-only; there is no migration history yet.
+- Accepted documents are not reopened when better evidence arrives; only the open queue is re-scored.
 
 ## Roadmap
 
-- **OCR** for scanned PDFs at the existing `NO_TEXT_LAYER` plug point.
+- **A run on real documents**, before anything else.
 - **Incremental sync** with Graph delta and Drive changes tokens.
 - **pgvector** in the same Postgres for near-duplicate detection and "ask the documents" retrieval.
 - **Catalogue, deeper:** the quality checks as DataHub assertions, and Airflow's DataHub plugin for task-level

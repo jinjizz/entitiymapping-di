@@ -182,7 +182,8 @@ class Scorer:
                 features["subjects_named"] = len(subjects)
             elif subjects and pid not in subjects:
                 features["subject_elsewhere"] = True
-                in_passing = features["code_location"] in (None, "TEXT") and pid not in seen.subject_codes
+                in_passing = features["code"] == CodeHitKind.NEAR or (  # a mistyped code is a hint, not a claim
+                    features["code_location"] in (None, "TEXT") and pid not in seen.subject_codes)
                 if in_passing and not features["alias"]:
                     features["outranked"] = True  # mentioned, while another property is named as the subject
             if other_party:

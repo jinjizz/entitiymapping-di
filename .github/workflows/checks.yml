@@ -1,0 +1,85 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python (${{ matrix.database }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [sqlite, postgres]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: propdocs, POSTGRES_PASSWORD: test, POSTGRES_DB: propdocs }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U propdocs" --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr
+      - run: python -m pip install -r requirements-dev.txt
+      - run: ruff check .
+      - name: Tests
+        env:
+          PDR_DATABASE_URL: ${{ matrix.database == 'postgres' && 'postgresql+psycopg://propdocs:test@localhost:5432/propdocs' || '' }}
+        run: |
+          [ -n "$PDR_DATABASE_URL" ] || unset PDR_DATABASE_URL
+          python -m pytest -q
+
+  matching-safety:
+    name: Matching benchmark gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m propdocs_engine.benchmark.run --gate
+
+  web:
+    name: Web apps
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run build
+
+  containers:
+    name: Whole stack in Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build --wait --wait-timeout 600 website admin engine
+      - name: The console, the website and OCR work
+        run: |
+          set -e
+          curl -fsS localhost:8080 >/dev/null
+          curl -fsS -c jar -X POST localhost:8081/api/auth/demo/ADMIN
+          curl -fsS -b jar localhost:8081/api/admin/metrics | tee metrics.json
+          python3 -c "import json; m = json.load(open('metrics.json')); assert m['by_status']['AUTO_ACCEPTED'] > 100 and m['published_without_approval'] == 0, m"
+          docker compose exec -T postgres psql -U propdocs -Atc 'select count(*) from "DOCUMENTS" where ocr_confidence > 80' | tee ocr
+          [ "$(cat ocr)" -gt 5 ]
+      - if: failure()
+        run: docker compose logs --no-color --tail 200

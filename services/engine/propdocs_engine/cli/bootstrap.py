@@ -17,6 +17,7 @@ from propdocs_core.config import SETTINGS
 from propdocs_core.db import ENGINE, init_db, session_scope
 from propdocs_core.logs import configure_logging
 from propdocs_core.models import Property
+from propdocs_core.preflight import require_safe_configuration
 from propdocs_core.search import request_reindex
 from propdocs_engine.cli import import_properties, run_pipeline, seed_all
 from propdocs_engine.pipeline.ingest import archive_backfill
@@ -49,6 +50,7 @@ def load_own_data() -> None:
 
 def main() -> None:
     configure_logging("bootstrap")
+    require_safe_configuration()
     wait_for_database()
     init_db()
     if not SETTINGS.DEMO_DATA:

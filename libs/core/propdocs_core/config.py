@@ -66,6 +66,9 @@ class Settings(BaseSettings):
     CONNECTOR_CACHE_DIR: Path = VAR_DIR / "connector_cache"
     CONNECTOR_TIMEOUT_SECONDS: float = 60.0
 
+    # "demo" or "production". Production refuses to start with demo passwords and always requires sign-in.
+    ENVIRONMENT: str = "demo"
+
     # Platform security. SECRET_KEY encrypts stored credentials (SSO, connectors) and signs sessions:
     # set a long random value in every real deployment (python -c "import secrets;print(secrets.token_urlsafe(48))").
     SECRET_KEY: str = "dev-only-change-me-dev-only-change-me-dev-only"

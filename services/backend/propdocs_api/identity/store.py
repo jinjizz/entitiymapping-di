@@ -42,5 +42,6 @@ def record(session: Session, action: PlatformAction, actor: str, target: str | N
 
 
 def sign_in_required(session: Session) -> bool:
-    """True when the console needs a session. Demo sign-in implies it: the point is to sign in as a role."""
-    return SETTINGS.DEMO_LOGIN or get_flag(session, REQUIRE_SIGN_IN)
+    """True when the console needs a session. Demo sign-in implies it: the point is to sign in as a role.
+    Production always needs one, whatever the switch says: an unconfigured console must be closed, not open."""
+    return SETTINGS.ENVIRONMENT == "production" or SETTINGS.DEMO_LOGIN or get_flag(session, REQUIRE_SIGN_IN)

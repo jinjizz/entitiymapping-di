@@ -216,12 +216,12 @@
   },
   "learned": {
     "known": {
-      "filed_right": 1417,
+      "filed_right": 1432,
       "filed_wrong": 0,
-      "to_a_person": 2383,
+      "to_a_person": 2368,
       "precision": 1.0,
       "precision_at_least": 0.9979,
-      "automation": 0.5904,
+      "automation": 0.5967,
       "by_family": {
         "code_and_address": {
           "right": 200,
@@ -239,9 +239,9 @@
           "person": 55
         },
         "mistyped_code": {
-          "right": 167,
+          "right": 182,
           "wrong": 0,
-          "person": 33
+          "person": 18
         },
         "poor_scan": {
           "right": 199,
@@ -438,35 +438,35 @@
     },
     {
       "reviewed_documents": 95,
-      "filed_right": 1475,
+      "filed_right": 1490,
       "filed_wrong": 3,
-      "to_a_person": 2322,
+      "to_a_person": 2307,
       "precision": 0.998,
       "precision_at_least": 0.9948,
-      "automation": 0.6146
+      "automation": 0.6208
     },
     {
       "reviewed_documents": 285,
-      "filed_right": 1987,
+      "filed_right": 2003,
       "filed_wrong": 0,
-      "to_a_person": 1813,
+      "to_a_person": 1797,
       "precision": 1.0,
       "precision_at_least": 0.9985,
-      "automation": 0.8279
+      "automation": 0.8346
     },
     {
       "reviewed_documents": 570,
-      "filed_right": 2115,
+      "filed_right": 2131,
       "filed_wrong": 0,
-      "to_a_person": 1685,
+      "to_a_person": 1669,
       "precision": 1.0,
       "precision_at_least": 0.9986,
-      "automation": 0.8812
+      "automation": 0.8879
     }
   ],
   "speed_ms": {
-    "1000": 0.67,
-    "10000": 0.74,
-    "100000": 4.56
+    "1000": 0.55,
+    "10000": 0.63,
+    "100000": 3.48
   }
 }

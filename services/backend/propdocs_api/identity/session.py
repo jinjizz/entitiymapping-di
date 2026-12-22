@@ -36,6 +36,16 @@ def _decode(token: str | None, purpose: str) -> dict | None:
         return None
 
 
+def signed(payload: dict, purpose: str, minutes: int) -> str:
+    """A token only this installation can make, good for one purpose and a limited time."""
+    return _encode(payload, purpose, timedelta(minutes=minutes))
+
+
+def verified(token: str | None, purpose: str) -> dict | None:
+    """The payload of a token made by ``signed`` for this purpose, or None."""
+    return _decode(token, purpose)
+
+
 def _set(response: Response, name: str, value: str, max_age: int) -> None:
     response.set_cookie(name, value, max_age=max_age, httponly=True, samesite="lax",
                         secure=SETTINGS.SESSION_COOKIE_SECURE, path="/")

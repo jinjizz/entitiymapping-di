@@ -1,1 +1,1 @@
-"""Operational commands for the API service (evaluate)."""
+"""Commands an operator runs on the server."""

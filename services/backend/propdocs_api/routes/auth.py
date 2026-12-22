@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from propdocs_api.identity import oidc
+from propdocs_api.identity import oidc, setup_link
 from propdocs_api.identity.providers import PROVIDERS
 from propdocs_api.identity.roles import ROLE_INFO, permissions
 from propdocs_api.identity.session import (
@@ -95,6 +95,28 @@ def demo_login(role: str, session: Session = Depends(get_session)) -> JSONRespon
     return response
 
 
+@ROUTER.get("/setup/{token}")
+def setup(token: str, session: Session = Depends(get_session)) -> RedirectResponse:
+    """Signs in the person installing the platform, once, so they can connect the company directory.
+
+    The link is made on the server (``python -m propdocs_api.cli.setup_link``): having a shell there is the proof."""
+    if not setup_link.redeem(session, token):
+        record(session, PlatformAction.SIGN_IN_DENIED, setup_link.EMAIL, setup_link.PROVIDER, "setup link not valid")
+        session.commit()
+        return _fail("this setup link was already used or has expired; create a new one on the server")
+    user = session.scalar(select(User).where(User.email == setup_link.EMAIL))
+    if user is None:
+        user = User(email=setup_link.EMAIL, provider=setup_link.PROVIDER, subject=setup_link.EMAIL, role=Role.ADMIN,
+                    active=True)
+        session.add(user)
+    user.name, user.last_sign_in_at = "Platform setup", datetime.now(UTC)
+    record(session, PlatformAction.SIGN_IN, setup_link.EMAIL, setup_link.PROVIDER, "role=ADMIN")
+    session.commit()
+    response = RedirectResponse(_console("/settings"), status_code=303)
+    issue_session(response, setup_link.EMAIL, user.name, setup_link.PROVIDER, Role.ADMIN)
+    return response
+
+
 @ROUTER.get("/login/{provider_id}")
 def login(provider_id: str, session: Session = Depends(get_session)) -> RedirectResponse:
     provider = PROVIDERS.get(provider_id.upper())
@@ -118,7 +140,8 @@ def _role_for(session: Session, email: str) -> str:
     existing = session.scalar(select(User).where(User.email == email))
     if existing:
         return existing.role
-    has_admin = session.scalar(select(func.count()).select_from(User).where(User.role == "ADMIN"))
+    has_admin = session.scalar(select(func.count()).select_from(User)
+                               .where(User.role == "ADMIN", User.provider.not_in((setup_link.PROVIDER, DEMO_PROVIDER))))
     return Role.DOCUMENT_MANAGER if has_admin else Role.ADMIN  # the first person through a directory administers it
 
 

@@ -22,6 +22,7 @@ from propdocs_core.constants import JobKind, JobStatus
 from propdocs_core.db import init_db, session_scope
 from propdocs_core.jobs import enqueue_job
 from propdocs_core.models import EngineHeartbeat, Job
+from propdocs_core.preflight import require_safe_configuration
 from propdocs_engine import queue
 from propdocs_engine.jobs import run_job
 from propdocs_engine.parts import run_part
@@ -97,6 +98,7 @@ class EngineWorker:
 
     def run_forever(self) -> None:
         """Poll, claim and run jobs until SIGTERM/SIGINT; the current job always finishes first."""
+        require_safe_configuration()
         signal.signal(signal.SIGTERM, self.stop)
         signal.signal(signal.SIGINT, self.stop)
         init_db()

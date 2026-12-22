@@ -33,6 +33,7 @@ from propdocs_core.config import SETTINGS
 from propdocs_core.crypto import using_dev_secret
 from propdocs_core.db import get_session, init_db
 from propdocs_core.logs import configure_logging
+from propdocs_core.preflight import require_safe_configuration
 
 configure_logging("backend")
 LOG = logging.getLogger("backend")
@@ -44,6 +45,7 @@ def refresh_runtime(session: Session = Depends(get_session)) -> None:
 
 
 def create_app() -> FastAPI:
+    require_safe_configuration()
     init_db()
     if using_dev_secret():
         LOG.warning("PDR_SECRET_KEY is the development default; set a random value before storing real secrets")

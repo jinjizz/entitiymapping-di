@@ -17,12 +17,15 @@
 name: propdocs
 
 x-python-env: &python-env
-  PDR_DATABASE_URL: postgresql+psycopg://propdocs:propdocs@postgres:5432/propdocs
+  PDR_DATABASE_URL: postgresql+psycopg://propdocs:${PDR_POSTGRES_PASSWORD:-propdocs}@postgres:5432/propdocs
   PDR_SHARED_DRIVES_ROOT: /data/shared_drives
   PDR_GROUND_TRUTH_PATH: /data/hidden/ground_truth.csv
   PDR_DEMO_STATE_PATH: /data/demo_state.json
   PDR_SEARCH_SERVICE_URL: http://search:8100
   PDR_CONNECTORS_MCP_URL: http://connectors:8200/mcp
+  # demo, or production: refuses to start with demo passwords, always requires sign-in. See docs/YOUR_DATA.md.
+  PDR_ENVIRONMENT: ${PDR_ENVIRONMENT:-demo}
+  PDR_SESSION_COOKIE_SECURE: ${PDR_SESSION_COOKIE_SECURE:-false}
   # Encrypts stored SSO / connector secrets and signs sessions. Set a random value in .env for real use.
   PDR_SECRET_KEY: ${PDR_SECRET_KEY:-dev-only-propdocs-demo-secret-change-me}
   PDR_ADMIN_PUBLIC_URL: ${PDR_ADMIN_PUBLIC_URL:-http://localhost:8081}
@@ -48,6 +51,7 @@ x-python-env: &python-env
 x-engine-env: &engine-env
   <<: *python-env
   PDR_CONNECTOR_CACHE_DIR: /data/connector_cache
+  PDR_OCR_LANGUAGES: ${PDR_OCR_LANGUAGES:-eng}
   # Your own organisation instead of the demo: put buildings.csv in ./import and set PDR_DEMO_DATA=false in .env.
   PDR_DEMO_DATA: ${PDR_DEMO_DATA:-true}
   PDR_MASTER_LIST_PATH: ${PDR_MASTER_LIST_PATH:-/import/buildings.csv}
@@ -56,6 +60,8 @@ x-engine: &engine
   build:
     context: .
     dockerfile: services/engine/Dockerfile
+    args:
+      OCR_PACKAGES: ${OCR_PACKAGES:-tesseract-ocr}
   image: propdocs-engine:1.0.0
   environment: *engine-env
   volumes:
@@ -69,7 +75,7 @@ services:
     environment:
       POSTGRES_DB: propdocs
       POSTGRES_USER: propdocs
-      POSTGRES_PASSWORD: propdocs
+      POSTGRES_PASSWORD: ${PDR_POSTGRES_PASSWORD:-propdocs}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -121,7 +127,7 @@ services:
       dockerfile: services/search/Dockerfile
     image: propdocs-search:1.0.0
     environment:
-      PDR_DATABASE_URL: postgresql+psycopg://propdocs:propdocs@postgres:5432/propdocs
+      PDR_DATABASE_URL: postgresql+psycopg://propdocs:${PDR_POSTGRES_PASSWORD:-propdocs}@postgres:5432/propdocs
       PDR_OPENSEARCH_URL: http://opensearch:9200
     ports:
       - "127.0.0.1:8100:8100"
@@ -140,7 +146,7 @@ services:
       PDR_CONNECTOR_ROOT: /data/shared_drives
       # Reads console connections (CONNECTIONS) and writes the call log; the only service that decrypts
       # repository credentials.
-      PDR_DATABASE_URL: postgresql+psycopg://propdocs:propdocs@postgres:5432/propdocs
+      PDR_DATABASE_URL: postgresql+psycopg://propdocs:${PDR_POSTGRES_PASSWORD:-propdocs}@postgres:5432/propdocs
       PDR_SECRET_KEY: ${PDR_SECRET_KEY:-dev-only-propdocs-demo-secret-change-me}
     volumes:
       - corpus:/data:ro
@@ -243,7 +249,7 @@ services:
     environment:
       PGHOST: postgres
       PGUSER: propdocs
-      PGPASSWORD: propdocs
+      PGPASSWORD: ${PDR_POSTGRES_PASSWORD:-propdocs}
       PGDATABASE: propdocs
     depends_on:
       postgres: { condition: service_healthy }
@@ -258,12 +264,13 @@ services:
     # the same image as separate components, e.g. with the official Helm chart and the Celery or K8s executor.
     command: ["standalone"]
     environment:
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://propdocs:propdocs@postgres:5432/airflow
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://propdocs:${PDR_POSTGRES_PASSWORD:-propdocs}@postgres:5432/airflow
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__CORE__LOAD_EXAMPLES: "False"
       AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "False"
-      # Local demo only: every visitor is an admin. Use an SSO auth manager in a real deployment.
-      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "True"
+      # Local demo only: every visitor is an admin. PDR_AIRFLOW_OPEN=False asks for a password (printed in the
+      # container log at first start); use an SSO auth manager in a shared deployment.
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: ${PDR_AIRFLOW_OPEN:-True}
       PROPDOCS_API_URL: http://backend:8000
       PROPDOCS_SERVICE_TOKEN: ${PDR_SERVICE_TOKEN:-dev-only-orchestrator-token-change-me}
     ports:

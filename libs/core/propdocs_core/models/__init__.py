@@ -14,11 +14,11 @@ from propdocs_core.models.platform import (
     User,
 )
 from propdocs_core.models.property import Property
-from propdocs_core.models.review import Alias, Assignment, AuditLog, MatchCandidate
+from propdocs_core.models.review import Alias, Assignment, AuditLog, MatchCandidate, SpotCheck
 
 __all__ = [
     "Alias", "ApiToken", "AppSetting", "Assignment", "AuditLog", "Connection", "ConnectorCall", "Document", "Enquiry",
     "EngineHeartbeat", "IdentityProvider", "Job", "JobPart", "MatchCandidate", "MatchModel", "PlatformEvent",
     "Property", "SchemaMigration", "SiteContent",
-    "SiteRevision", "Source", "User",
+    "SiteRevision", "Source", "SpotCheck", "User",
 ]

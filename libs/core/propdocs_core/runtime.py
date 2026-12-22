@@ -44,6 +44,9 @@ TUNABLES: tuple[Tunable, ...] = (
             "float", 0.0, 0.5, 0.01),
     Tunable("TOP_K_CANDIDATES", "Matching", "Properties suggested per document",
             "How many likely properties a reviewer sees for each document.", "int", 1, 10, 1),
+    Tunable("SPOT_CHECK_RATE", "Matching", "Double-check this share",
+            "Automatically filed documents picked at random for a person to confirm. This is how the real error rate "
+            "is measured; 0.05 is one in twenty.", "float", 0.0, 1.0, 0.01),
     Tunable("MAX_PDF_PAGES", "Reading documents", "Pages read per document",
             "Longer documents are read up to this page; codes and addresses are almost always early.",
             "int", 1, 200, 1),

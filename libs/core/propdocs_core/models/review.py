@@ -63,6 +63,25 @@ class AuditLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 
+class SpotCheck(Base):
+    """An automatically filed document picked at random for a person to confirm.
+
+    Reviewers only see what the matcher was unsure of, so their corrections say nothing about what it was sure of.
+    A random sample does: it is the only honest measure of how often automatic filing is wrong."""
+
+    __tablename__ = "SPOT_CHECKS"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("DOCUMENTS.id", ondelete="CASCADE"), unique=True)
+    property_id: Mapped[int] = mapped_column(ForeignKey("PROPERTIES.id"))  # where the matcher filed it
+    model_version: Mapped[str] = mapped_column(String(40))
+    score: Mapped[float] = mapped_column(Float)
+    was_right: Mapped[bool | None] = mapped_column(Boolean, nullable=True, index=True)  # null until checked
+    checked_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class Alias(Base):
     """Human-confirmed (token, doc type) -> property. Checked first on every later run (the feedback loop).
     Scoped by doc type so one correction never auto-approves a different kind of document."""

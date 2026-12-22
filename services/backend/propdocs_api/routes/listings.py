@@ -60,7 +60,8 @@ def facets(session: Session = Depends(get_session)) -> dict:
     with_docs = session.scalar(
         select(func.count(func.distinct(Assignment.property_id))).where(Assignment.is_published.is_(True))
     ) or 0
-    documents = session.scalar(select(func.count()).where(Assignment.is_published.is_(True))) or 0
+    documents = session.scalar(
+        select(func.count(func.distinct(Assignment.document_id))).where(Assignment.is_published.is_(True))) or 0
     return {
         "cities": [{"city": c, "count": n} for c, n in cities],
         "min_sqft": low or 0, "max_sqft": high or 0,
@@ -87,8 +88,8 @@ def get_property(property_id: int, session: Session = Depends(get_session)) -> L
 
 @ROUTER.get("/documents/{document_id}/file")
 def published_file(document_id: int, session: Session = Depends(get_session)) -> Response:
-    assignment = session.scalar(select(Assignment).where(Assignment.document_id == document_id))
-    if assignment is None or not assignment.is_published:
+    published = select(Assignment.id).where(Assignment.document_id == document_id, Assignment.is_published.is_(True))
+    if session.scalar(published.limit(1)) is None:
         raise HTTPException(404, "document not published")
     doc = session.get(Document, document_id)
     return pdf_response(session, doc, doc.file_name)

@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from propdocs_api.schemas.common import PageParams
 from propdocs_api.schemas.dto import DocumentRow
+from propdocs_core import spot_checks
 from propdocs_core.models import Document, MatchCandidate, Property, Source
 
 
@@ -17,6 +18,7 @@ def paginate(session: Session, stmt: Select, params: PageParams) -> tuple[list, 
 def document_rows_stmt(
     status: list[str] | None, doc_type: list[str] | None, source_id: int | None,
     q: str | None, min_score: float | None, max_score: float | None,
+    spot_check: bool = False,
 ) -> Select:
     top = select(MatchCandidate).where(MatchCandidate.rank == 1).subquery()
     stmt = (
@@ -25,6 +27,8 @@ def document_rows_stmt(
         .outerjoin(top, top.c.document_id == Document.id)
         .outerjoin(Property, Property.id == top.c.property_id)
     )
+    if spot_check:
+        stmt = stmt.where(Document.id.in_(spot_checks.waiting_ids()))
     if status:
         stmt = stmt.where(Document.status.in_(status))
     if doc_type:

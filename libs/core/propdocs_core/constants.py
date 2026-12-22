@@ -135,6 +135,8 @@ class AuditAction(StrEnum):
     HUMAN_APPROVE = "HUMAN_APPROVE"
     HUMAN_CORRECT = "HUMAN_CORRECT"
     HUMAN_DISCARD = "HUMAN_DISCARD"
+    HUMAN_ADD = "HUMAN_ADD"  # filed under one more property
+    HUMAN_REMOVE = "HUMAN_REMOVE"  # taken off one of several
     SUPERSEDE = "SUPERSEDE"
     SOURCE_REMOVED = "SOURCE_REMOVED"
     SOURCE_CHANGED = "SOURCE_CHANGED"

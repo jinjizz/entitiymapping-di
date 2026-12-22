@@ -8,24 +8,26 @@ import { SearchInput, SegmentedControl } from '@propdocs/shared/ui/Form'
 import { useToast } from '@propdocs/shared/ui/Toast'
 
 import { useDocuments, useMetrics, useStartJob } from '../../api/hooks'
+import { useAccuracy } from '../../api/matching'
 import { DocumentDrawer } from '../../components/DocumentDrawer'
 import { DocumentsTable } from '../../components/DocumentsTable'
 import { FocusQueue } from './FocusQueue'
 
-type Lane = 'ALL' | 'NEEDS_REVIEW' | 'CONFLICT'
+type Lane = 'ALL' | 'NEEDS_REVIEW' | 'CONFLICT' | 'SPOT_CHECK'
 type Mode = 'focus' | 'batch'
 
 const LANE_STATUSES: Record<Lane, DocStatus[]> = {
   ALL: ['NEEDS_REVIEW', 'CONFLICT'],
   NEEDS_REVIEW: ['NEEDS_REVIEW'],
   CONFLICT: ['CONFLICT'],
+  SPOT_CHECK: ['AUTO_ACCEPTED'],
 }
 
-function BatchQueue({ statuses, q, onQ }: { statuses: DocStatus[]; q: string; onQ: (q: string) => void }) {
+function BatchQueue({ statuses, spotCheck, q, onQ }: { statuses: DocStatus[]; spotCheck: boolean; q: string; onQ: (q: string) => void }) {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(50)
   const [openId, setOpenId] = useState<number | null>(null)
-  const query = useDocuments({ status: statuses, doc_type: [], q, page, page_size: pageSize })
+  const query = useDocuments({ status: statuses, doc_type: [], spot_check: spotCheck || undefined, q, page, page_size: pageSize })
   return (
     <div className="mx-auto max-w-[1400px] space-y-4 px-6 py-6">
       <SearchInput value={q} onChange={(v) => { onQ(v); setPage(1) }} placeholder="Filter by file, folder or property code" className="max-w-md" aria-label="Filter queue" />
@@ -46,9 +48,10 @@ function BatchQueue({ statuses, q, onQ }: { statuses: DocStatus[]; q: string; on
 export function ReviewPage() {
   const [search, setSearch] = useSearchParams()
   const mode: Mode = search.get('mode') === 'batch' ? 'batch' : 'focus'
-  const lane = (['NEEDS_REVIEW', 'CONFLICT'].includes(search.get('lane') ?? '') ? search.get('lane') : 'ALL') as Lane
+  const lane = (['NEEDS_REVIEW', 'CONFLICT', 'SPOT_CHECK'].includes(search.get('lane') ?? '') ? search.get('lane') : 'ALL') as Lane
   const [q, setQ] = useState('')
   const metrics = useMetrics()
+  const accuracy = useAccuracy()
   const secondPass = useStartJob()
   const toast = useToast()
   const statuses = useMemo(() => LANE_STATUSES[lane], [lane])
@@ -71,6 +74,7 @@ export function ReviewPage() {
             { value: 'ALL', label: 'All open', count: (counts.NEEDS_REVIEW ?? 0) + (counts.CONFLICT ?? 0) },
             { value: 'NEEDS_REVIEW', label: 'Needs review', count: counts.NEEDS_REVIEW ?? 0 },
             { value: 'CONFLICT', label: 'Conflicts', count: counts.CONFLICT ?? 0 },
+            { value: 'SPOT_CHECK', label: 'Spot checks', count: accuracy.data?.waiting ?? 0 },
           ]}
         />
         <div className="flex items-center gap-2">
@@ -98,8 +102,13 @@ export function ReviewPage() {
           />
         </div>
       </div>
+      {lane === 'SPOT_CHECK' && (
+        <p className="border-b border-line bg-canvas px-6 py-2 text-xs text-muted">
+          These were filed automatically and picked at random. Confirm or correct each one: it is how the real error rate is measured.
+        </p>
+      )}
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {mode === 'focus' ? <FocusQueue statuses={statuses} q={q} onQ={setQ} /> : <BatchQueue statuses={statuses} q={q} onQ={setQ} />}
+        {mode === 'focus' ? <FocusQueue statuses={statuses} spotCheck={lane === 'SPOT_CHECK'} q={q} onQ={setQ} /> : <BatchQueue statuses={statuses} spotCheck={lane === 'SPOT_CHECK'} q={q} onQ={setQ} />}
       </div>
     </div>
   )

@@ -15,6 +15,7 @@ export interface DocumentFilters {
   q: string
   min_score?: number
   max_score?: number
+  spot_check?: boolean
   page: number
   page_size: number
 }
@@ -122,6 +123,16 @@ export function useAssign() {
   return useMutation({
     mutationFn: ({ id, propertyId }: { id: number; propertyId?: number }) =>
       postJson<DocumentDetail>(`/api/admin/documents/${id}/assign`, { property_id: propertyId ?? null }),
+    onSuccess: invalidate,
+  })
+}
+
+/** File a document under one more property, or take it off one of several. */
+export function useCoverProperty() {
+  const invalidate = useInvalidateAll()
+  return useMutation({
+    mutationFn: ({ id, propertyId, remove = false }: { id: number; propertyId: number; remove?: boolean }) =>
+      apiFetch<DocumentDetail>(`/api/admin/documents/${id}/properties/${propertyId}`, { method: remove ? 'DELETE' : 'POST' }),
     onSuccess: invalidate,
   })
 }

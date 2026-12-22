@@ -11,6 +11,7 @@ import { useEvaluation } from '../api/hooks'
 import { useMatchers } from '../api/matching'
 import { ThresholdChart } from '../components/ThresholdChart'
 import { PageHeader } from '../layout/AppShell'
+import { AccuracyCard } from './model/AccuracyCard'
 import { MatcherCard } from './model/MatcherCard'
 import { QualityCard } from './model/QualityCard'
 import { SettingsCard } from './model/SettingsCard'
@@ -19,6 +20,7 @@ import { SettingsCard } from './model/SettingsCard'
 const OUTCOMES = [
   { when: 'Confident, clear winner', then: 'Filed automatically', detail: 'goes on the website if it is a public type', tone: 'ok' as const },
   { when: 'Likely, but not sure enough', then: 'A person checks', detail: 'between the review and auto thresholds', tone: 'warn' as const },
+  { when: 'It names another building of yours and does not say why', then: 'A person checks', detail: 'a landlord’s office, a comparable, or a lease for both', tone: 'warn' as const },
   { when: 'Two buildings nearly tie', then: 'A person checks', detail: 'top two within the ambiguity margin', tone: 'warn' as const },
   { when: 'Two leases claim one building', then: 'Conflict', detail: 'a newer lease replaces the old one on its own', tone: 'bad' as const },
   { when: 'No good match', then: 'Set aside', detail: 'below the review threshold, kept for the record', tone: 'neutral' as const },
@@ -36,13 +38,13 @@ function DecisionFlow() {
         <div className="rounded-xl bg-canvas p-4 ring-1 ring-line">
           <FileText className="size-4 text-primary" aria-hidden />
           <p className="mt-2 text-sm font-medium text-ink">1 · Read the PDF</p>
-          <p className="mt-1 text-xs leading-5 text-muted">Document type, addresses, codes and dates from the text, the file name and the folder it sits in.</p>
+          <p className="mt-1 text-xs leading-5 text-muted">Document type, addresses, codes and dates from the text, the file name and the folder. Scans are read too.</p>
         </div>
         <ArrowRight className="mt-8 hidden size-4 text-subtle lg:block" aria-hidden />
         <div className="rounded-xl bg-canvas p-4 ring-1 ring-line">
           <Scale className="size-4 text-primary" aria-hidden />
           <p className="mt-2 text-sm font-medium text-ink">2 · Score every likely building</p>
-          <p className="mt-1 text-xs leading-5 text-muted">Address, property code, ZIP and earlier corrections each add evidence. The best few are kept as candidates.</p>
+          <p className="mt-1 text-xs leading-5 text-muted">Code, address, postcode and earlier corrections each add evidence. Only an address the document is about counts, not the landlord’s.</p>
         </div>
         <ArrowRight className="mt-8 hidden size-4 text-subtle lg:block" aria-hidden />
         <ul className="space-y-1.5">
@@ -78,7 +80,10 @@ export function ModelPage() {
         <div className="space-y-4">
           <DecisionFlow />
           <div className="grid gap-4 xl:grid-cols-2">
-            <MatcherCard />
+            <div className="space-y-4">
+              <MatcherCard />
+              <AccuracyCard />
+            </div>
             <QualityCard />
           </div>
         </div>

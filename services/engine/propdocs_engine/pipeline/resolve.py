@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from propdocs_core import spot_checks
 from propdocs_core.config import SETTINGS
 from propdocs_core.constants import (
     ACCEPTED_STATUSES,
@@ -66,7 +67,11 @@ def verified_by_content(session: Session) -> dict[str, int]:
         .join(Assignment, Assignment.document_id == Document.id)
         .where(Assignment.is_human_verified.is_(True), Document.status == DocStatus.APPROVED)
     ).all()
-    return dict(rows)
+    decided: dict[str, set[int]] = {}
+    for sha256, property_id in rows:
+        decided.setdefault(sha256, set()).add(property_id)
+    # A copy of a document that covers several properties needs a person again: a machine files under one.
+    return {sha256: next(iter(ids)) for sha256, ids in decided.items() if len(ids) == 1}
 
 
 def _inherit_verified(candidates: list[Candidate], property_id: int) -> list[Candidate]:
@@ -106,6 +111,7 @@ def _store_candidates(session: Session, doc: Document, scorer: Scorer | Probabil
     if decision.status == DocStatus.AUTO_ACCEPTED and top:
         session.add(Assignment(document_id=doc.id, property_id=top.property_id, method=MatchMethod.AUTO,
                                score=top.score))
+        spot_checks.pick(session, doc, top.property_id, scorer.version, top.score)
     session.add(AuditLog(document_id=doc.id, action=ROUTE_AUDIT[decision.status], actor=ENGINE_ACTOR,
                          method=MatchMethod.AUTO, from_status=previous_status, to_status=decision.status,
                          to_property_id=top.property_id if top else None, score=top.score if top else None,

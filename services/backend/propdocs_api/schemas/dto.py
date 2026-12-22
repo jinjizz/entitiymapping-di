@@ -60,6 +60,14 @@ class AssignmentOut(Orm):
     is_published: bool
 
 
+class FiledUnder(BaseModel):
+    """A property the document is filed under. More than one when a person said it covers several."""
+
+    property_id: int
+    property_code: str
+    address: str
+
+
 class DocumentRow(Orm):
     id: int
     source_name: str
@@ -111,6 +119,8 @@ class DocumentDetail(BaseModel):
     ocr_confidence: float | None = None
     candidates: list[CandidateOut]
     assignment: AssignmentOut | None
+    filed_under: list[FiledUnder] = []
+    is_spot_check: bool = False
     audit: list[AuditOut]
     lineage: Lineage | None = None
 

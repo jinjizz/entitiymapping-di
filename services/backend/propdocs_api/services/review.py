@@ -3,6 +3,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from propdocs_core import spot_checks
 from propdocs_core.constants import EXCLUSIVE_DOC_TYPES, AuditAction, CodeHitKind, DocStatus, MatchMethod
 from propdocs_core.models import Alias, Assignment, AuditLog, Document, MatchCandidate, Property
 from propdocs_core.publish import refresh_publication
@@ -13,8 +14,13 @@ class ReviewError(ValueError):
     pass
 
 
+def _assignments(session: Session, doc_id: int) -> list[Assignment]:
+    """Every property this document is filed under, the primary one first."""
+    return list(session.scalars(select(Assignment).where(Assignment.document_id == doc_id).order_by(Assignment.id)))
+
+
 def _current_property(session: Session, doc_id: int) -> int | None:
-    assignment = session.scalar(select(Assignment).where(Assignment.document_id == doc_id))
+    assignment = next(iter(_assignments(session, doc_id)), None)
     return assignment.property_id if assignment else None
 
 
@@ -54,7 +60,7 @@ def _supersede_exclusive(session: Session, doc: Document, property_id: int, acto
 
 
 def assign(session: Session, doc_id: int, property_id: int | None, actor: str, commit: bool = True) -> Document:
-    """Approve the top candidate (property_id None) or correct to a specific property."""
+    """File under one property: the top candidate (property_id None) or a specific one. Replaces any others."""
     doc = session.get(Document, doc_id)
     if doc is None:
         raise ReviewError(f"document {doc_id} not found")
@@ -67,7 +73,11 @@ def assign(session: Session, doc_id: int, property_id: int | None, actor: str, c
 
     is_correction = top is None or target != top.property_id
     previous_status, previous_property = doc.status, _current_property(session, doc_id)
-    assignment = session.scalar(select(Assignment).where(Assignment.document_id == doc_id))
+    current = _assignments(session, doc_id)
+    assignment = next((a for a in current if a.property_id == target), current[0] if current else None)
+    for other in current:
+        if other is not assignment:
+            session.delete(other)
     if assignment is None:
         assignment = Assignment(document_id=doc_id, property_id=target, method=MatchMethod.HUMAN)
         session.add(assignment)
@@ -76,6 +86,7 @@ def assign(session: Session, doc_id: int, property_id: int | None, actor: str, c
     assignment.score = top.score if top and not is_correction else None
     doc.status = DocStatus.APPROVED
 
+    spot_checks.record(session, doc_id, {target}, actor)
     _supersede_exclusive(session, doc, target, actor)
     _learn_aliases(session, doc, target)
     session.add(AuditLog(document_id=doc_id, actor=actor, method=MatchMethod.HUMAN,
@@ -89,14 +100,59 @@ def assign(session: Session, doc_id: int, property_id: int | None, actor: str, c
     return doc
 
 
+def also_covers(session: Session, doc_id: int, property_id: int, actor: str) -> Document:
+    """File an approved document under one more property (a lease for five buildings, a rent roll).
+
+    Automatic filing is confirmed first: a person looking at the document and adding to it has checked it."""
+    doc = session.get(Document, doc_id)
+    if doc is None:
+        raise ReviewError(f"document {doc_id} not found")
+    if session.get(Property, property_id) is None:
+        raise ReviewError("no such property")
+    current = _assignments(session, doc_id)
+    if not current:
+        raise ReviewError("file the document under its first property before adding more")
+    if any(a.property_id == property_id for a in current):
+        raise ReviewError("the document is already filed under this property")
+    session.add(Assignment(document_id=doc_id, property_id=property_id, method=MatchMethod.HUMAN,
+                           is_human_verified=True))
+    for assignment in current:
+        assignment.is_human_verified, assignment.method = True, MatchMethod.HUMAN
+    previous, doc.status = doc.status, DocStatus.APPROVED
+    spot_checks.record(session, doc_id, {property_id, *(a.property_id for a in current)}, actor)
+    session.add(AuditLog(document_id=doc_id, actor=actor, method=MatchMethod.HUMAN, action=AuditAction.HUMAN_ADD,
+                         from_status=previous, to_status=DocStatus.APPROVED, to_property_id=property_id,
+                         note=f"also covers this property; {len(current) + 1} in all"))
+    session.commit()
+    refresh_publication(session)
+    return doc
+
+
+def no_longer_covers(session: Session, doc_id: int, property_id: int, actor: str) -> Document:
+    """Take a document off one of several properties. The last one is removed by discarding the document."""
+    current = _assignments(session, doc_id)
+    leaving = next((a for a in current if a.property_id == property_id), None)
+    if leaving is None:
+        raise ReviewError("the document is not filed under this property")
+    if len(current) == 1:
+        raise ReviewError("this is its only property; discard the document or assign another instead")
+    doc = session.get(Document, doc_id)
+    session.delete(leaving)
+    session.add(AuditLog(document_id=doc_id, actor=actor, method=MatchMethod.HUMAN, action=AuditAction.HUMAN_REMOVE,
+                         from_status=doc.status, to_status=doc.status, from_property_id=property_id))
+    session.commit()
+    refresh_publication(session)
+    return doc
+
+
 def discard(session: Session, doc_id: int, actor: str, reason: str | None = None, commit: bool = True) -> Document:
     doc = session.get(Document, doc_id)
     if doc is None:
         raise ReviewError(f"document {doc_id} not found")
     previous_status, previous_property = doc.status, _current_property(session, doc_id)
-    assignment = session.scalar(select(Assignment).where(Assignment.document_id == doc_id))
-    if assignment is not None:
+    for assignment in _assignments(session, doc_id):
         session.delete(assignment)
+    spot_checks.record(session, doc_id, set(), actor)
     doc.status = DocStatus.DISCARDED
     session.add(AuditLog(document_id=doc_id, action=AuditAction.HUMAN_DISCARD, actor=actor, method=MatchMethod.HUMAN,
                          from_status=previous_status, to_status=DocStatus.DISCARDED,

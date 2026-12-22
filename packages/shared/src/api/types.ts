@@ -126,6 +126,9 @@ export interface DocumentDetail {
   ocr_confidence?: number | null
   candidates: Candidate[]
   assignment: Assignment | null
+  /** Usually one property; several when a person said the document covers them. */
+  filed_under: { property_id: number; property_code: string; address: string }[]
+  is_spot_check: boolean
   audit: AuditEntry[]
   lineage?: Lineage | null
 }

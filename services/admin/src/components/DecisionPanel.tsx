@@ -1,4 +1,4 @@
-import { Check, ChevronDown, CircleCheck, Globe, Lock, Trash2, Undo2 } from 'lucide-react'
+import { Check, ChevronDown, CircleCheck, Globe, Lock, Plus, Trash2, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
@@ -10,7 +10,7 @@ import { DocTypeIcon, docTypeLabel } from '@propdocs/shared/ui/DocType'
 import { Kbd } from '@propdocs/shared/ui/Feedback'
 import { useToast } from '@propdocs/shared/ui/Toast'
 
-import { useAssign, useDiscard } from '../api/hooks'
+import { useAssign, useCoverProperty, useDiscard } from '../api/hooks'
 import { BandBadge, EvidenceList, evidenceLines, matchBand, WhyDetails } from './Evidence'
 import { Journey } from './Journey'
 import { PropertyHoverCard, PropertyThumb } from './PropertyHoverCard'
@@ -20,8 +20,8 @@ const DISCARD_REASONS = ['Not a property document', 'Duplicate of another file',
 const DECIDED = new Set(['APPROVED', 'DISCARDED', 'SUPERSEDED', 'SOURCE_REMOVED', 'ERROR'])
 
 function CandidateCard({
-  candidate, others, assigned, busy, onAssign,
-}: { candidate: Candidate; others: Candidate[]; assigned: boolean; busy: boolean; onAssign: () => void }) {
+  candidate, others, assigned, confirm, busy, onAssign,
+}: { candidate: Candidate; others: Candidate[]; assigned: boolean; confirm: boolean; busy: boolean; onAssign: () => void }) {
   return (
     <li className={cx('rounded-lg p-3 ring-1', assigned ? 'bg-ok-soft/60 ring-ok/30' : 'bg-surface ring-line')}>
       <div className="flex items-start justify-between gap-3">
@@ -42,7 +42,11 @@ function CandidateCard({
       <EvidenceList lines={evidenceLines(candidate, others)} />
       <WhyDetails candidate={candidate} />
       <div className="mt-3 flex items-center justify-between">
-        {assigned ? (
+        {assigned && confirm ? (
+          <Button size="xs" variant="success" icon={<Check className="size-3.5" />} disabled={busy} onClick={onAssign}>
+            Yes, this is right
+          </Button>
+        ) : assigned ? (
           <span className="flex items-center gap-1 text-xs font-medium text-ok">
             <CircleCheck className="size-3.5" aria-hidden /> Current mapping
           </span>
@@ -66,9 +70,10 @@ export function DecisionPanel({ detail, onDecided }: { detail: DocumentDetail; o
   const assign = useAssign()
   const discard = useDiscard()
   const toast = useToast()
-  const [mode, setMode] = useState<'none' | 'correct' | 'discard'>('none')
+  const [mode, setMode] = useState<'none' | 'correct' | 'cover' | 'discard'>('none')
   const [showText, setShowText] = useState(false)
-  const busy = assign.isPending || discard.isPending
+  const cover = useCoverProperty()
+  const busy = assign.isPending || discard.isPending || cover.isPending
   const decided = DECIDED.has(doc.status)
 
   const doAssign = (propertyId: number, label: string) =>
@@ -83,6 +88,14 @@ export function DecisionPanel({ detail, onDecided }: { detail: DocumentDetail; o
         onError: (error) => toast.push('bad', 'Decision rejected', error.message),
       },
     )
+  const doCover = (propertyId: number, remove = false) =>
+    cover.mutate({ id: doc.id, propertyId, remove }, {
+      onSuccess: () => {
+        setMode('none')
+        toast.push('ok', remove ? 'Taken off that property' : 'Filed under this property too')
+      },
+      onError: (error) => toast.push('bad', 'Change rejected', error.message),
+    })
   const doDiscard = (reason: string) =>
     discard.mutate(
       { id: doc.id, reason },
@@ -106,6 +119,7 @@ export function DecisionPanel({ detail, onDecided }: { detail: DocumentDetail; o
         <h3 className="mt-1.5 text-base font-medium break-words text-ink">{doc.file_name}</h3>
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
           <StatusBadge status={doc.status} />
+          {detail.is_spot_check && <Badge tone="info">Spot check: is this right?</Badge>}
           {detail.assignment && (
             <Badge tone={detail.assignment.is_published ? 'ok' : 'neutral'}>
               {detail.assignment.is_published ? <Globe className="size-3" /> : <Lock className="size-3" />}
@@ -132,7 +146,8 @@ export function DecisionPanel({ detail, onDecided }: { detail: DocumentDetail; o
                 candidate={c}
                 others={detail.candidates}
                 busy={busy}
-                assigned={detail.assignment?.property_id === c.property_id && doc.status !== 'DISCARDED'}
+                confirm={detail.is_spot_check}
+                assigned={detail.filed_under.some((f) => f.property_id === c.property_id) && doc.status !== 'DISCARDED'}
                 onAssign={() => doAssign(c.property_id, c.rank === 1 ? 'Match approved' : 'Mapping corrected')}
               />
             ))}
@@ -144,11 +159,30 @@ export function DecisionPanel({ detail, onDecided }: { detail: DocumentDetail; o
             <Button size="sm" icon={<Undo2 className="size-3.5" />} onClick={() => setMode(mode === 'correct' ? 'none' : 'correct')}>
               Assign another property
             </Button>
+            {detail.filed_under.length > 0 && doc.status !== 'DISCARDED' && (
+              <Button size="sm" icon={<Plus className="size-3.5" />} onClick={() => setMode(mode === 'cover' ? 'none' : 'cover')}>
+                Covers another property too
+              </Button>
+            )}
             <Button size="sm" variant="danger" icon={<Trash2 className="size-3.5" />} onClick={() => setMode(mode === 'discard' ? 'none' : 'discard')}>
               Discard
             </Button>
           </div>
         )}
+        {detail.filed_under.length > 1 && (
+          <div className="rounded-lg bg-canvas p-3 shadow-card">
+            <p className="text-xs font-medium text-ink-2">Filed under {detail.filed_under.length} properties</p>
+            <ul className="mt-2 space-y-1.5">
+              {detail.filed_under.map((f) => (
+                <li key={f.property_id} className="flex items-center justify-between gap-3 text-sm text-ink">
+                  <span className="min-w-0 truncate">{f.address} <span className="font-mono text-[11px] text-muted">{f.property_code}</span></span>
+                  <Button size="xs" variant="secondary" disabled={busy} onClick={() => doCover(f.property_id, true)}>Remove</Button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {mode === 'cover' && <PropertyPicker busy={busy} onPick={(pid) => doCover(pid)} />}
         {mode === 'correct' && <PropertyPicker busy={busy} onPick={(pid) => doAssign(pid, 'Mapping corrected')} />}
         {mode === 'discard' && (
           <div className="grid grid-cols-1 gap-1.5 rounded-lg bg-canvas p-3 shadow-card">

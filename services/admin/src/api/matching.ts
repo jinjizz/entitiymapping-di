@@ -51,7 +51,7 @@ export interface QualityCheck {
   detail: string
 }
 
-const KEYS = { settings: ['matching', 'settings'], models: ['matching', 'models'], quality: ['matching', 'quality'] }
+const KEYS = { settings: ['matching', 'settings'], models: ['matching', 'models'], quality: ['matching', 'quality'], accuracy: ['matching', 'accuracy'] }
 
 export const useRuntimeSettings = () =>
   useQuery({ queryKey: KEYS.settings, queryFn: () => apiFetch<RuntimeSettings>('/api/admin/matching/settings') })
@@ -91,6 +91,21 @@ export function useActivateMatcher() {
     onSuccess: () => client.invalidateQueries({ queryKey: KEYS.models }),
   })
 }
+
+export interface MeasuredAccuracy {
+  checked: number
+  right: number
+  accuracy: number | null
+  accuracy_at_least: number | null // what the sample proves with 95% confidence
+}
+
+export const useAccuracy = () =>
+  useQuery({
+    queryKey: KEYS.accuracy,
+    queryFn: () => apiFetch<MeasuredAccuracy & { rate: number; waiting: number; by_matcher: (MeasuredAccuracy & { version: string })[] }>(
+      '/api/admin/matching/accuracy',
+    ),
+  })
 
 export const useQuality = () =>
   useQuery({

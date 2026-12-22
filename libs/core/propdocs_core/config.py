@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     REVIEW_THRESHOLD: float = 0.50
     AMBIGUITY_MARGIN: float = 0.05
     TOP_K_CANDIDATES: int = 3
+    SPOT_CHECK_RATE: float = 0.05  # share of automatically filed documents a person confirms, picked at random
     MAX_PDF_PAGES: int = 20
     TEXT_EXCERPT_CHARS: int = 60_000  # matching reads all of it; a lease can name its premises pages in
 

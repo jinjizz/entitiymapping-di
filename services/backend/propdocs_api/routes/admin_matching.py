@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from propdocs_api.identity.session import console_actor
 from propdocs_api.identity.store import record
-from propdocs_core import runtime
+from propdocs_core import runtime, spot_checks
 from propdocs_core.constants import RULES_VERSION, JobKind, JobStatus, PlatformAction
 from propdocs_core.db import get_session
 from propdocs_core.jobs import enqueue_job
@@ -91,6 +91,12 @@ def activate(version: str, session: Session = Depends(get_session), actor: str =
     session.commit()
     job_id = enqueue_job(JobKind.RESOLVE)  # the open queue is re-scored by the matcher now live
     return {"live": version, "rescore_job_id": job_id}
+
+
+@ROUTER.get("/accuracy")
+def measured_accuracy(session: Session = Depends(get_session)) -> dict:
+    """How often automatic filing was right on real documents, from the random sample people double-check."""
+    return spot_checks.summary(session)
 
 
 @ROUTER.get("/quality")

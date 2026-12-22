@@ -12,6 +12,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from propdocs_core import spot_checks
 from propdocs_core.config import SETTINGS
 from propdocs_core.constants import ACCEPTED_STATUSES, PUBLIC_DOC_TYPES, DocStatus
 from propdocs_core.models import Assignment, Connection, Document, Source
@@ -19,6 +20,7 @@ from propdocs_core.storage import get_object_store
 
 BLOCKING, WARNING = "BLOCKING", "WARNING"
 MAX_UNREADABLE_SHARE = 0.10
+MIN_SPOT_CHECKS, MIN_SPOT_CHECK_ACCURACY = 20, 0.98
 MAX_REVIEW_SHARE = 0.35
 MIN_ARCHIVED_SHARE = 0.99
 ARCHIVE_SAMPLE = 200  # sample, so the check stays cheap at millions of documents
@@ -46,11 +48,24 @@ def publication_rule(session: Session) -> dict:
 
 
 def single_owner(session: Session) -> dict:
-    """A document maps to at most one property (the unique constraint, verified end to end)."""
-    dupes = _count(session, select(Assignment.document_id).group_by(Assignment.document_id).having(func.count() > 1))
-    return _check("single_owner", "Each document belongs to one property", BLOCKING, dupes == 0,
-                  "No document is assigned to two properties." if dupes == 0
-                  else f"{dupes} documents are assigned to more than one property.", dupes)
+    """Only a person may attach a document to several properties; a machine files under one or asks."""
+    several = select(Assignment.document_id).group_by(Assignment.document_id).having(func.count() > 1)
+    bad = _count(session, select(Assignment.id).where(Assignment.document_id.in_(several),
+                                                      Assignment.is_human_verified.is_(False)))
+    return _check("single_owner", "Only people attach a document to several properties", BLOCKING, bad == 0,
+                  "Every document on more than one property was put there by a person." if bad == 0
+                  else f"{bad} automatic filings share a document with another property.", bad)
+
+
+def spot_check_accuracy(session: Session) -> dict:
+    """The random sample of automatic filings: enough to notice when the matcher starts going wrong."""
+    found = spot_checks.summary(session)
+    checked, wrong = found["checked"], found["checked"] - found["right"]
+    enough = checked >= MIN_SPOT_CHECKS
+    passed = not enough or found["accuracy"] >= MIN_SPOT_CHECK_ACCURACY
+    detail = (f"{checked} automatic filings double-checked, {wrong} wrong." if enough
+              else f"{checked} automatic filings double-checked so far; {MIN_SPOT_CHECKS} are needed to judge.")
+    return _check("spot_check_accuracy", "Automatic filing is accurate", WARNING, passed, detail, found["accuracy"])
 
 
 def unreadable_share(session: Session, total: int) -> dict:
@@ -105,8 +120,9 @@ def _aware(moment: datetime) -> datetime:
 def run_checks(session: Session) -> dict:
     """Run every check. ``passed`` is False only when a BLOCKING check fails."""
     total = _count(session, select(Document.id).where(Document.status != DocStatus.SOURCE_REMOVED))
-    checks = [publication_rule(session), single_owner(session), unreadable_share(session, total),
-              review_share(session, total), archive_coverage(session), source_freshness(session)]
+    checks = [publication_rule(session), single_owner(session), spot_check_accuracy(session),
+              unreadable_share(session, total), review_share(session, total),
+              archive_coverage(session), source_freshness(session)]
     blocking_failed = [c["key"] for c in checks if c["severity"] == BLOCKING and not c["passed"]]
     return {"passed": not blocking_failed, "failed_blocking": blocking_failed,
             "warnings": [c["key"] for c in checks if c["severity"] == WARNING and not c["passed"]],

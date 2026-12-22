@@ -20,10 +20,10 @@ function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
 }
 
-export function FocusQueue({ statuses, q, onQ }: { statuses: DocStatus[]; q: string; onQ: (q: string) => void }) {
+export function FocusQueue({ statuses, spotCheck = false, q, onQ }: { statuses: DocStatus[]; spotCheck?: boolean; q: string; onQ: (q: string) => void }) {
   const [page, setPage] = useState(1)
   const [selectedId, setSelectedId] = useState<number | null>(null)
-  const list = useDocuments({ status: statuses, doc_type: [], q, page, page_size: FOCUS_PAGE_SIZE })
+  const list = useDocuments({ status: statuses, doc_type: [], spot_check: spotCheck || undefined, q, page, page_size: FOCUS_PAGE_SIZE })
   const rows = useMemo(() => list.data?.items ?? [], [list.data])
   const detail = useDocument(selectedId)
   const assign = useAssign()

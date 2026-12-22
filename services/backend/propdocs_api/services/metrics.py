@@ -26,7 +26,8 @@ def dashboard(session: Session) -> dict:
         "listed_properties": listed,
         "properties_with_public_docs": with_docs,
         "listing_gaps": listed - with_docs,
-        "published_documents": session.scalar(select(func.count()).where(Assignment.is_published.is_(True))) or 0,
+        "published_documents": session.scalar(
+            select(func.count(distinct(Assignment.document_id))).where(Assignment.is_published.is_(True))) or 0,
         "human_decisions": human,
         "aliases_learned": session.scalar(select(func.count()).select_from(Alias)) or 0,
     }

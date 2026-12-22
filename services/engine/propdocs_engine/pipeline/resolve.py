@@ -1,9 +1,10 @@
 """Stage 2 (RESOLVE): score extracted documents, route them, flag conflicts. Batched for scale."""
 
 import logging
-from collections import defaultdict
+from collections.abc import Sequence
+from dataclasses import dataclass
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from propdocs_core.config import SETTINGS
@@ -17,6 +18,7 @@ from propdocs_core.constants import (
 )
 from propdocs_core.models import Alias, Assignment, AuditLog, Document, MatchCandidate, MatchModel, Property
 from propdocs_core.publish import refresh_publication
+from propdocs_engine.master_list import GENERATED_PIN_PREFIX
 from propdocs_engine.matching.fellegi_sunter import FellegiSunterModel
 from propdocs_engine.matching.probabilistic import ProbabilisticScorer
 from propdocs_engine.matching.router import RouteDecision, policy_version, route
@@ -39,7 +41,8 @@ ROUTE_AUDIT = {
 def build_rule_scorer(session: Session) -> Scorer:
     """The rule scorer over the current catalogue and alias memory. Also the blocking stage for every scorer."""
     props = [
-        PropertyRef(p.id, p.property_code, p.street_number, p.street_name, p.zipcode, p.pin)
+        PropertyRef(p.id, p.property_code, p.street_number, p.street_name, p.zipcode,
+                    "" if p.pin.startswith(GENERATED_PIN_PREFIX) else p.pin)
         for p in session.scalars(select(Property))
     ]
     aliases = {(a.alias_text, a.doc_type): a.property_id for a in session.scalars(select(Alias))}
@@ -124,19 +127,20 @@ def _resolve_succession(session: Session, members: list[tuple[Document, Assignme
 
 def flag_conflicts(session: Session) -> int:
     """Two accepted docs of an exclusive type on one property: neither is trusted until a human picks."""
-    rows = session.execute(
-        select(Document, Assignment)
-        .join(Assignment, Assignment.document_id == Document.id)
+    crowded = session.execute(
+        select(Assignment.property_id, Document.doc_type)
+        .join(Document, Document.id == Assignment.document_id)
         .where(Document.status.in_(ACCEPTED_STATUSES), Document.doc_type.in_(EXCLUSIVE_DOC_TYPES))
+        .group_by(Assignment.property_id, Document.doc_type).having(func.count() > 1)
     ).all()
-    groups: dict[tuple[int, str], list[tuple[Document, Assignment]]] = defaultdict(list)
-    for doc, assignment in rows:
-        groups[(assignment.property_id, doc.doc_type)].append((doc, assignment))
     flagged = 0
-    for (property_id, doc_type), members in groups.items():
-        if len(members) < 2 or any(d.status == DocStatus.APPROVED for d, _ in members):
-            continue
-        if _resolve_succession(session, members):
+    for property_id, doc_type in crowded:
+        members = session.execute(
+            select(Document, Assignment).join(Assignment, Assignment.document_id == Document.id)
+            .where(Assignment.property_id == property_id, Document.doc_type == doc_type,
+                   Document.status.in_(ACCEPTED_STATUSES))
+        ).all()
+        if any(d.status == DocStatus.APPROVED for d, _ in members) or _resolve_succession(session, members):
             continue
         for doc, assignment in members:
             session.delete(assignment)
@@ -149,24 +153,69 @@ def flag_conflicts(session: Session) -> int:
     return flagged
 
 
-def resolve_pending(session: Session, progress: Progress | None = None, open_queue: bool = False) -> dict:
-    """Resolve EXTRACTED documents; with open_queue, also re-score undecided ones (the second pass)."""
+@dataclass(frozen=True)
+class Matcher:
+    """Everything one run matches with, loaded once and shared by every part a worker does for that run."""
+
+    scorer: Scorer | ProbabilisticScorer
+    policy: str
+    verified: dict[str, int]
+
+
+_MATCHERS: dict[int, Matcher] = {}  # job id -> matcher; only the current job's is kept
+
+
+def load_matcher(session: Session, job_id: int | None = None) -> Matcher:
+    """Build the live matcher, or reuse the one already built for this job."""
+    if job_id is not None and job_id in _MATCHERS:
+        return _MATCHERS[job_id]
     scorer = build_scorer(session)
-    policy = policy_version(scorer.auto_threshold)
-    verified = verified_by_content(session)
+    matcher = Matcher(scorer, policy_version(scorer.auto_threshold), verified_by_content(session))
+    if job_id is not None:
+        _MATCHERS.clear()
+        _MATCHERS[job_id] = matcher
+    return matcher
+
+
+def open_document_ids(session: Session, open_queue: bool) -> Sequence[int]:
+    """EXTRACTED documents; with ``open_queue`` also the undecided ones, for a second pass."""
     statuses = OPEN_STATUSES if open_queue else (DocStatus.EXTRACTED,)
-    ids = session.scalars(select(Document.id).where(Document.status.in_(statuses))).all()
-    before = dict(session.execute(select(Document.id, Document.status).where(Document.id.in_(ids))).all())
+    return session.scalars(select(Document.id).where(Document.status.in_(statuses)).order_by(Document.id)).all()
+
+
+def resolve_batch(session: Session, ids: Sequence[int], job_id: int | None = None,
+                  _options: dict | None = None) -> dict[str, int]:
+    """Match these documents and store the decisions. Returns counts; the caller commits.
+
+    A document decided by a person since the job was planned is left alone."""
+    matcher = load_matcher(session, job_id)
+    counts = {"resolved": 0, "cleared_from_queue": 0}
     for start in range(0, len(ids), BATCH_SIZE):
-        for doc in session.scalars(select(Document).where(Document.id.in_(ids[start : start + BATCH_SIZE]))):
-            _store_candidates(session, doc, scorer, verified, policy)
-        session.commit()
-        if progress:
-            progress(min(start + BATCH_SIZE, len(ids)), len(ids))
+        chunk = ids[start:start + BATCH_SIZE]
+        for doc in session.scalars(select(Document).where(Document.id.in_(chunk), Document.status.in_(OPEN_STATUSES))):
+            before = doc.status
+            _store_candidates(session, doc, matcher.scorer, matcher.verified, matcher.policy)
+            counts["resolved"] += 1
+            counts["cleared_from_queue"] += (before == DocStatus.NEEDS_REVIEW
+                                             and doc.status == DocStatus.AUTO_ACCEPTED)
+        session.flush()
+    return counts
+
+
+def finish_resolve(session: Session) -> int:
+    """The steps that need every decision in place: conflicts between documents, then publication."""
     flagged = flag_conflicts(session)
     refresh_publication(session)
-    after = dict(session.execute(select(Document.id, Document.status).where(Document.id.in_(ids))).all())
-    cleared = sum(1 for i in ids if before[i] == DocStatus.NEEDS_REVIEW and after[i] == DocStatus.AUTO_ACCEPTED)
-    LOG.info("resolved %s documents with %s/%s, %s conflicts, %s cleared from queue", len(ids), scorer.version,
-             policy, flagged, cleared)
-    return {"resolved": len(ids), "conflicts": flagged, "cleared_from_queue": cleared, "scorer": scorer.version}
+    return flagged
+
+
+def resolve_pending(session: Session, progress: Progress | None = None, open_queue: bool = False) -> dict:
+    """Match everything waiting, in this process. The worker uses parts instead (``propdocs_engine.parts``)."""
+    ids = open_document_ids(session, open_queue)
+    counts = resolve_batch(session, ids)
+    session.commit()
+    if progress:
+        progress(len(ids), len(ids))
+    counts["conflicts"] = finish_resolve(session)
+    LOG.info("resolved %(resolved)s documents, %(conflicts)s conflicts, %(cleared_from_queue)s cleared", counts)
+    return counts

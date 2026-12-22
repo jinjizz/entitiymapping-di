@@ -10,12 +10,13 @@ class Property(Base):
     __tablename__ = "PROPERTIES"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    pin: Mapped[str] = mapped_column(String(10), unique=True, index=True)
-    property_code: Mapped[str] = mapped_column(String(16), unique=True, index=True)
-    street_number: Mapped[str] = mapped_column(String(8))
-    street_name: Mapped[str] = mapped_column(String(80))
-    city: Mapped[str] = mapped_column(String(40))
-    zipcode: Mapped[str] = mapped_column(String(5), index=True)
+    pin: Mapped[str] = mapped_column(String(48), unique=True, index=True)
+    property_code: Mapped[str] = mapped_column(String(40), unique=True, index=True)
+    street_number: Mapped[str] = mapped_column(String(16))
+    street_name: Mapped[str] = mapped_column(String(160))
+    city: Mapped[str] = mapped_column(String(80))
+    state: Mapped[str | None] = mapped_column(String(40), nullable=True)  # state, province or county
+    zipcode: Mapped[str] = mapped_column(String(16), index=True)
     building_sqft: Mapped[int] = mapped_column(Integer)
     lot_sqft: Mapped[int] = mapped_column(Integer)
     year_built: Mapped[int] = mapped_column(Integer)
@@ -27,8 +28,9 @@ class Property(Base):
 
     @property
     def address_line(self) -> str:
-        return f"{self.street_number} {self.street_name}"
+        return f"{self.street_number} {self.street_name}".strip()
 
     @property
     def full_address(self) -> str:
-        return f"{self.address_line}, {self.city}, WA {self.zipcode}"
+        region = " ".join(part for part in (self.state, self.zipcode) if part)
+        return ", ".join(part for part in (self.address_line, self.city, region) if part)

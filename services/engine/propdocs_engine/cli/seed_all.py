@@ -17,7 +17,7 @@ def main() -> None:
     init_db(drop=True)
     props = load_properties(SETTINGS.KC_DATA_PATH, SETTINGS.PROPERTY_COUNT, SETTINGS.SEED)
     with session_scope() as session:
-        rows = [Property(**vars(p)) for p in props]
+        rows = [Property(**vars(p), state="WA") for p in props]
         session.add_all(rows)
         session.flush()
         ids = [r.id for r in rows]

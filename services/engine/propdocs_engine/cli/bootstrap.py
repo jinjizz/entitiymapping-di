@@ -1,6 +1,9 @@
 """Container bootstrap: wait for the database, seed the demo once, build the search index.
 
-Idempotent: an already seeded database is left alone (set PDR_FORCE_RESEED=1 to rebuild).
+Idempotent: an already seeded database is left alone (set PDR_FORCE_RESEED=1 to rebuild the demo).
+With PDR_DEMO_DATA=false nothing synthetic is created: PDR_MASTER_LIST_PATH is loaded instead, on every start, so
+an updated file is picked up by running the container again.
+
 Usage: python -m propdocs_engine.cli.bootstrap"""
 
 import logging
@@ -10,11 +13,12 @@ import time
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import OperationalError
 
+from propdocs_core.config import SETTINGS
 from propdocs_core.db import ENGINE, init_db, session_scope
 from propdocs_core.logs import configure_logging
 from propdocs_core.models import Property
 from propdocs_core.search import request_reindex
-from propdocs_engine.cli import run_pipeline, seed_all
+from propdocs_engine.cli import import_properties, run_pipeline, seed_all
 from propdocs_engine.pipeline.ingest import archive_backfill
 
 LOG = logging.getLogger("bootstrap")
@@ -35,10 +39,21 @@ def wait_for_database() -> None:
             time.sleep(2)
 
 
+def load_own_data() -> None:
+    """Start from the organisation's own master list. Documents arrive through the connections they add."""
+    if SETTINGS.MASTER_LIST_PATH is None:
+        LOG.info("demo data is off and no master list is set; import one with propdocs_engine.cli.import_properties")
+    elif import_properties.main([str(SETTINGS.MASTER_LIST_PATH)]) != 0:
+        raise SystemExit(f"the master list {SETTINGS.MASTER_LIST_PATH} could not be loaded; see the messages above")
+
+
 def main() -> None:
     configure_logging("bootstrap")
     wait_for_database()
     init_db()
+    if not SETTINGS.DEMO_DATA:
+        load_own_data()
+        return
     with session_scope() as session:
         seeded = (session.scalar(select(func.count()).select_from(Property)) or 0) > 0
     if seeded and os.environ.get("PDR_FORCE_RESEED") != "1":

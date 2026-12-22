@@ -19,4 +19,4 @@ def not_found(kind: str, ident: int) -> dict:
 
 
 def address(prop: Property) -> str:
-    return f"{prop.street_number} {prop.street_name}, {prop.city}, WA {prop.zipcode}"
+    return prop.full_address

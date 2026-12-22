@@ -1,10 +1,11 @@
 """Stage 1 (CONNECT): sync sources into DOCUMENTS and run the PDF engine. Idempotent and batched."""
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterator, Sequence
 from datetime import UTC, datetime
+from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from propdocs_core.config import SETTINGS
@@ -17,6 +18,7 @@ from propdocs_engine.pdf import classify_doc_type, extract_pdf
 from propdocs_engine.pdf.extractor import ERROR_NO_TEXT_LAYER
 
 LOG = logging.getLogger(__name__)
+ERROR_SOURCE_UNAVAILABLE = "SOURCE_UNAVAILABLE"
 BATCH_SIZE = 200
 Progress = Callable[[int, int], None]
 
@@ -26,34 +28,50 @@ def _audit(session: Session, doc: Document, action: AuditAction, to_status: DocS
                          from_status=doc.status, to_status=to_status, note=note))
 
 
+def _chunks(ids: Sequence[int]) -> Iterator[Sequence[int]]:
+    """Slices small enough for one statement: Postgres accepts at most 65,535 parameters."""
+    for start in range(0, len(ids), BATCH_SIZE):
+        yield ids[start:start + BATCH_SIZE]
+
+
 def sync_sources(session: Session) -> int:
     """Discover files; insert new ones, re-process changed ones (sha256 differs) and revoke documents
-    whose source file disappeared, so the listings site never serves a stale document. Returns files seen."""
+    whose source file disappeared, so the listings site never serves a stale document. Returns files seen.
+
+    Only the few columns needed for the comparison are held in memory, so a library of millions of files does
+    not have to fit there with its text."""
     seen = 0
     managed = dict(session.execute(select(Connection.source_id, Connection.enabled)).all())
     for source in session.scalars(select(Source)).all():
         if source.id in managed and (not managed[source.id] or not SETTINGS.CONNECTORS_MCP_URL):
             continue  # switched off in the console, or only reachable through the connectors service
         connector = build_connector(source)
-        existing = {d.rel_path: d for d in session.scalars(select(Document).where(Document.source_id == source.id))}
+        known = {path: (doc_id, sha, status) for doc_id, path, sha, status in session.execute(
+            select(Document.id, Document.rel_path, Document.sha256, Document.status)
+            .where(Document.source_id == source.id))}
         present: set[str] = set()
         for item in connector.list_files():
             seen += 1
             present.add(item.rel_path)
-            doc = existing.get(item.rel_path)
-            if doc is None:
+            before = known.get(item.rel_path)
+            if before is None:
                 session.add(Document(source_id=source.id, rel_path=item.rel_path, folder=item.folder,
                                      file_name=item.file_name, sha256=item.sha256, size_bytes=item.size_bytes))
-            elif doc.sha256 != item.sha256 or doc.status == DocStatus.SOURCE_REMOVED:
+            elif before[1] != item.sha256 or before[2] == DocStatus.SOURCE_REMOVED:
+                doc = session.get(Document, before[0])
                 _audit(session, doc, AuditAction.SOURCE_CHANGED, DocStatus.NEW, "new version in source")
                 doc.sha256, doc.size_bytes, doc.status = item.sha256, item.size_bytes, DocStatus.NEW
             if seen % BATCH_SIZE == 0:
                 session.flush()
-        for rel_path, doc in existing.items():
-            if rel_path not in present and doc.status != DocStatus.SOURCE_REMOVED:
+                session.expunge_all()
+        gone = [doc_id for path, (doc_id, _, status) in known.items()
+                if path not in present and status != DocStatus.SOURCE_REMOVED]
+        for ids in _chunks(gone):
+            for doc in session.scalars(select(Document).where(Document.id.in_(ids))):
                 _audit(session, doc, AuditAction.SOURCE_REMOVED, DocStatus.SOURCE_REMOVED, "deleted or moved in source")
                 doc.status = DocStatus.SOURCE_REMOVED
-        source.last_synced_at = datetime.now(UTC)
+            session.flush()
+        session.execute(update(Source).where(Source.id == source.id).values(last_synced_at=datetime.now(UTC)))
     session.commit()
     refresh_publication(session)
     return seen
@@ -86,33 +104,59 @@ def archive_backfill(session: Session) -> int:
     return written
 
 
-def extract_new(session: Session, progress: Progress | None = None) -> tuple[int, int]:
-    """Run the PDF engine on NEW documents. Returns (processed, errors)."""
+def _extract(session: Session, doc: Document, path: Path) -> bool:
+    """Read one file into its row. Returns False when the file itself is unreadable."""
+    result = extract_pdf(path)
+    doc.page_count = result.page_count
+    doc.text_excerpt = result.text[: SETTINGS.TEXT_EXCERPT_CHARS]
+    doc.doc_type = classify_doc_type(doc.file_name, result.text)
+    if result.ok or result.error_code == ERROR_NO_TEXT_LAYER:
+        # Scans still carry filename/folder evidence; the resolver caps them at human review.
+        doc.status, doc.error_code = DocStatus.EXTRACTED, result.error_code
+        return True
+    doc.status, doc.error_code = DocStatus.ERROR, result.error_code
+    session.add(AuditLog(document_id=doc.id, action=AuditAction.EXTRACT_ERROR, actor=ENGINE_ACTOR,
+                         method=MatchMethod.AUTO, to_status=DocStatus.ERROR, note=result.error_code))
+    return False
+
+
+def extract_batch(session: Session, ids: Sequence[int], _job_id: int | None = None,
+                  _options: dict | None = None) -> dict[str, int]:
+    """Fetch, archive and read these NEW documents. Returns counts; the caller commits.
+
+    A file that cannot be fetched right now (source down, throttled, just moved) stays NEW for the next run and
+    does not stop the others."""
     sources = {s.id: build_connector(s) for s in session.scalars(select(Source))}
-    ids = session.scalars(select(Document.id).where(Document.status == DocStatus.NEW)).all()
-    processed = errors = 0
     store = get_object_store()
-    for start in range(0, len(ids), BATCH_SIZE):
-        batch = session.scalars(select(Document).where(Document.id.in_(ids[start : start + BATCH_SIZE]))).all()
-        for doc in batch:
-            path = sources[doc.source_id].local_path(doc.rel_path)
+    counts = {"processed": 0, "errors": 0, "unavailable": 0}
+    for chunk in _chunks(ids):
+        for doc in session.scalars(select(Document).where(Document.id.in_(chunk), Document.status == DocStatus.NEW)):
+            try:
+                path = sources[doc.source_id].local_path(doc.rel_path)
+            except Exception as exc:  # noqa: BLE001  (every connector fails in its own way)
+                LOG.warning("document %s is not available, will retry next run: %s", doc.id, exc)
+                doc.error_code = ERROR_SOURCE_UNAVAILABLE
+                counts["unavailable"] += 1
+                continue
             if store is not None:
                 _archive(store, doc, path)
-            result = extract_pdf(path)
-            doc.page_count = result.page_count
-            doc.text_excerpt = result.text[: SETTINGS.TEXT_EXCERPT_CHARS]
-            doc.doc_type = classify_doc_type(doc.file_name, result.text)
-            if result.ok or result.error_code == ERROR_NO_TEXT_LAYER:
-                # Scans still carry filename/folder evidence; the resolver caps them at human review.
-                doc.status, doc.error_code = DocStatus.EXTRACTED, result.error_code
-            else:
-                errors += 1
-                doc.status, doc.error_code = DocStatus.ERROR, result.error_code
-                session.add(AuditLog(document_id=doc.id, action=AuditAction.EXTRACT_ERROR, actor=ENGINE_ACTOR,
-                                     method=MatchMethod.AUTO, to_status=DocStatus.ERROR, note=result.error_code))
-            processed += 1
-        session.commit()
-        if progress:
-            progress(processed, len(ids))
-    LOG.info("extracted %s documents (%s errors)", processed, errors)
-    return processed, errors
+            counts["errors"] += not _extract(session, doc, path)
+            counts["processed"] += 1
+        session.flush()
+    return counts
+
+
+def new_document_ids(session: Session) -> Sequence[int]:
+    """Documents waiting to be read, oldest first."""
+    return session.scalars(select(Document.id).where(Document.status == DocStatus.NEW).order_by(Document.id)).all()
+
+
+def extract_new(session: Session, progress: Progress | None = None) -> tuple[int, int]:
+    """Read every NEW document in this process. Returns (processed, errors)."""
+    ids = new_document_ids(session)
+    counts = extract_batch(session, ids)
+    session.commit()
+    if progress:
+        progress(len(ids), len(ids))
+    LOG.info("extracted %s documents (%s errors)", counts["processed"], counts["errors"])
+    return counts["processed"], counts["errors"]

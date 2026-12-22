@@ -11,7 +11,7 @@ import type { PropertyForm as Fields } from '../../api/properties'
 
 const CONDITIONS = ['Poor', 'Fair', 'Average', 'Good', 'Very good']
 const EMPTY: Fields = {
-  street_number: '', street_name: '', city: '', zipcode: '', building_sqft: 0, lot_sqft: 0,
+  street_number: '', street_name: '', city: '', state: '', zipcode: '', building_sqft: 0, lot_sqft: 0,
   year_built: new Date().getFullYear(), condition: 3, grade: 7, is_listed: true,
 }
 
@@ -26,8 +26,8 @@ function Field({ label, hint, children, wide = false }: { label: string; hint?: 
 }
 
 function fromProperty(p: Property): Fields {
-  const { street_number, street_name, city, zipcode, building_sqft, lot_sqft, year_built, condition, grade } = p
-  return { street_number, street_name, city, zipcode, building_sqft, lot_sqft, year_built, condition, grade,
+  const { street_number, street_name, city, state, zipcode, building_sqft, lot_sqft, year_built, condition, grade } = p
+  return { street_number, street_name, city, state: state ?? '', zipcode, building_sqft, lot_sqft, year_built, condition, grade,
     is_listed: p.is_listed ?? true }
 }
 
@@ -58,7 +58,8 @@ export function PropertyForm({ property, onSaved }: { property?: Property; onSav
         <Field label="Street number"><Input required value={fields.street_number} onChange={(e) => set('street_number', e.target.value)} /></Field>
         <Field label="Street name"><Input required value={fields.street_name} onChange={(e) => set('street_name', e.target.value)} /></Field>
         <Field label="City"><Input required value={fields.city} onChange={(e) => set('city', e.target.value)} /></Field>
-        <Field label="ZIP code"><Input required inputMode="numeric" pattern="\d{5}" value={fields.zipcode} onChange={(e) => set('zipcode', e.target.value)} /></Field>
+        <Field label="State or region"><Input value={fields.state ?? ''} onChange={(e) => set('state', e.target.value)} /></Field>
+        <Field label="Postcode"><Input required pattern="[A-Za-z0-9][A-Za-z0-9 \-]+" value={fields.zipcode} onChange={(e) => set('zipcode', e.target.value)} /></Field>
         <Field label="Building size (sq ft)"><Input type="number" min={0} value={fields.building_sqft} onChange={num('building_sqft')} /></Field>
         <Field label="Lot size (sq ft)"><Input type="number" min={0} value={fields.lot_sqft} onChange={num('lot_sqft')} /></Field>
         <Field label="Year built"><Input type="number" min={1800} max={2100} value={fields.year_built} onChange={num('year_built')} /></Field>

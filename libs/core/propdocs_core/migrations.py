@@ -1,0 +1,66 @@
+"""Ordered schema upgrades for databases that already hold data.
+
+``create_all`` builds missing tables and ``add_missing_columns`` adds nullable columns. Anything else (a wider
+column, a relaxed constraint) is one numbered step here. Each step runs once, inside the start-up transaction, and
+is recorded in SCHEMA_MIGRATIONS. A new database is created at the latest shape, so it records the steps as done.
+
+Rules for a new step: append it, never edit or reorder old ones, make it safe to run while the previous version of
+the application is still serving (widen before you write, stop reading before you drop).
+"""
+
+import logging
+from collections.abc import Callable
+from datetime import UTC, datetime
+
+from sqlalchemy import Connection, text
+
+LOG = logging.getLogger(__name__)
+# Every service calls init_db at start-up; this key makes them take turns.
+ADVISORY_LOCK_KEY = 7_233_045
+
+
+def _widen_master_list(conn: Connection) -> None:
+    """Codes, postcodes and street names from any country, not only the demo's."""
+    if conn.dialect.name != "postgresql":
+        return  # SQLite does not enforce lengths
+    for column, size in (("pin", 48), ("property_code", 40), ("street_number", 16), ("street_name", 160),
+                         ("city", 80), ("zipcode", 16)):
+        conn.execute(text(f'ALTER TABLE "PROPERTIES" ALTER COLUMN "{column}" TYPE VARCHAR({size})'))
+
+
+def _allow_several_properties_per_document(conn: Connection) -> None:
+    """A lease can cover five buildings: unique per (document, property), no longer per document."""
+    if conn.dialect.name != "postgresql":
+        return  # a SQLite development database is rebuilt by seeding again
+    conn.execute(text('ALTER TABLE "ASSIGNMENTS" DROP CONSTRAINT IF EXISTS "ASSIGNMENTS_document_id_key"'))
+    conn.execute(text('CREATE UNIQUE INDEX IF NOT EXISTS "uq_assignment_document_property" '
+                      'ON "ASSIGNMENTS" (document_id, property_id)'))
+    conn.execute(text('CREATE INDEX IF NOT EXISTS "ix_ASSIGNMENTS_document_id" ON "ASSIGNMENTS" (document_id)'))
+
+
+MIGRATIONS: tuple[tuple[int, str, Callable[[Connection], None]], ...] = (
+    (1, "widen master list columns", _widen_master_list),
+    (2, "allow several properties per document", _allow_several_properties_per_document),
+)
+
+
+def take_turn(conn: Connection) -> None:
+    """Wait for any other service that is upgrading the schema right now."""
+    if conn.dialect.name == "postgresql":
+        conn.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": ADVISORY_LOCK_KEY})
+
+
+def run(conn: Connection, fresh: bool) -> list[str]:
+    """Apply the steps this database has not seen. On a ``fresh`` one, only record them. Returns names applied."""
+    done = set(conn.execute(text('SELECT version FROM "SCHEMA_MIGRATIONS"')).scalars())
+    applied = []
+    for version, name, step in MIGRATIONS:
+        if version in done:
+            continue
+        if not fresh:
+            LOG.info("schema migration %s: %s", version, name)
+            step(conn)
+            applied.append(name)
+        conn.execute(text('INSERT INTO "SCHEMA_MIGRATIONS" (version, name, applied_at) VALUES (:v, :n, :t)'),
+                     {"v": version, "n": name, "t": datetime.now(UTC)})
+    return applied

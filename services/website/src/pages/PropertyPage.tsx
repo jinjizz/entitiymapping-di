@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 
 import { ApiError } from '@propdocs/shared/api/client'
 import type { ListingDetail, PublishedDoc } from '@propdocs/shared/api/types'
-import { formatBytes, formatNumber } from '@propdocs/shared/lib/format'
+import { formatBytes, formatKnown, formatPlace, formatYear } from '@propdocs/shared/lib/format'
 import { Badge } from '@propdocs/shared/ui/Badge'
 import { Card, DefinitionList } from '@propdocs/shared/ui/Card'
 import { DocTypeIcon, docTypeLabel } from '@propdocs/shared/ui/DocType'
@@ -126,7 +126,7 @@ function Loaded({ data }: { data: ListingDetail }) {
             {p.street_number} {p.street_name}
           </h1>
           <p className="mt-2 flex items-center gap-1.5 text-muted">
-            <MapPin className="size-4" aria-hidden /> {p.city}, WA {p.zipcode}
+            <MapPin className="size-4" aria-hidden /> {formatPlace(p)}
           </p>
         </div>
         <Link
@@ -140,9 +140,9 @@ function Loaded({ data }: { data: ListingDetail }) {
         <Gallery seed={p.id} title={`${p.street_number} ${p.street_name}`} />
       </div>
       <div className="mt-6 grid grid-cols-2 divide-x divide-y divide-line overflow-hidden rounded-2xl bg-surface shadow-card sm:grid-cols-4 sm:divide-y-0">
-        <Spec label="Building area" value={`${formatNumber(p.building_sqft)} SF`} />
-        <Spec label="Lot area" value={`${formatNumber(p.lot_sqft)} SF`} />
-        <Spec label="Year built" value={String(p.year_built)} />
+        <Spec label="Building area" value={formatKnown(p.building_sqft, ' SF')} />
+        <Spec label="Lot area" value={formatKnown(p.lot_sqft, ' SF')} />
+        <Spec label="Year built" value={formatYear(p.year_built)} />
         <Spec label="Published documents" value={String(data.documents.length)} />
       </div>
 
@@ -156,13 +156,13 @@ function Loaded({ data }: { data: ListingDetail }) {
             <DefinitionList
               className="mt-2"
               items={[
-                ['Building area', `${formatNumber(p.building_sqft)} SF`],
-                ['Lot area', `${formatNumber(p.lot_sqft)} SF`],
-                ['Year built', p.year_built],
+                ['Building area', formatKnown(p.building_sqft, ' SF')],
+                ['Lot area', formatKnown(p.lot_sqft, ' SF')],
+                ['Year built', formatYear(p.year_built)],
                 ['Condition', CONDITION[p.condition] ?? p.condition],
                 ['Construction grade', `${p.grade} / 13`],
                 ['Property code', <span key="code" className="font-mono text-xs">{p.property_code}</span>],
-                ['Parcel (PIN)', <span key="pin" className="font-mono text-xs">{p.pin}</span>],
+                ['Parcel (PIN)', <span key="pin" className="font-mono text-xs">{p.pin.startsWith('GEN:') ? '—' : p.pin}</span>],
               ]}
             />
             <a href={osm} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-copper-dark hover:underline">

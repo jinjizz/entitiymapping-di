@@ -54,11 +54,17 @@ def session_scope() -> Iterator[Session]:
 
 
 def init_db(drop: bool = False) -> None:
+    """Create or upgrade the schema. Safe to call from every service at the same time: they take turns."""
     import propdocs_core.models  # noqa: F401  (registers tables)
+    from propdocs_core import migrations
 
-    if drop:
-        Base.metadata.drop_all(ENGINE)
-    Base.metadata.create_all(ENGINE)
+    with ENGINE.begin() as conn:
+        migrations.take_turn(conn)
+        if drop:
+            Base.metadata.drop_all(conn)
+        fresh = not inspect(conn).has_table("DOCUMENTS")
+        Base.metadata.create_all(conn)
+        migrations.run(conn, fresh)
     add_missing_columns()
     retire_old_roles()
 
@@ -82,7 +88,7 @@ def add_missing_columns() -> list[str]:
 
     ``create_all`` creates missing tables but never alters existing ones. New columns in this codebase are
     always nullable, so adding them is safe online and needs no data migration. Anything beyond that
-    (renames, type changes) belongs in a real migration tool such as Alembic. Returns what was added."""
+    (a wider column, a relaxed constraint) is a numbered step in ``migrations``. Returns what was added."""
     inspector = inspect(ENGINE)
     added = []
     with ENGINE.begin() as conn:

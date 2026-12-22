@@ -16,6 +16,15 @@ export function titleCase(value: string): string {
 export const formatNumber = (value: number): string => NUMBER_FORMAT.format(value)
 export const formatCompact = (value: number): string => COMPACT_FORMAT.format(value)
 export const formatSqft = (value: number): string => `${NUMBER_FORMAT.format(value)} SF`
+/** A measurement the master list may not have: "—" instead of a misleading zero. */
+export const formatKnown = (value: number, unit = ''): string => (value > 0 ? `${NUMBER_FORMAT.format(value)}${unit}` : '—')
+export const formatYear = (year: number): string => (year > 0 ? String(year) : '—')
+
+/** "Seattle, WA 98103", leaving out whatever is missing. */
+export function formatPlace(place: { city: string; state?: string | null; zipcode: string }): string {
+  return [place.city, [place.state, place.zipcode].filter(Boolean).join(' ')].filter(Boolean).join(', ')
+}
+
 export const formatPercent = (value: number, digits = 0): string => `${(value * 100).toFixed(digits)}%`
 
 export function formatScore(score: number | null | undefined): string {

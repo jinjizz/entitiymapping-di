@@ -22,12 +22,16 @@ class MatchCandidate(Base):
 
 
 class Assignment(Base):
-    """The accepted document -> property mapping (one per document)."""
+    """An accepted document -> property mapping. Usually one per document.
+
+    A document about several properties (a portfolio lease, a rent roll) has one row for each. The lowest id is the
+    primary one; only a person can add more, so the engine never spreads a document by itself."""
 
     __tablename__ = "ASSIGNMENTS"
+    __table_args__ = (UniqueConstraint("document_id", "property_id", name="uq_assignment_document_property"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    document_id: Mapped[int] = mapped_column(ForeignKey("DOCUMENTS.id", ondelete="CASCADE"), unique=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("DOCUMENTS.id", ondelete="CASCADE"), index=True)
     property_id: Mapped[int] = mapped_column(ForeignKey("PROPERTIES.id"), index=True)
     method: Mapped[str] = mapped_column(String(8))
     score: Mapped[float | None] = mapped_column(Float, nullable=True)

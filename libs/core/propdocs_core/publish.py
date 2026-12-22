@@ -18,10 +18,13 @@ def refresh_publication(session: Session) -> int:
             Assignment.superseded_by_document_id.is_(None),
         )
     )
-    session.execute(update(Assignment).values(is_published=False))
-    result = session.execute(update(Assignment).where(Assignment.id.in_(publishable)).values(is_published=True))
+    # Touch only rows that change: rewriting the whole table on every run would bloat it.
+    session.execute(update(Assignment).where(Assignment.is_published.is_(True), Assignment.id.not_in(publishable))
+                    .values(is_published=False))
+    session.execute(update(Assignment).where(Assignment.is_published.is_(False), Assignment.id.in_(publishable))
+                    .values(is_published=True))
     session.commit()
-    return result.rowcount or 0
+    return session.scalar(select(func.count()).where(Assignment.is_published.is_(True))) or 0
 
 
 def published_counts():  # noqa: ANN201  (SQLAlchemy subquery)

@@ -48,6 +48,9 @@ x-python-env: &python-env
 x-engine-env: &engine-env
   <<: *python-env
   PDR_CONNECTOR_CACHE_DIR: /data/connector_cache
+  # Your own organisation instead of the demo: put buildings.csv in ./import and set PDR_DEMO_DATA=false in .env.
+  PDR_DEMO_DATA: ${PDR_DEMO_DATA:-true}
+  PDR_MASTER_LIST_PATH: ${PDR_MASTER_LIST_PATH:-/import/buildings.csv}
 
 x-engine: &engine
   build:
@@ -57,6 +60,7 @@ x-engine: &engine
   environment: *engine-env
   volumes:
     - corpus:/data
+    - ./import:/import:ro
 
 services:
   # ---- infrastructure -------------------------------------------------------------------------

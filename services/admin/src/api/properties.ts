@@ -7,6 +7,7 @@ export interface PropertyForm {
   street_number: string
   street_name: string
   city: string
+  state?: string | null
   zipcode: string
   building_sqft: number
   lot_sqft: number

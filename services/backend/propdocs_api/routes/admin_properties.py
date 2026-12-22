@@ -19,23 +19,25 @@ from propdocs_core.models import Assignment, Document, MatchCandidate, Property,
 
 ROUTER = APIRouter(prefix="/api/admin/properties", tags=["admin-properties"])
 
+POSTCODE = r"^[A-Za-z0-9 -]*[0-9][A-Za-z0-9 -]*$"  # any country's format; every one of them has a digit
 NEW_PIN_BASE = 9_000_000_000  # console-made properties get PINs in their own range, apart from the imported master
 
 
 class PropertyIn(BaseModel):
     """Fields a person fills in. Location is optional: without it the property sits at its ZIP code's centre."""
 
-    street_number: str = Field(min_length=1, max_length=8)
-    street_name: str = Field(min_length=2, max_length=80)
-    city: str = Field(min_length=2, max_length=40)
-    zipcode: str = Field(pattern=r"^\d{5}$")
+    street_number: str = Field(min_length=1, max_length=16)
+    street_name: str = Field(min_length=2, max_length=160)
+    city: str = Field(min_length=2, max_length=80)
+    state: str | None = Field(None, max_length=40)
+    zipcode: str = Field(pattern=POSTCODE, min_length=3, max_length=16)
     building_sqft: int = Field(ge=0, le=10_000_000)
     lot_sqft: int = Field(0, ge=0, le=100_000_000)
     year_built: int = Field(ge=1800, le=2100)
     condition: int = Field(3, ge=1, le=5)
     grade: int = Field(7, ge=1, le=13)
     is_listed: bool = True
-    property_code: str | None = Field(None, max_length=16)
+    property_code: str | None = Field(None, max_length=40)
     lat: float | None = Field(None, ge=-90, le=90)
     long: float | None = Field(None, ge=-180, le=180)
 
@@ -43,10 +45,11 @@ class PropertyIn(BaseModel):
 class PropertyEdit(BaseModel):
     """Any subset of ``PropertyIn``; fields left out stay as they are."""
 
-    street_number: str | None = Field(None, min_length=1, max_length=8)
-    street_name: str | None = Field(None, min_length=2, max_length=80)
-    city: str | None = Field(None, min_length=2, max_length=40)
-    zipcode: str | None = Field(None, pattern=r"^\d{5}$")
+    street_number: str | None = Field(None, min_length=1, max_length=16)
+    street_name: str | None = Field(None, min_length=2, max_length=160)
+    city: str | None = Field(None, min_length=2, max_length=80)
+    state: str | None = Field(None, max_length=40)
+    zipcode: str | None = Field(None, pattern=POSTCODE, min_length=3, max_length=16)
     building_sqft: int | None = Field(None, ge=0, le=10_000_000)
     lot_sqft: int | None = Field(None, ge=0, le=100_000_000)
     year_built: int | None = Field(None, ge=1800, le=2100)
@@ -100,8 +103,10 @@ def get_property(property_id: int, session: Session = Depends(get_session)) -> P
 def create_property(body: PropertyIn, background: BackgroundTasks, session: Session = Depends(get_session),
                     actor: str = Depends(console_actor)) -> PropertyDetail:
     """Adds a property. The next matching run can file documents to it; search picks it up straight away."""
-    highest = session.scalar(select(func.max(Property.pin)).where(Property.pin >= str(NEW_PIN_BASE)))
-    pin = str(int(highest) + 1 if highest else NEW_PIN_BASE + 1)
+    # An imported list can use any identifier, so only ten-digit ones in our own range count towards the next.
+    ours = [int(p) for p in session.scalars(select(Property.pin).where(Property.pin.like("9" + "_" * 9)))
+            if p.isdigit()]
+    pin = str(max(ours, default=NEW_PIN_BASE) + 1)
     code = (body.property_code or f"{body.zipcode}-{pin[-6:]}").strip().upper()
     if session.scalar(select(Property.id).where(Property.property_code == code)):
         raise HTTPException(409, f"property code {code} is already used")

@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     # Demo corpus. None means the 200-row CC0 sample bundled with the engine.
     KC_DATA_PATH: Path | None = None
     SEED: int = 42
+    # Your own data instead of the demo: set DEMO_DATA=false and point MASTER_LIST_PATH at a CSV of properties.
+    DEMO_DATA: bool = True
+    MASTER_LIST_PATH: Path | None = None
     PROPERTY_COUNT: int = 200
 
     # Matching and routing policy
@@ -46,6 +49,8 @@ class Settings(BaseSettings):
     # Engine worker
     ENGINE_POLL_SECONDS: float = 2.0
     ENGINE_HEARTBEAT_STALE_SECONDS: int = 30
+    JOB_LEASE_SECONDS: int = 90  # a worker silent for this long is presumed dead and its work handed over
+    JOB_PART_SIZE: int = 250  # documents per part: large enough to be cheap to claim, small enough to share
     SYNC_INTERVAL_SECONDS: int = 0  # 0 = no scheduled sync
 
     # Connectors MCP server. Empty URL = the engine reads mounted folders directly.

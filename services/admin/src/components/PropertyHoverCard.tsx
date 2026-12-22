@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
-import { formatNumber } from '@propdocs/shared/lib/format'
+import { formatKnown, formatPlace, formatYear } from '@propdocs/shared/lib/format'
 import { photoFor } from '@propdocs/shared/lib/photos'
 import { Skeleton } from '@propdocs/shared/ui/Feedback'
 
@@ -30,10 +30,10 @@ function Card({ id, withLink }: { id: number; withLink: boolean }) {
         {!p ? <Skeleton className="h-10" /> : (
           <>
             <p className="text-sm font-medium text-ink">{p.street_number} {p.street_name}</p>
-            <p className="text-xs text-muted">{p.city}, WA {p.zipcode} · <span className="font-mono">{p.property_code}</span></p>
+            <p className="text-xs text-muted">{formatPlace(p)} · <span className="font-mono">{p.property_code}</span></p>
             <dl className="mt-2 grid grid-cols-3 gap-2 text-xs">
-              <div><dt className="text-subtle">Building</dt><dd className="text-ink-2 tabular">{formatNumber(p.building_sqft)} sf</dd></div>
-              <div><dt className="text-subtle">Built</dt><dd className="text-ink-2 tabular">{p.year_built}</dd></div>
+              <div><dt className="text-subtle">Building</dt><dd className="text-ink-2 tabular">{formatKnown(p.building_sqft, ' sf')}</dd></div>
+              <div><dt className="text-subtle">Built</dt><dd className="text-ink-2 tabular">{formatYear(p.year_built)}</dd></div>
               <div><dt className="text-subtle">Condition</dt><dd className="text-ink-2">{CONDITIONS[p.condition - 1] ?? p.condition}</dd></div>
             </dl>
             {p.is_listed === false && <p className="mt-2 text-xs text-warn">Hidden from the website</p>}

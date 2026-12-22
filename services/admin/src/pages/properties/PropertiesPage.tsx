@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import type { PropertyFilters, PropertySort, PropertyState } from '@propdocs/shared/api/types'
-import { cx, formatNumber } from '@propdocs/shared/lib/format'
+import { cx, formatKnown, formatYear } from '@propdocs/shared/lib/format'
 import { Badge } from '@propdocs/shared/ui/Badge'
 import { Button } from '@propdocs/shared/ui/Button'
 import { Card } from '@propdocs/shared/ui/Card'
@@ -142,7 +142,7 @@ export function PropertiesPage() {
                   <span className="min-w-0">
                     <span className="block truncate font-medium text-ink">{p.street_number} {p.street_name}</span>
                     <span className="block truncate text-xs text-muted">
-                      {p.city} {p.zipcode} · {formatNumber(p.building_sqft)} sq ft · built {p.year_built} · <span className="font-mono">{p.property_code}</span>
+                      {p.city} {p.zipcode} · {formatKnown(p.building_sqft, ' sq ft')} · built {formatYear(p.year_built)} · <span className="font-mono">{p.property_code}</span>
                     </span>
                   </span>
                   <span className="hidden items-center gap-1 md:flex">

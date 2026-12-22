@@ -12,6 +12,7 @@ class PropertyOut(Orm):
     street_number: str
     street_name: str
     city: str
+    state: str | None = None
     zipcode: str
     building_sqft: int
     lot_sqft: int

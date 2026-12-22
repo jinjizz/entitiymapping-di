@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 
 import type { Property } from '@propdocs/shared/api/types'
+import { formatPlace } from '@propdocs/shared/lib/format'
 import { Badge } from '@propdocs/shared/ui/Badge'
 import { Button, IconButton } from '@propdocs/shared/ui/Button'
 import { ErrorState, Skeleton, Spinner } from '@propdocs/shared/ui/Feedback'
@@ -82,7 +83,7 @@ function Header({ property, onClose }: { property?: Property; onClose: () => voi
       <div className="min-w-0 flex-1">
         <h2 className="truncate text-lg font-medium text-ink">{property ? `${property.street_number} ${property.street_name}` : 'Add a property'}</h2>
         <p className="mt-0.5 text-sm text-muted">
-          {property ? <>{property.city}, WA {property.zipcode} · <span className="font-mono text-xs">{property.property_code}</span></>
+          {property ? <>{formatPlace(property)} · <span className="font-mono text-xs">{property.property_code}</span></>
             : 'It can take documents straight away and appears on the website if you leave it shown.'}
         </p>
         {property && (

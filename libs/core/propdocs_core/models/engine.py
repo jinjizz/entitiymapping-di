@@ -20,6 +20,16 @@ class EngineHeartbeat(Base):
     jobs_completed: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class SchemaMigration(Base):
+    """Which numbered schema steps this database has had (see ``propdocs_core.migrations``)."""
+
+    __tablename__ = "SCHEMA_MIGRATIONS"
+
+    version: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    applied_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class MatchModel(Base):
     """Model registry: every trained matching model, its parameters and its held-out evaluation.
 

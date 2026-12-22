@@ -62,15 +62,17 @@ def test_engine_claims_each_job_once_and_heartbeats(client: TestClient) -> None:
     from propdocs_core.db import session_scope
     from propdocs_core.jobs import enqueue_job
     from propdocs_core.models import EngineHeartbeat, Job
+    from propdocs_engine import queue
     from propdocs_engine.worker import EngineWorker
 
     job_id = enqueue_job(JobKind.RESOLVE)
     worker = EngineWorker()
-    while (claimed := worker.claim()) and claimed[0] != job_id:
+    while (claimed := queue.claim_job(worker.worker_id)) and claimed[0].id != job_id:
         pass  # drain jobs queued by earlier tests
-    assert claimed == (job_id, JobKind.RESOLVE)
-    assert worker.claim() is None
-    worker.heartbeat(job_id)
+    assert claimed == (queue.Claim(job_id, attempt=1), JobKind.RESOLVE)
+    assert queue.claim_job(worker.worker_id) is None
+    worker.current_job = job_id
+    worker.heartbeat()
     with session_scope() as session:
         assert session.get(Job, job_id).status == JobStatus.RUNNING
         assert session.get(EngineHeartbeat, worker.worker_id).current_job_id == job_id

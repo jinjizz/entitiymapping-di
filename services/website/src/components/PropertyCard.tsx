@@ -2,7 +2,7 @@ import { ArrowUpRight, CalendarDays, FileText, LandPlot, MapPin, Warehouse } fro
 import { Link } from 'react-router-dom'
 
 import type { ListingCard } from '@propdocs/shared/api/types'
-import { formatNumber } from '@propdocs/shared/lib/format'
+import { formatKnown, formatPlace, formatYear } from '@propdocs/shared/lib/format'
 import { Badge } from '@propdocs/shared/ui/Badge'
 import { Skeleton } from '@propdocs/shared/ui/Feedback'
 
@@ -37,7 +37,7 @@ export function PropertyCard({ listing }: { listing: ListingCard }) {
         </div>
         <div className="absolute inset-x-4 bottom-3 flex items-end justify-between gap-3 text-white">
           <div>
-            <p className="text-2xl font-semibold tracking-tight tabular">{formatNumber(listing.building_sqft)} SF</p>
+            <p className="text-2xl font-semibold tracking-tight tabular">{formatKnown(listing.building_sqft, " SF")}</p>
             <p className="text-xs text-white/75">Industrial building</p>
           </div>
           <span className="flex size-9 translate-y-1 items-center justify-center rounded-full bg-surface text-ink opacity-0 shadow-card transition duration-300 group-hover:translate-y-0 group-hover:opacity-100">
@@ -51,20 +51,20 @@ export function PropertyCard({ listing }: { listing: ListingCard }) {
         </h3>
         <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
           <MapPin className="size-3.5 text-copper" aria-hidden />
-          {listing.city}, WA {listing.zipcode}
+          {formatPlace(listing)}
         </p>
         <dl className="mt-5 grid grid-cols-3 gap-3 border-t border-line pt-4 text-sm">
           <div>
             <dt className="flex items-center gap-1 text-xs text-muted"><Warehouse className="size-3" aria-hidden /> Building</dt>
-            <dd className="mt-0.5 font-semibold text-ink tabular">{formatNumber(listing.building_sqft)}</dd>
+            <dd className="mt-0.5 font-semibold text-ink tabular">{formatKnown(listing.building_sqft)}</dd>
           </div>
           <div>
             <dt className="flex items-center gap-1 text-xs text-muted"><LandPlot className="size-3" aria-hidden /> Lot</dt>
-            <dd className="mt-0.5 font-semibold text-ink tabular">{formatNumber(listing.lot_sqft)}</dd>
+            <dd className="mt-0.5 font-semibold text-ink tabular">{formatKnown(listing.lot_sqft)}</dd>
           </div>
           <div>
             <dt className="flex items-center gap-1 text-xs text-muted"><CalendarDays className="size-3" aria-hidden /> Built</dt>
-            <dd className="mt-0.5 font-semibold text-ink tabular">{listing.year_built}</dd>
+            <dd className="mt-0.5 font-semibold text-ink tabular">{formatYear(listing.year_built)}</dd>
           </div>
         </dl>
         <p className="mt-auto flex items-center gap-1.5 pt-4 font-mono text-xs text-subtle">

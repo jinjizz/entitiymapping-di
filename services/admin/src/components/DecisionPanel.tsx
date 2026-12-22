@@ -176,6 +176,11 @@ export function DecisionPanel({ detail, onDecided }: { detail: DocumentDetail; o
           <h4 className="eyebrow text-muted">Extracted text</h4>
           <ChevronDown className={cx('size-4 text-subtle transition-transform', showText && 'rotate-180')} aria-hidden />
         </button>
+        {detail.ocr_confidence != null && (
+          <p className={cx('mt-2 text-xs', detail.ocr_confidence < 80 ? 'text-warn' : 'text-muted')}>
+            Read from a scan. The reader was {Math.round(detail.ocr_confidence)}% sure of the words.
+          </p>
+        )}
         {showText && (
           <pre className="mt-3 max-h-64 overflow-y-auto rounded-lg bg-canvas p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-ink-2">
             {detail.text_excerpt || '(no text layer)'}

@@ -17,7 +17,9 @@ function verdict(model: MatcherModel): string {
   const auto = formatPercent(model.holdout.recall)
   const right = formatPercent(model.holdout.precision, 1)
   const base = model.baseline ? ` The matcher before it managed ${formatPercent(model.baseline.recall)}.` : ''
-  return `On documents it had never seen, it matched ${auto} without a person and was right ${right} of the time.${base}`
+  const floor = model.holdout.precision_at_least
+  const proven = floor ? ` With ${model.holdout.accepted} documents checked, that proves at least ${formatPercent(floor, 1)}.` : ''
+  return `On documents it had never seen, it matched ${auto} without a person and was right ${right} of the time.${proven}${base}`
 }
 
 export function MatcherCard() {

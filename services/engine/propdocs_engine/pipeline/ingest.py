@@ -104,10 +104,26 @@ def archive_backfill(session: Session) -> int:
     return written
 
 
+def _copy_reading(session: Session, doc: Document) -> bool:
+    """Reuse the text of a byte-identical document already read, so a copied scan is not put through OCR twice."""
+    twin = session.scalar(select(Document).where(
+        Document.sha256 == doc.sha256, Document.id != doc.id, Document.text_excerpt != "",
+        Document.status.not_in((DocStatus.NEW, DocStatus.ERROR))).limit(1))
+    if twin is None:
+        return False
+    doc.page_count, doc.text_excerpt, doc.ocr_confidence = twin.page_count, twin.text_excerpt, twin.ocr_confidence
+    doc.doc_type = classify_doc_type(doc.file_name, twin.text_excerpt)
+    doc.status, doc.error_code = DocStatus.EXTRACTED, None
+    return True
+
+
 def _extract(session: Session, doc: Document, path: Path) -> bool:
     """Read one file into its row. Returns False when the file itself is unreadable."""
+    if _copy_reading(session, doc):
+        return True
     result = extract_pdf(path)
     doc.page_count = result.page_count
+    doc.ocr_confidence = result.ocr_confidence
     doc.text_excerpt = result.text[: SETTINGS.TEXT_EXCERPT_CHARS]
     doc.doc_type = classify_doc_type(doc.file_name, result.text)
     if result.ok or result.error_code == ERROR_NO_TEXT_LAYER:

@@ -32,6 +32,8 @@ const f = (c: Candidate) => c.features as {
   address_role?: 'SUBJECT' | 'UNLABELLED' | 'OTHER_PARTY' | null
   subject_elsewhere?: boolean
   subjects_named?: number
+  also_mentions?: number
+  address_role_from?: 'LABEL' | 'MODEL' | null
   zip?: string
   alias?: boolean
   duplicate?: boolean
@@ -78,6 +80,12 @@ export function evidenceLines(candidate: Candidate, others: Candidate[]): Line[]
   }
   if (features.subject_elsewhere) lines.push({ text: 'The document names a different property as its subject.', tone: 'bad' })
   if (features.subjects_named) lines.push({ text: `The document covers ${features.subjects_named} of your properties; attach it to each one it belongs to.`, tone: 'warn' })
+  if (features.also_mentions && !features.subjects_named && !features.subject_elsewhere) {
+    lines.push({ text: 'Another of your properties is mentioned too, and nothing in the document says why.', tone: 'warn' })
+  }
+  if (features.address_role === 'SUBJECT' && features.address_role_from === 'MODEL') {
+    lines.push({ text: 'The wording around the address reads like the property the document is about.', tone: 'ok' })
+  }
   if (features.duplicate) lines.push({ text: 'An identical copy of this file was already approved for this property.', tone: 'ok' })
   if (features.alias) lines.push({ text: 'A reviewer matched a file like this to this property before.', tone: 'ok' })
   if (features.code === 'CODE_EXACT') {

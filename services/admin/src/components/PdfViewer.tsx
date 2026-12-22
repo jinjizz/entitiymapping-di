@@ -7,7 +7,7 @@ import { adminFileUrl } from '../api/hooks'
 import { SourceLogo } from './SourceLogo'
 
 const ERROR_HELP: Record<string, string> = {
-  NO_TEXT_LAYER: 'Scanned image with no text layer. Matching used the file name and folder only; OCR is the planned fix.',
+  NO_TEXT_LAYER: 'A scan too poor to read. Matching used the file name and folder only, so a person decides.',
   FILE_MISSING: 'The file is no longer in its source location.',
 }
 

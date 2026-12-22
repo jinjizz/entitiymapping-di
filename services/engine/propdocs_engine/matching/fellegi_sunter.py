@@ -29,6 +29,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field
 
 from propdocs_core.constants import CodeHitKind
+from propdocs_engine.matching.role_model import RoleModel, fingerprint
 
 # Floors keep log-ratios finite when a level never occurs in one class of the training data.
 PROBABILITY_FLOOR = 1e-4
@@ -99,11 +100,12 @@ class FellegiSunterModel:
     m: dict[str, list[float]]
     u: dict[str, list[float]]
     trained_on: dict = field(default_factory=dict)
+    roles: RoleModel | None = None  # learned reading of whose address it is; optional
 
     @property
     def version(self) -> str:
         """Stable content hash: the same parameters always give the same version string."""
-        payload = json.dumps({"prior": self.prior, "m": self.m, "u": self.u}, sort_keys=True)
+        payload = json.dumps({"prior": self.prior, "m": self.m, "u": self.u}, sort_keys=True) + fingerprint(self.roles)
         return "fs-" + hashlib.sha256(payload.encode("utf-8")).hexdigest()[:10]
 
     def to_json(self) -> dict:
@@ -113,7 +115,8 @@ class FellegiSunterModel:
     @classmethod
     def from_json(cls, data: dict) -> "FellegiSunterModel":
         """Inverse of ``to_json``."""
-        return cls(prior=data["prior"], m=data["m"], u=data["u"], trained_on=data.get("trained_on", {}))
+        return cls(prior=data["prior"], m=data["m"], u=data["u"], trained_on=data.get("trained_on", {}),
+                   roles=RoleModel.from_json(data.get("roles")))
 
     def level_weight(self, comparison: str, level: int) -> float:
         """log2(m/u) for one level, in bits; 0 for a null level."""

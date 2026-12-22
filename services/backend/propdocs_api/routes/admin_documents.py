@@ -90,7 +90,7 @@ def _detail(session: Session, document_id: int) -> DocumentDetail:
     engine_decision = next((a for a in reversed(audit) if a.model_version), None)
     return DocumentDetail(
         document=to_row(doc, source.name, top_code, top_reason), rel_path=doc.rel_path, page_count=doc.page_count,
-        text_excerpt=doc.text_excerpt[:TEXT_VIEW_CHARS], candidates=candidates,
+        text_excerpt=doc.text_excerpt[:TEXT_VIEW_CHARS], ocr_confidence=doc.ocr_confidence, candidates=candidates,
         assignment=AssignmentOut.model_validate(assignment) if assignment else None,
         audit=[AuditOut.model_validate(a) for a in audit],
         lineage=Lineage(source=source.name, source_kind=source.kind, sha256=doc.sha256,

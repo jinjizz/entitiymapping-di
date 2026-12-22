@@ -5,7 +5,7 @@ the same evidence; only the weighting differs. That keeps a comparison between t
 """
 
 from propdocs_engine.matching.fellegi_sunter import FellegiSunterModel
-from propdocs_engine.matching.scorer import Candidate, DocumentInput, Scorer
+from propdocs_engine.matching.scorer import Candidate, DocumentInput, Scorer, rank
 
 REASON_SIGNALS = 3
 REASON_MAX_CHARS = 200
@@ -21,9 +21,7 @@ class ProbabilisticScorer:
 
     def score(self, doc: DocumentInput, top_k: int) -> list[Candidate]:
         """The top_k candidates by match probability, each carrying its match-weight breakdown."""
-        scored = [self._rescore(c) for c in self.base.candidates(doc)]
-        scored.sort(key=lambda c: c.score, reverse=True)
-        return scored[:top_k]
+        return rank([self._rescore(c) for c in self.base.candidates(doc, roles=self.model.roles)], top_k)
 
     def _rescore(self, candidate: Candidate) -> Candidate:
         probability, breakdown = self.model.explain(candidate.features)

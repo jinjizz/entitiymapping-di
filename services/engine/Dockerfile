@@ -4,6 +4,10 @@
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+# Reads scanned pages. More languages: --build-arg OCR_PACKAGES="tesseract-ocr tesseract-ocr-hin tesseract-ocr-mar",
+# then PDR_OCR_LANGUAGES=eng+hin+mar.
+ARG OCR_PACKAGES="tesseract-ocr"
+RUN apt-get update && apt-get install -y --no-install-recommends ${OCR_PACKAGES} && rm -rf /var/lib/apt/lists/*
 RUN useradd --uid 10001 --create-home propdocs
 WORKDIR /srv
 

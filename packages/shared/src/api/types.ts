@@ -123,6 +123,7 @@ export interface DocumentDetail {
   rel_path: string
   page_count: number
   text_excerpt: string
+  ocr_confidence?: number | null
   candidates: Candidate[]
   assignment: Assignment | null
   audit: AuditEntry[]

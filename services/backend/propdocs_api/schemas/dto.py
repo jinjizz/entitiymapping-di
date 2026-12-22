@@ -108,6 +108,7 @@ class DocumentDetail(BaseModel):
     rel_path: str
     page_count: int
     text_excerpt: str
+    ocr_confidence: float | None = None
     candidates: list[CandidateOut]
     assignment: AssignmentOut | None
     audit: list[AuditOut]

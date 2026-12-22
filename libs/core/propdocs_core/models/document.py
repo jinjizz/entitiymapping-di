@@ -40,6 +40,7 @@ class Document(Base):
     page_count: Mapped[int] = mapped_column(Integer, default=0)
     doc_type: Mapped[str] = mapped_column(String(24), default=DocType.UNKNOWN, index=True)
     text_excerpt: Mapped[str] = mapped_column(Text, default="")
+    ocr_confidence: Mapped[float | None] = mapped_column(nullable=True)  # 0..100 when read from a scan
     status: Mapped[str] = mapped_column(String(20), default=DocStatus.NEW, index=True)
     error_code: Mapped[str | None] = mapped_column(String(80), nullable=True)
     top_score: Mapped[float | None] = mapped_column(nullable=True, index=True)

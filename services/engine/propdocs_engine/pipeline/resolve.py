@@ -74,6 +74,15 @@ def _inherit_verified(candidates: list[Candidate], property_id: int) -> list[Can
     return [inherited, *[c for c in candidates if c.property_id != property_id]][: SETTINGS.TOP_K_CANDIDATES]
 
 
+def hard_to_read(doc: Document) -> str | None:
+    """Why the text itself is not good enough to act on without a person, or None."""
+    if doc.error_code == ERROR_NO_TEXT_LAYER:
+        return "scan with no readable text: only the file name points here"
+    if doc.ocr_confidence is not None and doc.ocr_confidence < SETTINGS.OCR_MIN_CONFIDENCE:
+        return f"scan was hard to read ({doc.ocr_confidence:.0f}% confidence)"
+    return None
+
+
 def _store_candidates(session: Session, doc: Document, scorer: Scorer | ProbabilisticScorer,
                       verified: dict[str, int], policy: str) -> None:
     previous_status = doc.status
@@ -86,8 +95,8 @@ def _store_candidates(session: Session, doc: Document, scorer: Scorer | Probabil
         session.add(MatchCandidate(document_id=doc.id, property_id=cand.property_id, rank=rank,
                                    score=cand.score, reason=cand.reason, features=cand.features))
     decision = route(candidates, scorer.auto_threshold)
-    if doc.error_code == ERROR_NO_TEXT_LAYER and decision.status == DocStatus.AUTO_ACCEPTED:
-        decision = RouteDecision(DocStatus.NEEDS_REVIEW, "no text layer: filename evidence only, OCR pending")
+    if decision.status == DocStatus.AUTO_ACCEPTED and (doubt := hard_to_read(doc)):
+        decision = RouteDecision(DocStatus.NEEDS_REVIEW, doubt)
     top = candidates[0] if candidates else None
     doc.top_score = top.score if top else None
     if previous_status == decision.status and previous_status != DocStatus.EXTRACTED:

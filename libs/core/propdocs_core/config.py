@@ -39,6 +39,13 @@ class Settings(BaseSettings):
     MAX_PDF_PAGES: int = 20
     TEXT_EXCERPT_CHARS: int = 60_000  # matching reads all of it; a lease can name its premises pages in
 
+    # Reading scans (Tesseract). Languages are Tesseract codes joined by "+", for example eng+hin+mar.
+    OCR_ENABLED: bool = True
+    OCR_LANGUAGES: str = "eng"
+    OCR_DPI: int = 300
+    OCR_MAX_PAGES: int = 10
+    OCR_MIN_CONFIDENCE: float = 80.0  # a scan read with less certainty than this always goes to a person
+
     # API
     DEFAULT_PAGE_SIZE: int = 50
     MAX_PAGE_SIZE: int = 200

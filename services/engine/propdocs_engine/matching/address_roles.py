@@ -25,16 +25,20 @@ _SUBJECT = rf"""
   | {_PLACE}\s+(?:is\s+|are\s+)?(?:commonly\s+)?(?:located|known|situated|described)\s+(?:at|as|in|on)
   | {_PLACE}\s+at\b
 """
-_OTHER = r"""
-    landlord | lessor | tenant | lessee | sub-?lessee | guarantor | borrower | lender | mortgagee
-  | (?:building\s+|property\s+)?owner | seller | buyer | purchaser | vendor
-  | (?:property|asset|building)\s+manage(?:r|ment) | managing\s+agent | managed\s+by
+_PARTY = r"""(?:landlord|lessor|tenant|lessee|sub-?lessee|guarantor|borrower|lender|mortgagee
+  |(?:building\s+|property\s+)?owner|seller|buyer|purchaser|vendor
+  |(?:property|asset|building)\s+manage(?:r|ment)|managing\s+agent)"""
+# A party's name alone explains nothing: "Tenant takes possession of 88 Commerce Way" is about the building. It counts
+# only when the words tie the address to the party: a label, a possessive, or "Landlord, at ...".
+_OTHER = rf"""
+    {_PARTY}(?:\s*[:,(]|['\u2019]s\b|\s+(?:at|of|c/o)\b) | managed\s+by
   | (?:mailing|billing|remittance|correspondence|notice|return|registered|corporate)\s+address
   | (?:principal|registered|corporate|head|main)\s+(?:place\s+of\s+business|office)s? | headquarters
   | notices?\s+(?:to|shall|must|under|address) | with\s+(?:a\s+)?cop(?:y|ies)\s+to | remit(?:tance)?\s+to | c/o
   | compar(?:able|ison)s? | comps?\s*: | adjacent\s+to | neighbou?ring | see\s+also
 """
 _CUE = re.compile(rf"\b(?:(?P<other>{_OTHER})|(?P<subject>{_SUBJECT}))", re.IGNORECASE | re.VERBOSE)
+_POSSESSED = re.compile(rf"\b{_PARTY}['\u2019]s(?:\s+\w+)?\s*$", re.IGNORECASE | re.VERBOSE)
 # A blank line, or a new "Label:" line, starts something else.
 _SPAN_END = re.compile(r"\n\s*\n|\n(?=[ \t]*[A-Z][\w &/.'-]{1,32}:)")
 
@@ -48,6 +52,15 @@ class RoleText:
     other: str
 
 
+def _end_of_subject(text: str, start: int, end: int) -> int:
+    """A subject label covers its own line, or the next one when the address starts there. The following line may
+    already be about something else ("Recent deals nearby include ...")."""
+    line_end = text.find("\n", start, end)
+    while line_end != -1 and not any(ch.isdigit() for ch in text[start:line_end]):
+        line_end = text.find("\n", line_end + 1, end)
+    return end if line_end == -1 else line_end
+
+
 def split_by_role(text: str) -> RoleText:
     """Split document text by whose details each part gives. Overlapping cues: the latest one wins."""
     text = text.replace("\r\n", "\n").replace("\r", "\n")
@@ -59,8 +72,13 @@ def split_by_role(text: str) -> RoleText:
         limit = min(start + MAX_SPAN_CHARS, cues[i + 1].start() if i + 1 < len(cues) else len(text))
         boundary = _SPAN_END.search(text, cue.end(), limit)
         end = boundary.start() if boundary else limit
+        whose = cue.lastgroup
+        if whose == "subject" and _POSSESSED.search(text, max(0, start - 60), start):
+            whose = "other"  # "the Landlord's building located at ..." is the landlord's
+        if whose == "subject":
+            end = _end_of_subject(text, cue.end(), end)
         evidence.append(text[cursor:start])
-        if cue.lastgroup == "other":
+        if whose == "other":
             other.append(text[start:end])
             evidence.append("\n")
         else:

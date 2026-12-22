@@ -24,6 +24,7 @@ export interface HoldoutPoint {
   threshold: number
   accepted: number
   precision: number
+  precision_at_least?: number // 95% confidence, given how few documents were checked
   recall: number
 }
 

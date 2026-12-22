@@ -3,6 +3,7 @@ saved as .pdf, files with no extension, and the same file copied into a second s
 
 import shutil
 from pathlib import Path
+from random import Random
 
 from propdocs_core.constants import DocType
 from propdocs_engine.seed.messify import pick_pattern
@@ -11,10 +12,12 @@ from propdocs_engine.seed.pdf_writer import (
     write_corrupt_pdf,
     write_image_only_pdf,
     write_pdf,
+    write_scanned_pdf,
     write_truncated_pdf,
 )
 
 IMAGE_ONLY_SCANS = 14
+ILLEGIBLE_EVERY = 4  # one scan in four cannot be read even by OCR
 TRUNCATED_UPLOADS = 10
 HTML_ERROR_PAGES = 5
 EXTENSIONLESS = 5
@@ -33,7 +36,13 @@ def add_unreadable(builder) -> None:  # noqa: ANN001  (CorpusBuilder; avoids a c
         doc_type = SCAN_TYPES[i % len(SCAN_TYPES)]
         name = pick_pattern(rng, doc_type, with_code=True).format(code=p.property_code, zip=p.zipcode, label="")
         rel = builder.place(SHAREPOINT_DIR, name, None, force_folder="2023 scans")
-        write_image_only_pdf(builder.root / SHAREPOINT_DIR / rel)
+        target = builder.root / SHAREPOINT_DIR / rel
+        if i % ILLEGIBLE_EVERY == ILLEGIBLE_EVERY - 1:
+            write_image_only_pdf(target)
+        else:
+            write_scanned_pdf(target, TITLES[doc_type], [
+                f"Property: {p.street_number} {p.street_name}, {p.city}, WA {p.zipcode}",
+                f"Property Code: {p.property_code}", "Signed copy, scanned for the file."], Random(f"{pid}-{i}"))
         builder.truth.append(TruthRow(SHAREPOINT_DIR, rel.as_posix(), pid, "IMAGE_ONLY_SCAN", doc_type.value))
     for i in range(TRUNCATED_UPLOADS):
         pid = rng.choice(builder.pool)

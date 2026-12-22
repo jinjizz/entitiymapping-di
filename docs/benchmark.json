@@ -1,0 +1,472 @@
+{
+  "documents": 3800,
+  "families": 19,
+  "properties": 1500,
+  "rules": {
+    "known": {
+      "filed_right": 351,
+      "filed_wrong": 0,
+      "to_a_person": 3449,
+      "precision": 1.0,
+      "precision_at_least": 0.9915,
+      "automation": 0.1462,
+      "by_family": {
+        "code_and_address": {
+          "right": 200,
+          "wrong": 0,
+          "person": 0
+        },
+        "address_only": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "misspelt_address": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "mistyped_code": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "poor_scan": {
+          "right": 151,
+          "wrong": 0,
+          "person": 49
+        },
+        "address_on_a_late_page": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "address_in_the_file_name": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "heading_address": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "landlord_and_premises": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "tenant_and_premises": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "comparable_quoted": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "wrong_folder": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "only_the_landlord": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "letterhead": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "wrong_folder_no_address": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "not_our_building": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "several_buildings": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "rent_roll": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "unrelated": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        }
+      }
+    },
+    "blind": {
+      "filed_right": 368,
+      "filed_wrong": 0,
+      "to_a_person": 3432,
+      "precision": 1.0,
+      "precision_at_least": 0.9919,
+      "automation": 0.1533,
+      "by_family": {
+        "code_and_address": {
+          "right": 200,
+          "wrong": 0,
+          "person": 0
+        },
+        "address_only": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "misspelt_address": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "mistyped_code": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "poor_scan": {
+          "right": 168,
+          "wrong": 0,
+          "person": 32
+        },
+        "address_on_a_late_page": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "address_in_the_file_name": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "heading_address": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "landlord_and_premises": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "tenant_and_premises": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "comparable_quoted": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "wrong_folder": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "only_the_landlord": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "letterhead": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "wrong_folder_no_address": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "not_our_building": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "several_buildings": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "rent_roll": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "unrelated": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        }
+      }
+    }
+  },
+  "learned": {
+    "known": {
+      "filed_right": 1417,
+      "filed_wrong": 0,
+      "to_a_person": 2383,
+      "precision": 1.0,
+      "precision_at_least": 0.9979,
+      "automation": 0.5904,
+      "by_family": {
+        "code_and_address": {
+          "right": 200,
+          "wrong": 0,
+          "person": 0
+        },
+        "address_only": {
+          "right": 129,
+          "wrong": 0,
+          "person": 71
+        },
+        "misspelt_address": {
+          "right": 145,
+          "wrong": 0,
+          "person": 55
+        },
+        "mistyped_code": {
+          "right": 167,
+          "wrong": 0,
+          "person": 33
+        },
+        "poor_scan": {
+          "right": 199,
+          "wrong": 0,
+          "person": 1
+        },
+        "address_on_a_late_page": {
+          "right": 45,
+          "wrong": 0,
+          "person": 155
+        },
+        "address_in_the_file_name": {
+          "right": 200,
+          "wrong": 0,
+          "person": 0
+        },
+        "heading_address": {
+          "right": 78,
+          "wrong": 0,
+          "person": 122
+        },
+        "landlord_and_premises": {
+          "right": 73,
+          "wrong": 0,
+          "person": 127
+        },
+        "tenant_and_premises": {
+          "right": 24,
+          "wrong": 0,
+          "person": 176
+        },
+        "comparable_quoted": {
+          "right": 16,
+          "wrong": 0,
+          "person": 184
+        },
+        "wrong_folder": {
+          "right": 141,
+          "wrong": 0,
+          "person": 59
+        },
+        "only_the_landlord": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "letterhead": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "wrong_folder_no_address": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "not_our_building": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "several_buildings": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "rent_roll": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "unrelated": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        }
+      }
+    },
+    "blind": {
+      "filed_right": 848,
+      "filed_wrong": 0,
+      "to_a_person": 2952,
+      "precision": 1.0,
+      "precision_at_least": 0.9965,
+      "automation": 0.3533,
+      "by_family": {
+        "code_and_address": {
+          "right": 200,
+          "wrong": 0,
+          "person": 0
+        },
+        "address_only": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "misspelt_address": {
+          "right": 3,
+          "wrong": 0,
+          "person": 197
+        },
+        "mistyped_code": {
+          "right": 178,
+          "wrong": 0,
+          "person": 22
+        },
+        "poor_scan": {
+          "right": 194,
+          "wrong": 0,
+          "person": 6
+        },
+        "address_on_a_late_page": {
+          "right": 29,
+          "wrong": 0,
+          "person": 171
+        },
+        "address_in_the_file_name": {
+          "right": 200,
+          "wrong": 0,
+          "person": 0
+        },
+        "heading_address": {
+          "right": 44,
+          "wrong": 0,
+          "person": 156
+        },
+        "landlord_and_premises": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "tenant_and_premises": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "comparable_quoted": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "wrong_folder": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "only_the_landlord": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "letterhead": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "wrong_folder_no_address": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "not_our_building": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "several_buildings": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "rent_roll": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        },
+        "unrelated": {
+          "right": 0,
+          "wrong": 0,
+          "person": 200
+        }
+      }
+    }
+  },
+  "learning_curve": [
+    {
+      "reviewed_documents": 0,
+      "filed_right": 848,
+      "filed_wrong": 0,
+      "to_a_person": 2952,
+      "precision": 1.0,
+      "precision_at_least": 0.9965,
+      "automation": 0.3533
+    },
+    {
+      "reviewed_documents": 95,
+      "filed_right": 1475,
+      "filed_wrong": 3,
+      "to_a_person": 2322,
+      "precision": 0.998,
+      "precision_at_least": 0.9948,
+      "automation": 0.6146
+    },
+    {
+      "reviewed_documents": 285,
+      "filed_right": 1987,
+      "filed_wrong": 0,
+      "to_a_person": 1813,
+      "precision": 1.0,
+      "precision_at_least": 0.9985,
+      "automation": 0.8279
+    },
+    {
+      "reviewed_documents": 570,
+      "filed_right": 2115,
+      "filed_wrong": 0,
+      "to_a_person": 1685,
+      "precision": 1.0,
+      "precision_at_least": 0.9986,
+      "automation": 0.8812
+    }
+  ],
+  "speed_ms": {
+    "1000": 0.67,
+    "10000": 0.74,
+    "100000": 4.56
+  }
+}

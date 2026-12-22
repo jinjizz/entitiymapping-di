@@ -49,6 +49,11 @@ TUNABLES: tuple[Tunable, ...] = (
             "int", 1, 200, 1),
     Tunable("TEXT_EXCERPT_CHARS", "Reading documents", "Characters kept per document",
             "Text kept for matching and for the reviewer's text view.", "int", 4000, 200000, 1000),
+    Tunable("OCR_MIN_CONFIDENCE", "Reading documents", "File scans automatically above",
+            "How sure the scan reader must be of its words (0 to 100). Below this a scan is matched as a suggestion "
+            "and a person decides.", "float", 0, 100, 1),
+    Tunable("OCR_MAX_PAGES", "Reading documents", "Scanned pages read per document",
+            "Reading a scanned page takes about a second.", "int", 1, 100, 1),
     Tunable("SYNC_INTERVAL_SECONDS", "Pipeline", "Check sources every (seconds)",
             "How often new and changed files are picked up. With Airflow scheduling, this is the cadence the "
             "freshness check expects.", "int", 0, 86400, 60),

@@ -4,6 +4,7 @@ A fixed ~20% of documents, chosen by a hash of their path, is held out: never us
 threshold, only to report how a choice performs on documents it has not seen."""
 
 import csv
+import math
 import zlib
 from pathlib import Path
 
@@ -40,6 +41,26 @@ def threshold_curve(predictions: list[tuple[float, bool]]) -> list[dict]:
             "recall": round(tp / linkable, 4) if linkable else 0.0,
         })
     return curve
+
+
+def precision_lower_bound(correct: int, accepted: int, confidence: float = 0.95) -> float:
+    """How bad precision could really be, given this few documents (one-sided Clopper-Pearson bound).
+
+    59 right out of 59 looks like 100%, but it only shows, with 95% confidence, that precision is above 95%.
+    Three hundred without a mistake are needed to claim 99%."""
+    if accepted <= 0 or correct <= 0:
+        return 0.0
+
+    def chance_of_at_least(p: float) -> float:
+        log_p, log_q = math.log(p), math.log1p(-p)
+        return math.fsum(math.exp(math.lgamma(accepted + 1) - math.lgamma(k + 1) - math.lgamma(accepted - k + 1)
+                                  + k * log_p + (accepted - k) * log_q) for k in range(correct, accepted + 1))
+
+    low, high = 1e-9, 1 - 1e-12
+    for _ in range(60):
+        middle = (low + high) / 2
+        low, high = (middle, high) if chance_of_at_least(middle) < 1 - confidence else (low, middle)
+    return round(low, 4)
 
 
 def recommend_threshold(curve: list[dict], target_precision: float = TARGET_PRECISION) -> float | None:

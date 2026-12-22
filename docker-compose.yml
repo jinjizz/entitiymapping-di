@@ -233,7 +233,7 @@ services:
       context: .
       dockerfile: services/admin/Dockerfile
       args:
-        VITE_WEBSITE_URL: http://localhost:8080
+        VITE_WEBSITE_URL: ${PDR_WEBSITE_PUBLIC_URL:-http://localhost:8080}
     image: propdocs-admin:1.0.0
     ports:
       - "127.0.0.1:8081:80"

@@ -36,6 +36,7 @@ If a column was missed, name it: `--map property_code=AssetRef --map address="Ad
 ```bash
 python scripts/new_env.py https://console.example.com   # writes .env with random secrets
 cp buildings.csv import/buildings.csv
+# in .env, set PDR_WEBSITE_PUBLIC_URL to the public website's address
 docker compose up -d --build
 ```
 

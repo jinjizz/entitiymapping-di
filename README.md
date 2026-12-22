@@ -32,6 +32,7 @@ person in the loop for anything uncertain, and a full audit trail. Then it publi
 - [Repository layout](#repository-layout)
 - [Honest limits](#honest-limits)
 - [Path to production](#path-to-production)
+- [License](#license)
 
 ## The problem
 
@@ -391,3 +392,8 @@ AGENTS.md                    working rules for anyone (person or agent) changing
 - **Catalogue:** the quality checks as DataHub assertions, and Airflow's DataHub plugin for task-level lineage.
 - **Scale:** the engine is a horizontally scalable worker on a Postgres queue, ingest is batched and hash-incremental,
   and search is a projection that can be rebuilt at any time.
+
+## License
+
+Code and documentation are open source under the [Apache License 2.0](LICENSE). Bundled photographs, logos and the
+sample dataset keep their own licences; see [NOTICE](NOTICE).

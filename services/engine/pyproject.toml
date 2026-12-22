@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,6 +7,7 @@ name = "propdocs-engine"
 version = "1.0.0"
 description = "PropDocs entity-resolution engine: ingest, PDF extraction, matching, routing."
 requires-python = ">=3.11"
+license = "Apache-2.0"
 dependencies = [
     "propdocs-core",
     "pandas==3.0.5",

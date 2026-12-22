@@ -1,0 +1,13 @@
+PropDocs Resolver
+Copyright 2026 Jishanahmed AR Shaikh
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party material keeps its own licence and is not covered by the Apache License:
+
+- Website photographs: Wikimedia Commons, mostly CC BY-SA. Authors, sources and licences are listed in
+  services/website/public/images/CREDITS.txt. Keep that file with the images, or replace the images.
+- Product logos: listed in services/admin/public/integrations/CREDITS.txt. Names and logos are trademarks of
+  their owners and are used only to identify the services.
+- Property sample: King County house sales, Kaggle, CC0 1.0
+  (services/engine/propdocs_engine/seed/data/README.md).

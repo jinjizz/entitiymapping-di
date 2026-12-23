@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
 import { Button } from '@propdocs/shared/ui/Button'
@@ -8,31 +9,41 @@ import { useToast } from '@propdocs/shared/ui/Toast'
 
 import { type Tunable, useRuntimeSettings, useSaveRuntimeSettings } from '../../api/matching'
 
+/* Numbers as people think of them: 85 % rather than 0.85, 15 minutes rather than 900. Stored values stay as they are. */
+const SCALE: Record<string, number> = { percent: 100, minutes: 1 / 60 }
+const scaleOf = (t: Tunable) => SCALE[t.unit] ?? 1
+const toShown = (t: Tunable, stored: number) => String(Number((stored * scaleOf(t)).toFixed(4)))
+const toStored = (t: Tunable, shown: string) => Number((Number(shown) / scaleOf(t)).toFixed(6))
+const unitLabel = (t: Tunable) => (t.unit === 'percent' ? '%' : t.unit)
+
 function Field({ tunable, value, onChange, onReset }: {
   tunable: Tunable; value: string; onChange: (v: string) => void; onReset: () => void
 }) {
   return (
-    <div className="grid gap-1.5 py-3 sm:grid-cols-[1fr_8rem] sm:items-start sm:gap-4">
+    <div className="grid gap-2 py-4 sm:grid-cols-[1fr_12rem] sm:items-start sm:gap-6">
       <div>
         <label htmlFor={tunable.key} className="text-sm font-medium text-ink">{tunable.label}</label>
-        <p className="text-xs leading-relaxed text-muted">{tunable.help}</p>
+        <p className="mt-0.5 text-sm leading-5 text-muted">{tunable.help}</p>
         {tunable.overridden && (
-          <button type="button" onClick={onReset} className="mt-1 text-xs text-primary hover:underline">
-            Reset to default ({tunable.default})
+          <button type="button" onClick={onReset} className="mt-1 cursor-pointer text-[13px] font-medium text-primary hover:underline">
+            Back to {toShown(tunable, tunable.default)} {unitLabel(tunable)}
           </button>
         )}
       </div>
+      <div className="flex items-center gap-2">
       <Input
         id={tunable.key}
         type="number"
         inputMode="decimal"
-        min={tunable.minimum}
-        max={tunable.maximum}
-        step={tunable.step}
+        min={toShown(tunable, tunable.minimum)}
+        max={toShown(tunable, tunable.maximum)}
+        step={toShown(tunable, tunable.step)}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="tabular"
+        className="text-right tabular"
       />
+      <span className="w-14 shrink-0 text-sm text-muted">{unitLabel(tunable)}</span>
+      </div>
     </div>
   )
 }
@@ -45,7 +56,7 @@ export function SettingsCard() {
   const [draft, setDraft] = useState<Record<string, string>>({})
 
   useEffect(() => {
-    if (settings.data) setDraft(Object.fromEntries(settings.data.editable.map((t) => [t.key, String(t.value)])))
+    if (settings.data) setDraft(Object.fromEntries(settings.data.editable.map((t) => [t.key, toShown(t, t.value)])))
   }, [settings.data])
 
   const groups = useMemo(() => {
@@ -54,20 +65,31 @@ export function SettingsCard() {
     return [...out.entries()]
   }, [settings.data])
 
-  const changed = settings.data?.editable.filter((t) => draft[t.key] !== undefined && Number(draft[t.key]) !== t.value) ?? []
+  const changed = settings.data?.editable.filter((t) => draft[t.key] !== undefined && draft[t.key].trim() !== '' && toStored(t, draft[t.key]) !== t.value) ?? []
   const submit = (values: Record<string, number | null>) =>
     save.mutate(values, {
-      onSuccess: () => toast.push('ok', 'Settings saved', 'They apply from the next pipeline run. No restart needed.'),
+      onSuccess: () => toast.push('ok', 'Settings saved', 'They apply from the next run.'),
       onError: (error) => toast.push('bad', 'Not saved', error.message),
     })
+
+  const section = (group: string, items: Tunable[], titled: boolean) => (
+    <section key={group} className="mb-2">
+      {titled && <h4 className="mt-6 text-sm font-medium text-ink">{group}</h4>}
+      <div className="divide-y divide-line">
+        {items.map((t) => (
+          <Field key={t.key} tunable={t} value={draft[t.key] ?? ''} onChange={(v) => setDraft((d) => ({ ...d, [t.key]: v }))} onReset={() => submit({ [t.key]: null })} />
+        ))}
+      </div>
+    </section>
+  )
 
   return (
     <Card>
       <CardHeader
-        title="How matching behaves"
-        description="Change these here; every change is recorded in Settings → Change log."
+        title="Settings"
+        description="They apply from the next run. Every change is recorded."
         actions={
-          <Button size="sm" variant="primary" disabled={!changed.length || save.isPending} onClick={() => submit(Object.fromEntries(changed.map((t) => [t.key, Number(draft[t.key])])))}>
+          <Button size="sm" variant="primary" disabled={!changed.length || save.isPending} onClick={() => submit(Object.fromEntries(changed.map((t) => [t.key, toStored(t, draft[t.key])])))}>
             Save {changed.length ? `(${changed.length})` : ''}
           </Button>
         }
@@ -77,18 +99,16 @@ export function SettingsCard() {
           <Skeleton className="h-64" />
         ) : (
           <>
-            {groups.map(([group, items]) => (
-              <section key={group} className="mb-2">
-                <h4 className="eyebrow mt-2 text-muted">{group}</h4>
-                <div className="divide-y divide-line">
-                  {items.map((t) => (
-                    <Field key={t.key} tunable={t} value={draft[t.key] ?? ''} onChange={(v) => setDraft((d) => ({ ...d, [t.key]: v }))} onReset={() => submit({ [t.key]: null })} />
-                  ))}
-                </div>
-              </section>
-            ))}
-            <h4 className="eyebrow mt-4 mb-2 text-muted">Set by your platform team</h4>
+            {/* The first group is what people come here for; the rest rarely needs touching. */}
+            {groups.slice(0, 1).map(([group, items]) => section(group, items, false))}
+            <details className="group mt-2 border-t border-line pt-4">
+              <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-primary">
+                <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden /> More settings
+              </summary>
+            {groups.slice(1).map(([group, items]) => section(group, items, true))}
+            <h4 className="mt-6 mb-2 text-sm font-medium text-ink">Set when PropDocs was installed</h4>
             <DefinitionList items={settings.data.readonly.map((r) => [r.label, <span key={r.key} className="font-mono text-xs break-all">{r.value}</span>])} />
+            </details>
           </>
         )}
       </CardBody>

@@ -86,7 +86,7 @@ export function AccessTab() {
                     <p className="font-medium text-ink">{user.name ?? user.email}</p>
                     <p className="text-xs text-muted">{user.email}</p>
                   </td>
-                  <td className="px-3 py-3"><Badge tone="info">{user.provider === 'ENTRA' ? 'Entra ID' : 'Google'}</Badge></td>
+                  <td className="px-3 py-3"><Badge tone="info">{{ ENTRA: 'Microsoft', GOOGLE: 'Google' }[user.provider as string] ?? 'Demo'}</Badge></td>
                   <td className="px-3 py-3 text-muted">{formatRelative(user.last_sign_in_at)}</td>
                   <td className="px-3 py-3">
                     <Select

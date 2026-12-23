@@ -6,8 +6,8 @@ import { useNavigate } from 'react-router-dom'
 
 import { useToast } from '@propdocs/shared/ui/Toast'
 
-import { useStartJob } from '../api/hooks'
-import { useMe } from '../api/platform'
+import { useRunNow } from '../api/runs'
+import { useAccess } from '../api/access'
 import { visibleSections } from './navigation'
 
 /* Ctrl/⌘ K: jump anywhere, run the common actions (cmdk). Opened from the keyboard or from
@@ -43,9 +43,10 @@ function Row({ icon: Icon, label, onSelect, keywords }: { icon: LucideIcon; labe
 export function CommandPalette() {
   const [open, setOpen] = useState(false)
   const navigate = useNavigate()
-  const startJob = useStartJob()
+  const runNow = useRunNow()
+  const { me, can } = useAccess()
   const toast = useToast()
-  const sections = visibleSections(useMe().data)
+  const sections = visibleSections(me)
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -67,23 +68,28 @@ export function CommandPalette() {
     setOpen(false)
     navigate(to)
   }
+  // Only what this person's role can do: an action that would be refused is not offered.
   const actions: Action[] = [
-    {
-      label: 'Run pipeline now', icon: Play, keywords: 'sync ingest resolve job',
-      run: () => startJob.mutate('PIPELINE', {
-        onSuccess: (job) => toast.push('info', `Pipeline job #${job.id} queued`),
-        onError: (error) => toast.push('bad', 'Could not start pipeline', error.message),
+    ...(can('operations', 'write') ? [{
+      label: 'Run now', icon: Play, keywords: 'sync check new files pipeline',
+      run: () => runNow.mutate('documents', {
+        onSuccess: () => { toast.push('info', 'Run started'); navigate('/jobs') },
+        onError: (error) => toast.push('bad', 'Not started', error.message),
       }),
-    },
-    { label: 'Add a connector', icon: Plug, keywords: 'sharepoint drive mcp box s3 new', run: () => navigate('/connectors?add=1') },
-    { label: 'Connect an MCP client', icon: KeyRound, keywords: 'token claude agent', run: () => navigate('/settings?tab=mcp') },
-    { label: 'Configure single sign-on', icon: ShieldCheck, keywords: 'sso entra google', run: () => navigate('/settings') },
-    { label: 'Open MCP call log', icon: Cable, keywords: 'connectors logs calls', run: () => navigate('/connectors') },
+    }] : []),
+    ...(can('connections', 'write') ? [
+      { label: 'Add a source', icon: Plug, keywords: 'connector sharepoint drive mcp box s3 new', run: () => navigate('/connectors?add=1') },
+      { label: 'See what was read from your sources', icon: Cable, keywords: 'connectors logs calls', run: () => navigate('/connectors?view=log') },
+    ] : []),
+    ...(can('platform', 'write') ? [
+      { label: 'Connect an AI tool', icon: KeyRound, keywords: 'token claude agent mcp key', run: () => navigate('/settings?tab=mcp') },
+      { label: 'Set up company sign-in', icon: ShieldCheck, keywords: 'sso entra google microsoft', run: () => navigate('/settings') },
+    ] : []),
   ]
 
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/20 p-4 pt-[14vh] animate-fade-in" onMouseDown={() => setOpen(false)}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/20 p-3 pt-[8vh] sm:p-4 sm:pt-[14vh] animate-fade-in" onMouseDown={() => setOpen(false)}>
       <Command
         label="Command palette"
         loop
@@ -98,14 +104,14 @@ export function CommandPalette() {
         />
         <Command.List className="max-h-[50vh] overflow-y-auto p-2">
           <Command.Empty className="px-3 py-8 text-center text-sm text-muted">Nothing matches.</Command.Empty>
-          <Command.Group heading="Actions" className="[&_[cmdk-group-heading]]:eyebrow [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-subtle">
+          {actions.length > 0 && <Command.Group heading="Actions" className="[&_[cmdk-group-heading]]:eyebrow [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-subtle">
             {actions.map((action) => (
               <Row key={action.label} icon={action.icon} label={action.label} keywords={action.keywords}
                    onSelect={() => { setOpen(false); action.run() }} />
             ))}
-          </Command.Group>
+          </Command.Group>}
           {sections.map((section) => (
-            <Command.Group key={section.title} heading={section.title}
+            <Command.Group key={section.title} heading={section.title || 'Pages'}
                            className="[&_[cmdk-group-heading]]:eyebrow [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:pb-2 [&_[cmdk-group-heading]]:text-subtle">
               {section.items.map((item) => (
                 <Row key={item.to} icon={item.icon} label={item.label} keywords={item.keywords} onSelect={() => go(item.to)} />

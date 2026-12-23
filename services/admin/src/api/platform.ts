@@ -59,6 +59,7 @@ export interface SessionUser {
 export type Area = 'documents' | 'matching' | 'operations' | 'connections' | 'website' | 'enquiries' | 'platform'
 
 export interface Me {
+  organisation: string
   signed_in: boolean
   sign_in_required: boolean
   user: SessionUser | null
@@ -196,6 +197,7 @@ export interface DemoRole {
 }
 
 export interface AuthProviders {
+  organisation: string
   providers: { id: string; name: string }[]
   sign_in_required: boolean
   demo_roles: DemoRole[]
@@ -326,9 +328,6 @@ export function useTestConnection() {
 
 export const useDiscoverServer = () =>
   useMutation({ mutationFn: (body: { url: string; token: string }) => postJson<Discovery>('/api/admin/connections/discover', body) })
-
-export const useSyncConnections = () =>
-  useMutation({ mutationFn: () => postJson<{ job_id: number }>('/api/admin/connections/sync', {}) })
 
 export const useSitePages = () => useQuery({ queryKey: ['site-pages'], queryFn: () => apiFetch<SitePage[]>('/api/admin/site') })
 

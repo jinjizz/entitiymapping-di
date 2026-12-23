@@ -23,6 +23,6 @@ export function sourceBrand(kind?: string, name = ''): SourceBrand {
 export function SourceLogo({ kind, name, className = 'size-4', fallback = false }:
   { kind?: string; name?: string; className?: string; fallback?: boolean }) {
   const brand = sourceBrand(kind, name)
-  if (brand.logo) return <img src={brand.logo} alt={brand.product} title={brand.product} className={`${className} shrink-0 object-contain`} />
+  if (brand.logo) return <img src={brand.logo} alt={brand.product} title={brand.product} width={16} height={16} className={`${className} shrink-0 object-contain`} />
   return fallback ? <HardDrive className={`${className} shrink-0 text-primary`} aria-label={brand.product} /> : null
 }

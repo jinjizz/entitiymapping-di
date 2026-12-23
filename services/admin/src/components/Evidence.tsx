@@ -129,12 +129,12 @@ export function BandBadge({ band }: { band: Band }) {
 
 export function EvidenceList({ lines }: { lines: Line[] }) {
   return (
-    <ul className="mt-2 space-y-1">
+    <ul className="mt-3 space-y-1.5">
       {lines.map((line) => {
         const Icon = ICON[line.tone]
         return (
-          <li key={line.text} className="flex gap-1.5 text-[12.5px] leading-snug text-ink-2">
-            <Icon className={cx('mt-0.5 size-3.5 shrink-0', ICON_TONE[line.tone])} aria-hidden />
+          <li key={line.text} className="flex gap-2 text-[13px] leading-5 text-ink-2">
+            <Icon className={cx('mt-0.5 size-4 shrink-0', ICON_TONE[line.tone])} aria-hidden />
             {line.text}
           </li>
         )
@@ -148,13 +148,13 @@ export function WhyDetails({ candidate }: { candidate: Candidate }) {
   const [open, setOpen] = useState(false)
   const weights = f(candidate).match_weight
   return (
-    <div className="mt-2">
-      <button type="button" onClick={() => setOpen((v) => !v)} className="flex items-center gap-1 text-[11px] text-subtle hover:text-ink-2">
-        Why this match
+    <div className="relative">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex cursor-pointer items-center gap-1 text-xs text-muted hover:text-ink">
+        Scores
         <ChevronDown className={cx('size-3 transition-transform', open && 'rotate-180')} aria-hidden />
       </button>
       {open && (
-        <div className="mt-1.5 rounded-lg bg-canvas p-2.5 text-[11px] text-ink-2 shadow-card">
+        <div className="absolute right-0 z-20 mt-2 w-80 max-w-[80vw] rounded-xl bg-surface p-3.5 text-xs text-ink-2 shadow-pop">
           <p className="mb-1.5 text-muted">
             Score {candidate.score.toFixed(4)}
             {weights ? ` · ${f(candidate).total_bits?.toFixed(1)} bits of evidence (probabilistic matcher)` : ' (rule matcher)'}
@@ -175,7 +175,7 @@ export function WhyDetails({ candidate }: { candidate: Candidate }) {
               </tbody>
             </table>
           ) : (
-            <p className="font-mono">{candidate.reason}</p>
+            <p className="font-mono break-words">{candidate.reason}</p>
           )}
         </div>
       )}

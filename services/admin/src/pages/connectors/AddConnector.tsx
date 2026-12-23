@@ -30,7 +30,7 @@ export function AddConnector({ onClose, onCreated }: { onClose: () => void; onCr
                 <ArrowLeft className="size-4" />
               </button>
             )}
-            <h2 className="text-[15px] font-medium tracking-[-0.01em] text-ink">{entry ? `Connect ${entry.name}` : 'Add a connector'}</h2>
+            <h2 className="text-[15px] font-medium tracking-[-0.01em] text-ink">{entry ? `Connect ${entry.name}` : 'Add a source'}</h2>
           </div>
           <button type="button" onClick={onClose} className="pressable rounded-full p-1.5 text-muted hover:bg-hover" aria-label="Close">
             <X className="size-5" />
@@ -38,7 +38,7 @@ export function AddConnector({ onClose, onCreated }: { onClose: () => void; onCr
         </div>
 
         {!entry ? (
-          <div className="grid gap-3 p-6 sm:grid-cols-2">
+          <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-6">
             {catalog.data?.map((item) => {
               return (
                 <button
@@ -47,8 +47,8 @@ export function AddConnector({ onClose, onCreated }: { onClose: () => void; onCr
                   onClick={() => setEntry(item)}
                   className="group pressable cursor-pointer rounded-2xl bg-surface p-5 text-left shadow-card hover:shadow-raise-active [&:active]:scale-[0.98]"
                 >
-                  <span className="flex size-10 items-center justify-center rounded-xl bg-surface text-primary shadow-bevel">
-                    <SourceLogo kind={item.kind} className="size-5" fallback />
+                  <span className="flex size-12 items-center justify-center rounded-xl bg-surface text-primary shadow-tile">
+                    <SourceLogo kind={item.kind} className="size-7" fallback />
                   </span>
                   <p className="mt-4 text-[15px] font-medium tracking-[-0.01em] text-ink">{item.name}</p>
                   <p className="text-xs text-subtle">{item.vendor}</p>
@@ -77,7 +77,7 @@ export function AddConnector({ onClose, onCreated }: { onClose: () => void; onCr
             <label className="block">
               <span className="text-[13px] font-medium text-ink">Name</span>
               <Input className="mt-1.5" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Leasing SharePoint" required />
-              <span className="mt-1 block text-xs text-muted">Shown on documents and in the audit trail.</span>
+              <span className="mt-1 block text-xs text-muted">Shown beside every document that comes from it.</span>
             </label>
             <ConfigFields
               fields={entry.fields}
@@ -101,7 +101,7 @@ export function AddConnector({ onClose, onCreated }: { onClose: () => void; onCr
             <div className="flex justify-end gap-2 pt-2">
               <Button onClick={onClose}>Cancel</Button>
               <Button type="submit" variant="primary" loading={create.isPending}>
-                Save connector
+                Save source
               </Button>
             </div>
           </form>

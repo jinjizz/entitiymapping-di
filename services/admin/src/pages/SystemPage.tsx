@@ -1,145 +1,107 @@
-import { useSearchParams } from 'react-router-dom'
+import { CircleCheck, TriangleAlert } from 'lucide-react'
 
 import type { SystemStatus } from '@propdocs/shared/api/types'
-import { formatNumber, formatRelative } from '@propdocs/shared/lib/format'
-import { Badge } from '@propdocs/shared/ui/Badge'
-import { Card } from '@propdocs/shared/ui/Card'
+import { cx, formatNumber } from '@propdocs/shared/lib/format'
 import { ErrorState, Skeleton } from '@propdocs/shared/ui/Feedback'
-import { SegmentedControl } from '@propdocs/shared/ui/Form'
 
 import { useSystem } from '../api/hooks'
 import type { ConnectionRow, ProviderView } from '../api/platform'
 import { useConnections, useIdentity } from '../api/platform'
 import { sourceBrand } from '../components/SourceLogo'
-import { PageHeader } from '../layout/AppShell'
-import { ServiceCard } from './system/ServiceCard'
-import type { Health } from './system/ServiceCard'
+import { PageHeader } from '../layout/PageHeader'
+import { ServiceGroup, ServiceRow } from './system/ServiceRow'
+import type { Health } from './system/ServiceRow'
 
-/* Every service the platform runs on, what it is used for here, and whether it is healthy: one place where an
- * administrator sees the whole system. Logos name the product; credits are in /integrations/CREDITS.txt. */
+/* Every service PropDocs runs on, what it does here, and whether it works. Logos name the product; credits are in
+ * /integrations/CREDITS.txt. */
 
-const AIRFLOW_URL = import.meta.env.VITE_AIRFLOW_URL ?? 'http://localhost:8090'
 const MINIO_URL = import.meta.env.VITE_MINIO_URL ?? 'http://localhost:9001'
 const API_DOCS_URL = import.meta.env.VITE_API_DOCS_URL ?? 'http://localhost:8000/docs'
+const OWN = '/favicon.svg'
 const LOGO = (name: string) => `/integrations/${name}.svg`
-const ok = (healthy: boolean | undefined): Health => (healthy ? 'ok' : 'bad')
 
-type Tab = 'services' | 'workers'
+/** What is broken, in the words someone would use to report it. */
+function problems(s: SystemStatus): string[] {
+  return [
+    !s.database.healthy && 'The database is not answering, so nothing can be read or saved.',
+    !s.engine.healthy && 'No engine worker is online, so new documents are not being filed.',
+    s.storage && !s.storage.ok && 'Document storage is not answering. PDFs are read from the sources until it is back.',
+    s.orchestrator?.healthy === false && 'Airflow is not answering, so runs do not start by themselves. “Run now” still works.',
+    !s.search.healthy && 'Search is down. The website searches the database instead, without forgiving typos.',
+  ].filter((p): p is string => Boolean(p))
+}
 
-function Group({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) {
+function Summary({ s }: { s: SystemStatus }) {
+  const wrong = problems(s)
+  const fine = wrong.length === 0
   return (
-    <section>
-      <h2 className="text-sm font-medium text-ink">{title}</h2>
-      <p className="mt-0.5 text-xs text-muted">{hint}</p>
-      <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{children}</div>
+    <section className="mb-4 flex items-start gap-4 rounded-2xl bg-surface p-5 shadow-card sm:p-6">
+      <span className={cx('flex size-11 shrink-0 items-center justify-center rounded-full', fine ? 'bg-ok-soft text-ok' : 'bg-bad-soft text-bad')}>
+        {fine ? <CircleCheck className="size-6" aria-hidden /> : <TriangleAlert className="size-6" aria-hidden />}
+      </span>
+      <div>
+        <h2 className="text-lg font-medium tracking-tight text-ink">{fine ? 'Everything is working' : wrong.length === 1 ? 'One thing needs attention' : `${wrong.length} things need attention`}</h2>
+        {fine ? <p className="text-sm text-muted">Checked every 10 seconds.</p> : <ul className="mt-1 space-y-1 text-sm text-ink-2">{wrong.map((w) => <li key={w}>{w}</li>)}</ul>}
+      </div>
     </section>
   )
 }
 
+function engineDetail(s: SystemStatus): string {
+  const alive = s.engine.workers.filter((w) => w.alive)
+  const busy = alive.filter((w) => w.current_job_id).length
+  const online = alive.length === 1 ? '1 worker online' : `${alive.length} workers online`
+  return [online, busy > 0 && `${busy} busy`, s.engine.queued_jobs > 0 && `${s.engine.queued_jobs} waiting to start`].filter(Boolean).join(', ')
+}
+
 function sourceHealth(row: ConnectionRow): [Health, string] {
-  if (!row.managed || row.enabled) return ['ok', 'Live']
-  if (row.last_test?.ok) return ['info', 'Tested · off']
+  if (!row.managed || row.enabled) return ['ok', 'Connected']
+  if (row.last_test?.ok) return ['off', 'Switched off']
   if (row.last_test) return ['bad', 'Test failed']
   return ['warn', 'Needs a test']
 }
 
 function Services({ s, sources, providers }: { s: SystemStatus; sources: ConnectionRow[]; providers: ProviderView[] }) {
-  const alive = s.engine.workers.filter((w) => w.alive).length
+  const s3 = s.storage?.kind === 's3'
+  const airflow = s.orchestrator?.scheduler === 'airflow'
+  const openSearch = s.search.backend === 'OPENSEARCH' || s.search.backend !== 'DB'
   return (
-    <div className="space-y-8">
-      <Group title="Core" hint="Where documents are stored, matched and searched.">
-        <ServiceCard logo={LOGO('postgresql')} name="Database" product="PostgreSQL" health={ok(s.database.healthy)}
-          usedFor="The system of record: properties, documents, matches, every decision and the job queue the engine works from."
-          facts={[['Engine', s.database.dialect], ['Detail', s.database.detail ?? 'Connected']]} />
-        <ServiceCard logo={LOGO('minio')} name="Document storage" product={s.storage?.kind === 's3' ? 'MinIO (S3 API)' : 'Local folder'}
-          health={s.storage ? ok(s.storage.ok) : 'off'}
-          usedFor="Every original file, stored once under its content hash; the console and website stream PDFs from here."
-          facts={s.storage ? [['Location', s.storage.error ?? s.storage.location]] : []}
-          href={s.storage?.kind === 's3' ? MINIO_URL : undefined} hrefLabel="Open MinIO console" />
-        <ServiceCard logo={LOGO('opensearch')} name="Search" product={s.search.backend === 'OPENSEARCH' ? 'OpenSearch' : 'Database search'}
-          health={s.search.backend === 'DB' ? 'ok' : s.search.healthy ? 'ok' : 'warn'}
-          usedFor="Typo-tolerant property search on the website. If it is down, the website answers from the database instead."
-          facts={[['Detail', s.search.detail]]} />
-        <ServiceCard name="Resolver engine" product="PropDocs worker (Python)" health={s.engine.healthy ? 'ok' : 'bad'}
-          usedFor="Reads each PDF, scores it against the buildings, files or queues it, and retrains the matcher."
-          facts={[['Workers online', String(alive)], ['Jobs waiting', String(s.engine.queued_jobs)],
-            ['Mode', s.engine.mode === 'WORKER' ? 'Dedicated workers' : 'Inside the API']]}
-          href="/system?tab=workers" hrefLabel="See workers" />
-        <ServiceCard logo={LOGO('fastapi')} name="API" product="FastAPI" health={ok(s.api.healthy)}
-          usedFor="Serves the console and the website, records every decision, and hosts the read-only MCP server for AI tools."
-          facts={[['Version', s.api.version], ['Checked', formatRelative(s.checked_at)]]} href={API_DOCS_URL} hrefLabel="API reference" />
-        <ServiceCard logo={LOGO('airflow')} name="Scheduler" product={s.orchestrator?.scheduler === 'airflow' ? 'Apache Airflow' : 'Built into the engine'}
-          health={s.orchestrator ? ok(s.orchestrator.healthy) : 'off'}
-          usedFor="Runs the pipeline every 15 minutes and retraining weekly, retries failures, and stops when a quality check fails."
-          facts={s.orchestrator ? [['Detail', s.orchestrator.detail]] : []}
-          href={s.orchestrator?.scheduler === 'airflow' ? AIRFLOW_URL : undefined} hrefLabel="Open Airflow" />
-      </Group>
+    <div className="space-y-4">
+      <Summary s={s} />
+      <ServiceGroup title="Core services">
+        <ServiceRow logo={OWN} name="Engine" product="PropDocs" health={s.engine.healthy ? 'ok' : 'bad'} detail={engineDetail(s)}
+          usedFor="Reads each document and works out where it belongs." href="/jobs" hrefLabel="Runs" />
+        <ServiceRow logo={airflow ? LOGO('airflow') : OWN} name="Schedule" product={airflow ? 'Apache Airflow' : 'Built into the engine'}
+          health={s.orchestrator?.healthy === false ? 'bad' : 'ok'} detail={s.orchestrator?.healthy === false ? s.orchestrator.detail : undefined}
+          usedFor={airflow ? 'Starts the runs, tries failed steps again and keeps the order.' : 'Starts a run at a fixed interval.'}
+          href={airflow ? s.orchestrator?.url : undefined} hrefLabel="Airflow" />
+        <ServiceRow logo={LOGO('postgresql')} name="Database" product={s.database.dialect === 'postgresql' ? 'PostgreSQL' : 'SQLite'} health={s.database.healthy ? 'ok' : 'bad'}
+          detail={s.database.detail} usedFor="Holds the properties, the documents and every decision." />
+        <ServiceRow logo={s3 ? LOGO('minio') : OWN} name="Document storage" product={s3 ? 'MinIO' : 'Folder on this server'} health={s.storage ? (s.storage.ok ? 'ok' : 'bad') : 'off'}
+          detail={s.storage?.error} usedFor="Keeps one copy of every original file." href={s3 ? MINIO_URL : undefined} hrefLabel="MinIO" />
+        <ServiceRow logo={openSearch ? LOGO('opensearch') : LOGO('postgresql')} name="Search" product={openSearch ? 'OpenSearch' : 'In the database'}
+          health={s.search.healthy || !openSearch ? 'ok' : 'warn'} detail={s.search.healthy ? undefined : s.search.detail} usedFor={openSearch ? 'Finds properties on the website, typos included.' : 'Finds properties on the website.'} />
+        <ServiceRow logo={LOGO('fastapi')} name="API" product="FastAPI" health={s.api.healthy ? 'ok' : 'bad'}
+          usedFor="Serves this console and the website, and answers AI tools." href={API_DOCS_URL} hrefLabel="Reference" />
+        <ServiceRow logo={LOGO('datahub')} name="Data catalogue" product="DataHub format" health="info" usedFor="Describes the data for other teams, after every run." />
+      </ServiceGroup>
 
-      <Group title="Document sources" hint="Where documents come from. Every read goes through the connectors service and is logged.">
-        <ServiceCard logo={LOGO('modelcontextprotocol')} name="Connectors service" product="MCP server (read-only)" health="ok"
-          usedFor="The only part of the system that can reach your repositories. It lists and fetches files; it never writes."
-          facts={[['Sources', String(sources.length)]]} href="/connectors?view=log" hrefLabel="Read log" />
+      <ServiceGroup title="Sources" hint="PropDocs only ever reads from them, and every read is logged.">
         {sources.map((row) => {
-          const kind = sourceBrand(row.kind, row.name)
-          const [health, label] = sourceHealth(row)
-          return (
-            <ServiceCard key={row.name} logo={kind.logo} name={row.name} product={kind.product} health={health} statusLabel={label}
-              usedFor={`${formatNumber(row.documents)} documents collected from here.`}
-              facts={[['Location', row.config.site_url || row.config.folder_id || row.config.url || row.config.path || '—']]}
-              href="/connectors" hrefLabel="Manage" />
-          )
+          const brand = sourceBrand(row.kind, row.name)
+          const [health, status] = sourceHealth(row)
+          return <ServiceRow key={row.name} logo={brand.logo ?? OWN} name={row.name} product="" health={health} status={status} usedFor={`${formatNumber(row.documents)} documents from here.`} href="/connectors" hrefLabel="Manage" />
         })}
-      </Group>
+      </ServiceGroup>
 
-      <Group title="Sign-in" hint="Company accounts people use to open the console. Set up in Settings → Company sign-in.">
+      <ServiceGroup title="Sign-in" hint="The company accounts people open this console with.">
         {providers.map((p) => (
-          <ServiceCard key={p.id} logo={LOGO(p.id === 'ENTRA' ? 'microsoft' : 'google')} name={`${p.id === 'ENTRA' ? 'Microsoft' : 'Google'} sign-in`}
-            product={p.name} health={p.enabled ? 'ok' : 'off'} statusLabel={p.enabled ? 'On' : 'Not set up'}
-            usedFor={p.enabled ? 'People sign in with their work account; an administrator gives each person a role.'
-              : 'Not connected yet. Until it is, the sign-in page explains who can turn it on.'}
-            facts={p.updated_by ? [['Last changed', `${p.updated_by}, ${p.updated_at ? formatRelative(p.updated_at) : ''}`]] : []}
+          <ServiceRow key={p.id} logo={LOGO(p.id === 'ENTRA' ? 'microsoft' : 'google')} name={p.id === 'ENTRA' ? 'Microsoft' : 'Google'} product={p.name}
+            health={p.enabled ? 'ok' : 'off'} status={p.enabled ? 'On' : 'Not set up'} usedFor={p.enabled ? 'People sign in with their work account.' : 'Not connected yet.'}
             href="/settings?tab=sso" hrefLabel={p.enabled ? 'Settings' : 'Set up'} />
         ))}
-      </Group>
-
-      <Group title="Catalogue" hint="How the data is described for other teams.">
-        <ServiceCard logo={LOGO('datahub')} name="Data catalogue" product="DataHub format" health="info" statusLabel="Published each run"
-          usedFor="Every run publishes datasets, schemas, owners, a glossary and lineage that DataHub can ingest." />
-      </Group>
+      </ServiceGroup>
     </div>
-  )
-}
-
-function Workers({ s }: { s: SystemStatus }) {
-  // Old containers leave heartbeats behind; show the live ones and those seen in the last hour.
-  const recent = s.engine.workers.filter((w) => w.alive || w.last_seen_seconds < 3600)
-  const hidden = s.engine.workers.length - recent.length
-  return (
-    <Card className="overflow-hidden">
-      <table className="w-full text-sm">
-        <thead className="border-b border-line bg-canvas/60 text-left text-xs text-muted">
-          <tr>
-            <th className="px-5 py-2.5 font-medium">Worker</th>
-            <th className="px-3 py-2.5 font-medium">State</th>
-            <th className="px-3 py-2.5 font-medium">Current job</th>
-            <th className="px-3 py-2.5 text-right font-medium">Jobs done</th>
-            <th className="px-5 py-2.5 text-right font-medium">Last heartbeat</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-line">
-          {recent.map((w) => (
-            <tr key={w.worker_id}>
-              <td className="px-5 py-2.5 font-mono text-xs">{w.worker_id}</td>
-              <td className="px-3 py-2.5"><Badge tone={w.alive ? 'ok' : 'neutral'} dot>{w.alive ? (w.current_job_id ? 'Working' : 'Idle') : 'Offline'}</Badge></td>
-              <td className="px-3 py-2.5 text-ink-2">{w.current_job_id ? `#${w.current_job_id}` : '—'}</td>
-              <td className="px-3 py-2.5 text-right tabular">{w.jobs_completed}</td>
-              <td className="px-5 py-2.5 text-right text-xs text-muted">{w.last_seen_seconds.toFixed(0)} s ago</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {hidden > 0 && <p className="border-t border-line px-5 py-2.5 text-xs text-muted">{hidden} older workers, offline for over an hour, are not shown.</p>}
-    </Card>
   )
 }
 
@@ -147,21 +109,12 @@ export function SystemPage() {
   const system = useSystem()
   const connections = useConnections()
   const identity = useIdentity()
-  const [params, setParams] = useSearchParams()
-  const tab: Tab = params.get('tab') === 'workers' ? 'workers' : 'services'
-  const s = system.data
   return (
     <>
-      <PageHeader title="Platform" description="Every service the platform runs on, what it does here, and whether it is healthy. Checked every 10 seconds." />
-      <SegmentedControl<Tab> className="mb-5" value={tab} onChange={(t) => setParams(t === 'services' ? {} : { tab: t }, { replace: true })}
-        options={[{ value: 'services', label: 'Services' }, { value: 'workers', label: 'Engine workers', count: s?.engine.workers.filter((w) => w.alive).length }]} />
-      {system.isError ? (
-        <ErrorState error={system.error} onRetry={() => system.refetch()} />
-      ) : !s ? (
-        <div className="grid gap-3 md:grid-cols-3">{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-44" />)}</div>
-      ) : tab === 'workers' ? <Workers s={s} /> : (
-        <Services s={s} sources={connections.data ?? []} providers={identity.data?.providers ?? []} />
-      )}
+      <PageHeader title="System health" description="Is everything PropDocs depends on working?" />
+      {system.isError ? <ErrorState error={system.error} onRetry={() => system.refetch()} />
+        : !system.data ? <div className="space-y-4"><Skeleton className="h-24" /><Skeleton className="h-96" /></div>
+          : <Services s={system.data} sources={connections.data ?? []} providers={identity.data?.providers ?? []} />}
     </>
   )
 }

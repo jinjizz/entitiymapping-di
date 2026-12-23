@@ -59,6 +59,8 @@
   --shadow-card: 0 0 0 1px rgb(10 16 36 / 0.07), 0 1px 2px rgb(10 16 36 / 0.04);
   /* The main pane beside the sidebar: the card ring plus a long soft drop. */
   --shadow-panel: 0 0 0 1px rgb(10 16 36 / 0.07), 0 1px 2px rgb(10 16 36 / 0.04), 0 12px 32px -12px rgb(10 16 36 / 0.1);
+  /* A field's edge on something that is not a field: a small select, a page button. */
+  --shadow-card-strong: inset 0 0 0 1px var(--color-line-strong);
   --shadow-tile: 0 0 0 1px rgb(10 16 36 / 0.08);
   --shadow-subtle: 0 0 0 1px rgb(10 16 36 / 0.09);
   --shadow-badge: inset 0 0 0 0.5px rgb(10 16 36 / 0.12), 0 0 0 0.5px rgb(255 255 255 / 0.8);
@@ -121,6 +123,14 @@
   font-weight: 500;
   letter-spacing: 1px;
   text-transform: uppercase;
+}
+
+/* A row that scrolls sideways on a phone without showing a bar. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @utility tabular {

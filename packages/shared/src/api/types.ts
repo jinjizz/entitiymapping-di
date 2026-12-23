@@ -81,7 +81,11 @@ export interface DocumentRow {
   error_code: string | null
   top_score: number | null
   top_property_code: string | null
+  top_property_address: string | null
+  top_property_id: number | null
   top_reason: string | null
+  /** Where it is filed. The top match is only a suggestion until then. */
+  filed_under: { property_id: number; property_code: string; address: string }[]
   updated_at: string
 }
 
@@ -105,6 +109,8 @@ export interface Assignment {
 
 export interface AuditEntry {
   id: number
+  document_name: string | null
+  property_address: string | null
   document_id: number
   action: string
   actor: string
@@ -228,7 +234,7 @@ export interface SystemStatus {
   }
   search: { backend: string; healthy: boolean; detail: string }
   storage?: { kind: string; ok: boolean; location: string; error?: string }
-  orchestrator?: { scheduler: string; healthy: boolean; detail: string }
+  orchestrator?: { scheduler: string; healthy: boolean; detail: string; url?: string }
   checked_at: string
 }
 

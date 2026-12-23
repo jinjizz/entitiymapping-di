@@ -12,8 +12,8 @@ export function AccuracyCard() {
   return (
     <Card>
       <CardHeader
-        title="Measured on your documents"
-        description={data ? `${formatPercent(data.rate)} of automatic filings are picked at random for a person to confirm` : undefined}
+        title="How often it is right"
+        description={data ? `${formatPercent(data.rate)} of what it files on its own is picked at random for a person to check` : undefined}
         actions={<Link to="/review?lane=SPOT_CHECK" className="text-sm font-medium text-primary hover:underline">Double-check</Link>}
       />
       <CardBody>
@@ -21,8 +21,8 @@ export function AccuracyCard() {
           <Skeleton className="h-20" />
         ) : data.checked === 0 ? (
           <p className="text-sm text-ink-2">
-            Nobody has double-checked a filing yet. {formatNumber(data.waiting)} are waiting. Until some are, the numbers above
-            are a test result, not proof about your documents.
+            Nobody has double-checked a filing yet. {formatNumber(data.waiting)} are waiting. Until some are, how often
+            PropDocs is right on your documents is not known.
           </p>
         ) : (
           <>

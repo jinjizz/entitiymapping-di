@@ -5,12 +5,13 @@ import { cx, formatRelative } from '@propdocs/shared/lib/format'
 import { Badge } from '@propdocs/shared/ui/Badge'
 import { Button } from '@propdocs/shared/ui/Button'
 import { EmptyState, Spinner } from '@propdocs/shared/ui/Feedback'
+import { SegmentedControl } from '@propdocs/shared/ui/Form'
 import { Pagination } from '@propdocs/shared/ui/Pagination'
 import { useToast } from '@propdocs/shared/ui/Toast'
 
 import type { Enquiry, EnquiryStatus } from '../api/access'
 import { useAccess, useEnquiries, useUpdateEnquiry } from '../api/access'
-import { PageHeader } from '../layout/AppShell'
+import { PageHeader } from '../layout/PageHeader'
 
 const WEBSITE_URL = import.meta.env.VITE_WEBSITE_URL ?? 'http://localhost:8080'
 const PAGE_SIZES = [10, 25, 50]
@@ -51,7 +52,7 @@ function Detail({ enquiry, canEdit }: { enquiry: Enquiry; canEdit: boolean }) {
       <dl className="mt-5 grid gap-3 text-sm sm:grid-cols-2">
         <div className="flex items-center gap-2 text-ink-2">
           <Mail className="size-4 text-subtle" aria-hidden />
-          <a href={`mailto:${enquiry.email}?subject=${encodeURIComponent('Your enquiry to Northgate Industrial')}`} className="text-primary hover:underline">{enquiry.email}</a>
+          <a href={`mailto:${enquiry.email}?subject=${encodeURIComponent('Your enquiry')}`} className="text-primary hover:underline">{enquiry.email}</a>
         </div>
         {enquiry.phone && (
           <div className="flex items-center gap-2 text-ink-2">
@@ -106,30 +107,17 @@ export function EnquiriesPage() {
 
   return (
     <>
-      <PageHeader title="Enquiries" description="Messages from the website's contact form and Request a tour buttons. Reply by email or phone, then mark them here." />
-      <div className="mb-4 flex flex-wrap gap-1 rounded-xl bg-surface p-1 shadow-card" role="tablist">
-        {TABS.map((tab) => (
-          <button
-            key={tab.label}
-            type="button"
-            role="tab"
-            aria-selected={status === tab.value}
-            onClick={() => {
-              setStatus(tab.value)
-              setPage(1)
-              setSelected(null)
-            }}
-            className={cx('rounded-lg px-3.5 py-1.5 text-sm font-medium transition', status === tab.value ? 'bg-primary text-white shadow-card' : 'text-muted hover:bg-hover hover:text-ink')}
-          >
-            {tab.label}
-            {tab.value && query.data && <span className="ml-1.5 tabular opacity-75">{query.data.counts[tab.value]}</span>}
-          </button>
-        ))}
-      </div>
+      <PageHeader title="Enquiries" description="People who wrote to you through the website. Reply by email or phone, then mark them here." />
+      <SegmentedControl<EnquiryStatus | ''>
+        className="mb-4"
+        value={status}
+        onChange={(v) => { setStatus(v); setPage(1); setSelected(null) }}
+        options={TABS.map((tab) => ({ ...tab, count: tab.value ? query.data?.counts[tab.value] : undefined }))}
+      />
       {!query.data ? (
         <Spinner />
       ) : items.length === 0 ? (
-        <EmptyState icon={<MessageSquareText className="size-5" />} title="Nothing here" description="New enquiries from the website appear here as soon as they are sent." className="rounded-2xl bg-surface shadow-card" />
+        <EmptyState icon={<MessageSquareText className="size-5" />} title={status === 'NEW' ? 'No new enquiries' : 'Nothing here'} description="When someone writes through the website, it appears here at once." className="rounded-2xl bg-surface shadow-card" />
       ) : (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
           <div>

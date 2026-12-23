@@ -1,6 +1,5 @@
 import {
-  Activity, Building2, Cable, ClipboardCheck, Files, Gauge, Globe, Inbox, LayoutDashboard, LifeBuoy, ScrollText,
-  Settings, Workflow,
+  Building2, Cable, ClipboardCheck, Files, Gauge, Globe, HeartPulse, House, Inbox, ScrollText, Settings, Workflow,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
@@ -15,15 +14,16 @@ export interface NavItem {
   label: string
   icon: LucideIcon
   keywords?: string
-  badge?: 'review' | 'enquiries'
+  /** What the small mark beside the item counts. */
+  mark?: 'review' | 'enquiries' | 'health'
 }
 
 export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
   {
-    title: 'Work',
+    title: '',
     items: [
-      { to: '/', label: 'Overview', icon: LayoutDashboard, keywords: 'home dashboard summary' },
-      { to: '/review', label: 'Review queue', icon: ClipboardCheck, badge: 'review', keywords: 'approve decide match' },
+      { to: '/', label: 'Home', icon: House, keywords: 'overview dashboard summary' },
+      { to: '/review', label: 'Review', icon: ClipboardCheck, mark: 'review', keywords: 'approve decide match queue' },
       { to: '/documents', label: 'Documents', icon: Files, keywords: 'pdf files' },
       { to: '/properties', label: 'Properties', icon: Building2, keywords: 'buildings listings' },
     ],
@@ -32,24 +32,23 @@ export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
     title: 'Website',
     items: [
       { to: '/website', label: 'Website editor', icon: Globe, keywords: 'content pages words photos publish' },
-      { to: '/enquiries', label: 'Enquiries', icon: Inbox, badge: 'enquiries', keywords: 'contact form leads tour' },
+      { to: '/enquiries', label: 'Enquiries', icon: Inbox, mark: 'enquiries', keywords: 'contact form leads tour' },
     ],
   },
   {
-    title: 'Sources & matching',
+    title: 'Automation',
     items: [
-      { to: '/connectors', label: 'Connections', icon: Cable, keywords: 'sharepoint drive sources sync' },
-      { to: '/model', label: 'Matching', icon: Gauge, keywords: 'threshold retrain quality settings' },
-      { to: '/jobs', label: 'Runs', icon: Workflow, keywords: 'pipeline jobs schedule' },
+      { to: '/jobs', label: 'Runs', icon: Workflow, keywords: 'pipeline jobs schedule airflow' },
+      { to: '/connectors', label: 'Sources', icon: Cable, keywords: 'connections sharepoint google drive sync' },
+      { to: '/model', label: 'Matching', icon: Gauge, keywords: 'threshold retrain quality settings accuracy' },
     ],
   },
   {
     title: 'Admin',
     items: [
-      { to: '/audit', label: 'Activity log', icon: ScrollText, keywords: 'audit history who did what' },
-      { to: '/system', label: 'Platform', icon: Activity, keywords: 'health status services minio airflow opensearch postgres sign-in' },
+      { to: '/audit', label: 'Activity', icon: ScrollText, keywords: 'audit log history who did what' },
+      { to: '/system', label: 'System health', icon: HeartPulse, mark: 'health', keywords: 'platform status services minio airflow opensearch postgres' },
       { to: '/settings', label: 'Settings', icon: Settings, keywords: 'sign-in sso access roles people keys' },
-      { to: '/help', label: 'Help centre', icon: LifeBuoy, keywords: 'knowledge base guide roles' },
     ],
   },
 ]

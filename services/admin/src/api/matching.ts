@@ -10,6 +10,7 @@ export interface Tunable {
   minimum: number
   maximum: number
   step: number
+  unit: string
   value: number
   default: number
   overridden: boolean
@@ -99,8 +100,9 @@ export interface MeasuredAccuracy {
   accuracy_at_least: number | null // what the sample proves with 95% confidence
 }
 
-export const useAccuracy = () =>
+export const useAccuracy = (enabled = true) =>
   useQuery({
+    enabled,
     queryKey: KEYS.accuracy,
     queryFn: () => apiFetch<MeasuredAccuracy & { rate: number; waiting: number; by_matcher: (MeasuredAccuracy & { version: string })[] }>(
       '/api/admin/matching/accuracy',

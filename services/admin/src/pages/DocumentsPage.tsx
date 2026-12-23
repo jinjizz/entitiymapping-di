@@ -1,100 +1,89 @@
+import { SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { DOC_STATUSES } from '@propdocs/shared/api/types'
 import type { DocStatus } from '@propdocs/shared/api/types'
-import { cx, titleCase } from '@propdocs/shared/lib/format'
-import { STATUS_TONE } from '@propdocs/shared/ui/Badge'
+import { STATUS_LABEL, STATUS_TONE } from '@propdocs/shared/ui/Badge'
+import { Button } from '@propdocs/shared/ui/Button'
 import { docTypeLabel } from '@propdocs/shared/ui/DocType'
 import { ErrorState } from '@propdocs/shared/ui/Feedback'
-import { SearchInput, Select } from '@propdocs/shared/ui/Form'
+import { FilterChips, SearchInput, Select } from '@propdocs/shared/ui/Form'
 
 import { useDocuments, useMetrics, useSources } from '../api/hooks'
 import { DocumentDrawer } from '../components/DocumentDrawer'
 import { DocumentsTable } from '../components/DocumentsTable'
-import { PageHeader } from '../layout/AppShell'
+import { PageHeader } from '../layout/PageHeader'
 
-const SCORE_BANDS: Record<string, { label: string; min?: number; max?: number }> = {
-  any: { label: 'Any score' },
-  auto: { label: 'Auto band (≥ 0.85)', min: 0.85 },
-  review: { label: 'Review band (0.50 – 0.85)', min: 0.5, max: 0.8499 },
-  low: { label: 'Below 0.50', max: 0.4999 },
+const CONFIDENCE: Record<string, { label: string; min?: number; max?: number }> = {
+  any: { label: 'Any confidence' },
+  auto: { label: 'Strong match', min: 0.85 },
+  review: { label: 'Needs a look', min: 0.5, max: 0.8499 },
+  low: { label: 'Weak match', max: 0.4999 },
 }
-
 const DOT: Record<string, string> = { ok: 'bg-ok', warn: 'bg-warn', bad: 'bg-bad', info: 'bg-primary', neutral: 'bg-subtle', brand: 'bg-copper' }
 
+/** Every document in one list. The status filter and the open document live in the address (?status=, ?doc=), so
+ * Home and a property can link straight to what they mean. */
 export function DocumentsPage() {
-  const [statuses, setStatuses] = useState<DocStatus[]>([])
+  const [params, setParams] = useSearchParams()
+  const statuses = params.getAll('status').filter((s): s is DocStatus => (DOC_STATUSES as readonly string[]).includes(s))
+  const openId = params.get('doc') ? Number(params.get('doc')) : null
   const [docType, setDocType] = useState('')
   const [sourceId, setSourceId] = useState('')
-  const [band, setBand] = useState('any')
+  const [confidence, setConfidence] = useState('any')
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(50)
-  // The open document lives in the address (?doc=12) so a property can link straight to it.
-  const [params, setParams] = useSearchParams()
-  const openId = params.get('doc') ? Number(params.get('doc')) : null
-  const setOpenId = (id: number | null) => setParams((p) => { const next = new URLSearchParams(p); if (id === null) next.delete('doc'); else next.set('doc', String(id)); return next })
+  const [pageSize, setPageSize] = useState(25)
+  const narrowed = [docType, sourceId, confidence !== 'any'].filter(Boolean).length
+  const [more, setMore] = useState(false)
   const metrics = useMetrics()
   const sources = useSources()
-  const score = SCORE_BANDS[band]
+  const range = CONFIDENCE[confidence]
   const query = useDocuments({
     status: statuses, doc_type: docType ? [docType] : [], source_id: sourceId ? Number(sourceId) : undefined, q,
-    min_score: score.min, max_score: score.max, page, page_size: pageSize,
+    min_score: range.min, max_score: range.max, page, page_size: pageSize,
   })
+
+  const change = (edit: (next: URLSearchParams) => void) => setParams((p) => { const next = new URLSearchParams(p); edit(next); return next }, { replace: true })
+  const setOpenId = (id: number | null) => change((p) => (id === null ? p.delete('doc') : p.set('doc', String(id))))
+  const setStatuses = (next: DocStatus[]) => { setPage(1); change((p) => { p.delete('status'); next.forEach((s) => p.append('status', s)) }) }
   const reset = <T,>(setter: (value: T) => void) => (value: T) => { setter(value); setPage(1) }
-  const toggleStatus = (status: DocStatus) =>
-    reset(setStatuses)(statuses.includes(status) ? statuses.filter((s) => s !== status) : [...statuses, status])
 
   return (
     <>
-      <PageHeader
-        title="Documents"
-        description="Every file discovered across connected sources, with its extraction result, routing decision and current mapping."
-      />
+      <PageHeader title="Documents" description="Every file found in your sources, and the property it belongs to." />
       <div className="mb-4 space-y-3">
-        <div className="flex flex-wrap gap-1.5">
-          {DOC_STATUSES.map((status) => {
-            const active = statuses.includes(status)
-            return (
-              <button
-                key={status}
-                type="button"
-                onClick={() => toggleStatus(status)}
-                aria-pressed={active}
-                className={cx(
-                  'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset transition-colors',
-                  active ? 'bg-ink text-white ring-ink' : 'bg-surface text-ink-2 ring-line-strong hover:bg-hover',
-                )}
-              >
-                <span className={cx('size-1.5 rounded-full', DOT[STATUS_TONE[status]])} aria-hidden />
-                {titleCase(status)}
-                <span className={cx('tabular', active ? 'text-white/70' : 'text-muted')}>{metrics.data?.by_status[status] ?? 0}</span>
-              </button>
-            )
-          })}
-          {statuses.length > 0 && (
-            <button type="button" onClick={() => reset(setStatuses)([])} className="px-2 text-xs font-medium text-primary hover:underline">
-              Clear
-            </button>
-          )}
+        <div className="flex gap-2">
+          <SearchInput value={q} onChange={reset(setQ)} placeholder="File name, address or property code" aria-label="Search documents" className="flex-1" />
+          <Button icon={<SlidersHorizontal className="size-4" />} aria-expanded={more} onClick={() => setMore((v) => !v)}>
+            Filters{narrowed > 0 && ` (${narrowed})`}
+          </Button>
         </div>
-        <div className="grid gap-2 md:grid-cols-[minmax(0,2fr)_1fr_1fr_1fr]">
-          <SearchInput value={q} onChange={reset(setQ)} placeholder="Search file name, folder or property code" aria-label="Search documents" />
-          <Select value={docType} onChange={(e) => reset(setDocType)(e.target.value)} aria-label="Document type">
-            <option value="">All types</option>
-            {Object.keys(metrics.data?.by_doc_type ?? {}).sort().map((t) => (
-              <option key={t} value={t}>{docTypeLabel(t)} ({metrics.data?.by_doc_type[t]})</option>
-            ))}
-          </Select>
-          <Select value={sourceId} onChange={(e) => reset(setSourceId)(e.target.value)} aria-label="Source">
-            <option value="">All sources</option>
-            {sources.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </Select>
-          <Select value={band} onChange={(e) => reset(setBand)(e.target.value)} aria-label="Score band">
-            {Object.entries(SCORE_BANDS).map(([key, b]) => <option key={key} value={key}>{b.label}</option>)}
-          </Select>
-        </div>
+        {more && (
+          <div className="grid gap-2 sm:grid-cols-3">
+            <Select value={docType} onChange={(e) => reset(setDocType)(e.target.value)} aria-label="Document type">
+              <option value="">All types</option>
+              {Object.keys(metrics.data?.by_doc_type ?? {}).sort().map((t) => (
+                <option key={t} value={t}>{docTypeLabel(t)} ({metrics.data?.by_doc_type[t]})</option>
+              ))}
+            </Select>
+            <Select value={sourceId} onChange={(e) => reset(setSourceId)(e.target.value)} aria-label="Source">
+              <option value="">All sources</option>
+              {sources.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </Select>
+            <Select value={confidence} onChange={(e) => reset(setConfidence)(e.target.value)} aria-label="Match confidence">
+              {Object.entries(CONFIDENCE).map(([key, c]) => <option key={key} value={key}>{c.label}</option>)}
+            </Select>
+          </div>
+        )}
+        <FilterChips<DocStatus>
+          label="Status"
+          active={statuses}
+          onToggle={(s) => setStatuses(statuses.includes(s) ? statuses.filter((x) => x !== s) : [...statuses, s])}
+          onClear={() => setStatuses([])}
+          options={DOC_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s], dot: DOT[STATUS_TONE[s]], count: metrics.data?.by_status[s] ?? 0 }))}
+        />
       </div>
       {query.isError ? (
         <ErrorState error={query.error} onRetry={() => query.refetch()} />

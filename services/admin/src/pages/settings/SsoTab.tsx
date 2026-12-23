@@ -68,7 +68,7 @@ function ProviderCard({ provider }: { provider: ProviderView }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium text-ink">{provider.name}</span>
-          <span className="block truncate text-xs text-muted">OpenID Connect with PKCE</span>
+          <span className="block truncate text-xs text-muted">People sign in with their work account</span>
         </span>
         {provider.enabled ? <Badge tone="ok" dot>Sign-in on</Badge> : <Badge>Off</Badge>}
         <ChevronDown className={cx('size-4 text-subtle transition-transform', open && 'rotate-180')} aria-hidden />
@@ -150,11 +150,11 @@ export function SsoTab() {
   return (
     <div className="max-w-4xl space-y-3">
       {identity.data.dev_secret_key && (
-        <div className="flex items-start gap-3 rounded-xl bg-warn-soft p-4 text-sm text-warn ring-1 ring-warn/25">
-          <ShieldAlert className="mt-0.5 size-4 shrink-0" />
+        <div className="flex items-start gap-3 rounded-xl bg-warn-soft p-4 text-sm text-ink-2">
+          <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warn" />
           <p>
-            This deployment uses the development <code className="font-mono">PDR_SECRET_KEY</code>. Set a random value before
-            storing production secrets: they are encrypted with it.
+            This installation still uses the demo encryption key. Set <code className="font-mono">PDR_SECRET_KEY</code> to a
+            random value before you store real passwords here.
           </p>
         </div>
       )}

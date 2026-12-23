@@ -215,7 +215,7 @@ export function WebsiteEditorPage() {
         </select>
         {pending ? <Badge tone="warn" dot>Not published yet</Badge> : <Badge tone="ok" dot>Live · version {page.version}</Badge>}
         <span className="flex-1" />
-        <div className="flex items-center rounded-full bg-canvas p-0.5" role="group" aria-label="View">
+        <div className="hidden items-center rounded-full bg-canvas p-0.5 lg:flex" role="group" aria-label="View">
           {([['visual', PanelsTopLeft, 'Visual'], ['list', LayoutList, 'List']] as const).map(([v, Icon, label]) => (
             <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
               className={cx('inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium', view === v ? 'bg-surface text-ink shadow-card' : 'text-muted hover:text-ink')}>
@@ -223,7 +223,7 @@ export function WebsiteEditorPage() {
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-0.5">
+        <div className="hidden items-center gap-0.5 lg:flex">
           {(Object.keys(DEVICES) as Device[]).map((d) => {
             const Icon = DEVICES[d].icon
             return (
@@ -234,18 +234,18 @@ export function WebsiteEditorPage() {
           })}
         </div>
         <HistoryMenu pageId={pageId} onRestore={(id) => action.mutate({ pageId, action: 'restore', revisionId: id }, { onSuccess: () => { forget(pageId); toast.push('ok', 'Version loaded into your draft', 'Review it, then publish.') } })} />
-        <span className="h-6 w-px bg-line" aria-hidden />
+        <span className="hidden h-6 w-px bg-line lg:block" aria-hidden />
         <Button size="sm" variant="ghost" icon={<Undo2 className="size-4" />} disabled={!pending} onClick={() => {
           forget(pageId)
           if (page.has_unpublished) action.mutate({ pageId, action: 'discard' }, { onSuccess: () => toast.push('ok', 'Back to the live version') })
         }}>Undo all</Button>
         <Button size="sm" icon={<Save className="size-4" />} disabled={!dirty || errors.length > 0} loading={action.isPending} onClick={() => saveDraft()}>Save draft</Button>
-        <Button size="sm" variant="brand" icon={<Send className="size-4" />} disabled={!pending} onClick={() => setReviewing(true)}>Review & publish</Button>
+        <Button size="sm" variant="primary" icon={<Send className="size-4" />} disabled={!pending} onClick={() => setReviewing(true)}>Review & publish</Button>
       </div>
 
       <div className="flex min-h-0 flex-1">
         {/* The real page, like a document in a viewer. */}
-        <div className="min-w-0 flex-1 overflow-auto bg-canvas p-5">
+        <div className="hidden min-w-0 flex-1 overflow-auto bg-canvas p-5 lg:block">
           <iframe
             ref={frame}
             key={page.path}
@@ -256,7 +256,7 @@ export function WebsiteEditorPage() {
           />
         </div>
 
-        <aside className="flex w-[420px] shrink-0 flex-col border-l border-line bg-surface">
+        <aside className="flex w-full flex-col bg-surface lg:w-[420px] lg:shrink-0 lg:border-l lg:border-line">
           {view === 'visual' && selected ? (
             <>
               <div className="flex items-center gap-2 border-b border-line px-4 py-3">
@@ -269,9 +269,10 @@ export function WebsiteEditorPage() {
             <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
               <p className="flex items-start gap-2 text-sm text-ink-2">
                 <MousePointerClick className="mt-0.5 size-4 shrink-0 text-primary" />
-                <span>Point at a part of the page to see its name, click it to edit it here. Click a heading or sentence to type over it; Enter keeps it.</span>
+                <span className="lg:hidden">Pick a part of the page to change its words and photos. On a computer you also see the page as you edit.</span>
+                <span className="hidden lg:inline">Point at a part of the page to see its name, click it to edit it here. Click a heading or sentence to type over it; Enter keeps it.</span>
               </p>
-              <h3 className="mt-6 text-xs font-medium tracking-wide text-muted uppercase">Parts of this page</h3>
+              <h3 className="mt-6 text-sm font-medium text-ink">Parts of this page</h3>
               <ul className="mt-2 divide-y divide-line rounded-lg ring-1 ring-line">
                 {page.sections.map((section) => (
                   <li key={section.id}>

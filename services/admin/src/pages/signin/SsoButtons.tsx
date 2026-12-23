@@ -58,8 +58,8 @@ function NotSetUp({ provider, hasDemo, onClose }: { provider: Provider | null; h
           </span>
           <h2 id="sso-title" className="mt-4 text-lg font-medium">{provider.name} sign-in isn't set up yet</h2>
           <p id="sso-desc" className="mt-2 text-sm leading-6 text-muted">
-            Northgate hasn't connected {provider.product} to the console yet. Ask your administrator to turn it on in
-            Settings → Sign-in.{hasDemo && ' Until then, use one of the demo accounts.'}
+            {provider.product} is not connected to this console yet. An administrator can turn it on in Settings, under
+            Sign-in.{hasDemo && ' Until then, use one of the demo accounts.'}
           </p>
           <button type="button" onClick={onClose}
             className="mt-6 inline-flex h-10 w-full items-center justify-center rounded-xl bg-primary text-sm font-medium text-white hover:bg-primary/90">

@@ -30,18 +30,19 @@ export function PageHelp() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="pressable inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm text-muted hover:bg-hover hover:text-ink"
+        aria-label="About this page"
+        title="About this page"
+        className="pressable inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-subtle hover:bg-hover hover:text-ink"
       >
-        <CircleHelp className="size-4" aria-hidden /> About this page
+        <CircleHelp className="size-[18px]" aria-hidden />
       </button>
-      {/* Portalled to the body: the top bar's backdrop blur would otherwise trap this fixed panel inside the bar. */}
       {open && createPortal(
         <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={`About ${guide.title}`}>
           <button type="button" aria-label="Close" className="absolute inset-0 animate-fade-in bg-ink/20" onClick={() => setOpen(false)} />
           <aside className="relative flex h-full w-full max-w-md animate-slide-in flex-col overflow-y-auto bg-surface shadow-pop">
             <header className="flex items-start justify-between gap-4 border-b border-line px-6 py-5">
               <div>
-                <p className="eyebrow text-primary">About this page</p>
+                <p className="text-xs font-medium text-primary">About this page</p>
                 <h2 className="mt-1 text-xl font-medium tracking-tight text-ink">{guide.title}</h2>
               </div>
               <button type="button" onClick={() => setOpen(false)} className="rounded-lg p-1.5 text-subtle hover:bg-hover hover:text-ink" aria-label="Close">
@@ -100,7 +101,7 @@ export function PageHelp() {
                 </p>
               )}
               <Link to="/help" className="inline-block text-sm font-medium text-primary hover:underline">
-                Open the Help centre: every role and page →
+                Open Help: every page and role →
               </Link>
             </div>
           </aside>

@@ -10,7 +10,7 @@ import { SegmentedControl } from '@propdocs/shared/ui/Form'
 import { useEvaluation } from '../api/hooks'
 import { useMatchers } from '../api/matching'
 import { ThresholdChart } from '../components/ThresholdChart'
-import { PageHeader } from '../layout/AppShell'
+import { PageHeader } from '../layout/PageHeader'
 import { AccuracyCard } from './model/AccuracyCard'
 import { MatcherCard } from './model/MatcherCard'
 import { QualityCard } from './model/QualityCard'
@@ -19,21 +19,21 @@ import { SettingsCard } from './model/SettingsCard'
 // Every scored document leaves by exactly one of these doors (evaluated server-side, in this order).
 const OUTCOMES = [
   { when: 'Confident, clear winner', then: 'Filed automatically', detail: 'goes on the website if it is a public type', tone: 'ok' as const },
-  { when: 'Likely, but not sure enough', then: 'A person checks', detail: 'between the review and auto thresholds', tone: 'warn' as const },
+  { when: 'Likely, but not sure enough', then: 'A person checks', detail: 'something points here, but not enough', tone: 'warn' as const },
   { when: 'It names another building of yours and does not say why', then: 'A person checks', detail: 'a landlord’s office, a comparable, or a lease for both', tone: 'warn' as const },
-  { when: 'Two buildings nearly tie', then: 'A person checks', detail: 'top two within the ambiguity margin', tone: 'warn' as const },
+  { when: 'Two buildings nearly tie', then: 'A person checks', detail: 'the evidence fits both about as well', tone: 'warn' as const },
   { when: 'Two leases claim one building', then: 'Conflict', detail: 'a newer lease replaces the old one on its own', tone: 'bad' as const },
-  { when: 'No good match', then: 'Set aside', detail: 'below the review threshold, kept for the record', tone: 'neutral' as const },
+  { when: 'No good match', then: 'Set aside', detail: 'kept for the record, looked at again on later runs', tone: 'neutral' as const },
 ]
 const TONE_RING = { ok: 'ring-ok/30 bg-ok-soft/50', warn: 'ring-warn/30 bg-warn-soft/50', bad: 'ring-bad/30 bg-bad-soft/50', neutral: 'ring-line bg-canvas' }
 
-type Tab = 'how' | 'settings' | 'calibration'
+type Tab = 'results' | 'how' | 'settings' | 'calibration'
 
 /** The engine as a picture: what it reads, how it scores, and the five ways a document can leave. */
 function DecisionFlow() {
   return (
     <Card>
-      <CardHeader title="How a document is decided" description="Every document goes through the same three steps, every run." />
+      <CardHeader title="How a document is decided" description="The same way every time. When in doubt, it asks a person." />
       <CardBody className="grid items-start gap-3 lg:grid-cols-[1fr_auto_1fr_auto_1.6fr]">
         <div className="rounded-xl bg-canvas p-4 ring-1 ring-line">
           <FileText className="size-4 text-primary" aria-hidden />
@@ -67,27 +67,25 @@ export function ModelPage() {
   const data = evaluation.data
   const holdout = data?.holdout_at_live
   const [params, setParams] = useSearchParams()
-  const tab = (params.get('tab') as Tab | null) ?? 'how'
+  const tab = (params.get('tab') as Tab | null) ?? 'results'
   return (
     <>
       <PageHeader
         title="Matching"
-        description="How documents are matched to properties, how well it is working, and the settings you can change."
+        description="How well PropDocs files documents on its own, and what you can change about it."
       />
-      <SegmentedControl<Tab> className="mb-4" value={tab} onChange={(t) => setParams(t === 'how' ? {} : { tab: t }, { replace: true })}
-        options={[{ value: 'how', label: 'How it works' }, { value: 'settings', label: 'Settings' }, { value: 'calibration', label: 'Calibration' }]} />
-      {tab === 'how' && (
-        <div className="space-y-4">
-          <DecisionFlow />
-          <div className="grid gap-4 xl:grid-cols-2">
-            <div className="space-y-4">
-              <MatcherCard />
-              <AccuracyCard />
-            </div>
-            <QualityCard />
+      <SegmentedControl<Tab> className="mb-4" value={tab} onChange={(t) => setParams(t === 'results' ? {} : { tab: t }, { replace: true })}
+        options={[{ value: 'results', label: 'Results' }, { value: 'how', label: 'How it decides' }, { value: 'settings', label: 'Settings' }, { value: 'calibration', label: 'For analysts' }]} />
+      {tab === 'results' && (
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <div className="space-y-4">
+            <AccuracyCard />
+            <MatcherCard />
           </div>
+          <QualityCard />
         </div>
       )}
+      {tab === 'how' && <DecisionFlow />}
       {tab === 'settings' && <div className="max-w-4xl"><SettingsCard /></div>}
       {tab === 'calibration' && (
         <>

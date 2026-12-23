@@ -1,23 +1,24 @@
 import { useState } from 'react'
 import { Pagination } from '@propdocs/shared/ui/Pagination'
-import { Bot, KeyRound, ScrollText, Users } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 
-import { cx, formatDateTime, titleCase } from '@propdocs/shared/lib/format'
+import { formatDateTime, titleCase } from '@propdocs/shared/lib/format'
 import { Card } from '@propdocs/shared/ui/Card'
+import { SegmentedControl } from '@propdocs/shared/ui/Form'
 
 import { useEvents } from '../../api/platform'
-import { PageHeader } from '../../layout/AppShell'
+import { PageHeader } from '../../layout/PageHeader'
 import { AccessTab } from './AccessTab'
 import { McpTab } from './McpTab'
 import { SsoTab } from './SsoTab'
 
 const TABS = [
-  { id: 'sso', label: 'Company sign-in', icon: KeyRound },
-  { id: 'access', label: 'Access & people', icon: Users },
-  { id: 'mcp', label: 'Access keys for AI tools', icon: Bot },
-  { id: 'activity', label: 'Settings history', icon: ScrollText },
+  { value: 'sso', label: 'Sign-in' },
+  { value: 'access', label: 'People' },
+  { value: 'mcp', label: 'AI tools' },
+  { value: 'activity', label: 'History' },
 ] as const
+type Tab = (typeof TABS)[number]['value']
 
 function ActivityTab() {
   const [page, setPage] = useState(1)
@@ -37,7 +38,7 @@ function ActivityTab() {
           onPageSize={(size) => { setPageSize(size); setPage(1) }}
         />
       )}
-      <table className="w-full text-sm">
+      <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm">
         <thead className="bg-canvas text-left text-xs text-muted">
           <tr>
             <th className="px-6 py-2.5 font-medium">When</th>
@@ -59,40 +60,24 @@ function ActivityTab() {
             </tr>
           ))}
           {events.data?.items.length === 0 && (
-            <tr><td colSpan={4} className="px-6 py-8 text-center text-muted">No configuration changes yet.</td></tr>
+            <tr><td colSpan={4} className="px-6 py-8 text-center text-muted">Nothing has been changed yet.</td></tr>
           )}
         </tbody>
-      </table>
+      </table></div>
     </Card>
   )
 }
 
 export function SettingsPage() {
   const [params, setParams] = useSearchParams()
-  const tab = TABS.find((t) => t.id === params.get('tab'))?.id ?? 'sso'
+  const tab = TABS.find((t) => t.value === params.get('tab'))?.value ?? 'sso'
   return (
     <>
       <PageHeader
         title="Settings"
-        description="Who can sign in, how machines connect, and a log of every configuration change."
+        description="Who can sign in, what each person may do, and which AI tools may read the data."
       />
-      <div className="mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line" role="tablist">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setParams({ tab: t.id })}
-            className={cx(
-              '-mb-px flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-colors',
-              tab === t.id ? 'border-primary text-primary' : 'border-transparent text-muted hover:text-ink',
-            )}
-          >
-            <t.icon className="size-4" /> {t.label}
-          </button>
-        ))}
-      </div>
+      <SegmentedControl<Tab> className="mb-5" value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} options={[...TABS]} />
       {tab === 'sso' && <SsoTab />}
       {tab === 'access' && <AccessTab />}
       {tab === 'mcp' && <McpTab />}

@@ -25,19 +25,18 @@ function DemoAccount({ role, busy, onPick }: { role: DemoRole; busy: boolean; on
         <span className="block text-xs leading-5 text-muted">{role.summary}</span>
       </span>
       <button type="button" onClick={onPick} disabled={busy} aria-label={`Sign in as ${role.label}`}
-        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-ink px-3 text-xs font-medium text-white transition hover:bg-ink/85 disabled:cursor-wait disabled:opacity-70">
+        className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-surface px-3.5 text-[13px] font-medium text-ink shadow-bevel transition hover:bg-hover disabled:cursor-wait disabled:opacity-70">
         {busy ? <Spinner className="size-3.5" /> : <>Sign in <ArrowRight className="size-3.5" aria-hidden /></>}
       </button>
     </li>
   )
 }
 
-function Brand({ inverse = false }: { inverse?: boolean }) {
+function Brand() {
   return (
     <div className="flex items-center gap-2.5">
-      <span className={inverse ? 'flex size-8 items-center justify-center rounded-lg bg-white text-sm font-semibold text-ink'
-        : 'flex size-8 items-center justify-center rounded-lg bg-ink text-sm font-semibold text-white'}>N</span>
-      <span className={inverse ? 'text-sm font-medium text-white' : 'text-sm font-medium text-ink'}>Northgate Industrial</span>
+      <img src="/favicon.svg" alt="" className="size-9" />
+      <span className="text-lg font-medium tracking-[-0.02em] text-ink">PropDocs</span>
     </div>
   )
 }
@@ -48,8 +47,7 @@ function Showcase() {
     <div className="relative hidden overflow-hidden rounded-[20px] lg:block" aria-hidden>
       <img src={`${WEBSITE_URL}/images/hero.jpg`} alt="" className="absolute inset-0 size-full object-cover" />
       <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/40 to-ink/10" />
-      <div className="relative flex h-full flex-col justify-between p-10">
-        <Brand inverse />
+      <div className="relative flex h-full flex-col justify-end p-10">
         <div>
           <p className="max-w-md text-[2.1rem] leading-[1.1] font-medium tracking-[-0.02em] text-white">
             Every document on the right building.
@@ -85,10 +83,10 @@ export function SignInPage() {
     <main className="flex min-h-full items-center justify-center bg-canvas p-3 sm:p-6">
       <div className="grid w-full max-w-[1180px] gap-3 rounded-[28px] bg-surface p-3 shadow-pop ring-1 ring-line lg:min-h-[min(720px,calc(100vh-48px))] lg:grid-cols-[440px_minmax(0,1fr)]">
         <section className="flex flex-col px-5 py-6 sm:px-8 sm:py-8">
-          <div className="lg:hidden"><Brand /></div>
-          <div className="my-auto pt-8 lg:pt-0">
+          <Brand />
+          <div className="my-auto pt-10 lg:py-6">
             <h1 className="text-[1.85rem] leading-tight font-medium tracking-[-0.02em] text-ink">Welcome back</h1>
-            <p className="mt-1.5 text-sm text-muted">Sign in to the Northgate document console with your work account.</p>
+            <p className="mt-1.5 text-sm text-muted">Sign in to {providers.data?.organisation ?? 'your organisation'} with your work account.</p>
 
             {params.get('signed_out') && !error && (
               <p className="mt-5 rounded-xl bg-ok-soft px-3 py-2.5 text-sm text-ok" role="status">You have signed out.</p>
@@ -116,10 +114,6 @@ export function SignInPage() {
                       onPick={() => demo.mutate(role.role, { onSuccess: () => navigate('/', { replace: true }) })} />
                   ))}
                 </ul>
-                <p className="mt-5 text-xs leading-5 text-subtle">
-                  No password: demo accounts exist on this local build only. In a real deployment people sign in with their
-                  company account and an administrator gives them a role.
-                </p>
               </section>
             )}
 
@@ -127,7 +121,7 @@ export function SignInPage() {
               <Link to="/" className="mt-6 inline-block text-sm text-muted hover:text-ink">Continue without signing in</Link>
             )}
           </div>
-          <p className="pt-8 text-xs text-subtle">Demonstration build · fictional company · synthetic documents</p>
+          {demoRoles.length > 0 && <p className="pt-8 text-xs text-muted">Demonstration: a fictional company with synthetic documents.</p>}
         </section>
         <Showcase />
       </div>

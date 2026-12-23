@@ -14,7 +14,7 @@ export function Logo({ inverted = false }: { inverted?: boolean }) {
     <Link to="/" className="group flex items-center gap-3" aria-label="Northgate Industrial home">
       <svg viewBox="0 0 32 32" className="size-9" aria-hidden>
         <rect width="32" height="32" rx="7" fill={inverted ? '#ffffff' : '#0e2238'} fillOpacity={inverted ? 0.1 : 1} />
-        <path d="M8 23V11l8-4 8 4v12h-5v-6h-6v6z" fill="#c0612b" />
+        <path d="M7 24V14.5L13 9.5V14.5L19 9.5V14.5L25 9.5V24H19.5V19H12.5V24Z" fill="#d9753f" />
       </svg>
       <span className="leading-none">
         <span className={cx('block font-display text-[17px] font-bold tracking-[0.16em]', inverted ? 'text-white' : 'text-ink')}>

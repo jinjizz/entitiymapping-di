@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 import type { DocStatus } from '../api/types'
-import { cx, titleCase } from '../lib/format'
+import { cx } from '../lib/format'
 
 export type Tone = 'neutral' | 'ok' | 'warn' | 'bad' | 'info' | 'brand'
 
@@ -47,13 +47,28 @@ export const STATUS_TONE: Record<DocStatus, Tone> = {
   APPROVED: 'info',
   DISCARDED: 'neutral',
   SUPERSEDED: 'neutral',
-  SOURCE_REMOVED: 'bad',
+  SOURCE_REMOVED: 'neutral',
+}
+
+/* What each status means to someone who files documents, not to the engine. */
+export const STATUS_LABEL: Record<DocStatus, string> = {
+  NEW: 'Not read yet',
+  EXTRACTED: 'Being matched',
+  ERROR: 'Cannot be read',
+  AUTO_ACCEPTED: 'Filed automatically',
+  NEEDS_REVIEW: 'Needs a person',
+  CONFLICT: 'Conflict',
+  REJECTED: 'No match found',
+  APPROVED: 'Approved by a person',
+  DISCARDED: 'Discarded',
+  SUPERSEDED: 'Replaced by a newer one',
+  SOURCE_REMOVED: 'Removed at source',
 }
 
 export function StatusBadge({ status }: { status: DocStatus }) {
   return (
     <Badge tone={STATUS_TONE[status]} dot>
-      {titleCase(status)}
+      {STATUS_LABEL[status]}
     </Badge>
   )
 }

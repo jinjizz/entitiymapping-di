@@ -24,7 +24,7 @@ export function Pagination({ page, pageSize, total, onPage, pageSizes, onPageSiz
       </p>
       <div className="flex items-center gap-3">
         {pageSizes && onPageSize && (
-          <label className="flex items-center gap-2">
+          <label className="hidden items-center gap-2 sm:flex">
             <span>Rows</span>
             <select
               value={pageSize}
@@ -39,7 +39,7 @@ export function Pagination({ page, pageSize, total, onPage, pageSizes, onPageSiz
             </select>
           </label>
         )}
-        <span className="tabular">
+        <span className="tabular whitespace-nowrap">
           Page {page} of {pages}
         </span>
         <div className="flex gap-1">

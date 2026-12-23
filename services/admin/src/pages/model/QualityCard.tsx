@@ -13,8 +13,8 @@ export function QualityCard() {
   return (
     <Card>
       <CardHeader
-        title="Data quality"
-        description={data?.finished_at ? `Checked ${formatDateTime(data.finished_at)} after the last pipeline run` : 'Runs after every pipeline run'}
+        title="Safety checks"
+        description={data?.finished_at ? `Last checked ${formatDateTime(data.finished_at)}. They run at the end of every run.` : 'They run at the end of every run'}
       />
       {!data ? (
         <div className="p-5"><Skeleton className="h-40" /></div>

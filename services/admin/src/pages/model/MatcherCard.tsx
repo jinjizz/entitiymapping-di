@@ -40,16 +40,16 @@ export function MatcherCard() {
   return (
     <Card>
       <CardHeader
-        title="Matcher in use"
-        description="The matcher learns from every approval and correction. A new version goes live only if it beats the current one on documents it has never seen."
+        title="Learning"
+        description="PropDocs learns from every decision your team makes. A new version goes live only if it does better on documents it has never seen."
         actions={
           <Button
             size="sm"
             icon={<Sparkles className="size-3.5" />}
             disabled={train.isPending || data?.training}
-            onClick={() => train.mutate(undefined, { onSuccess: () => toast.push('info', 'Retraining started', 'The result appears here when it finishes.') })}
+            onClick={() => train.mutate(undefined, { onSuccess: () => toast.push('info', 'Learning started', 'The result appears here when it finishes.') })}
           >
-            {data?.training ? 'Retraining…' : 'Retrain now'}
+            {data?.training ? 'Learning…' : 'Learn now'}
           </Button>
         }
       />
@@ -59,20 +59,20 @@ export function MatcherCard() {
         ) : live ? (
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <Badge tone="ok" dot>Learned matcher</Badge>
+              <Badge tone="ok" dot>Learned from your team</Badge>
               <span className="text-xs text-muted">since {formatDateTime(live.trained_at)} · {live.version}</span>
             </div>
             <p className="mt-2 text-sm text-ink-2">{verdict(live)}</p>
-            <Button size="xs" variant="secondary" className="mt-3" icon={<RotateCcw className="size-3.5" />} disabled={activate.isPending} onClick={() => switchTo(RULES, 'Switched back to the rule matcher')}>
-              Switch back to the rule matcher
+            <Button size="xs" variant="secondary" className="mt-3" icon={<RotateCcw className="size-3.5" />} disabled={activate.isPending} onClick={() => switchTo(RULES, 'Back to fixed rules')}>
+              Go back to fixed rules
             </Button>
           </div>
         ) : (
           <div>
-            <Badge tone="neutral" dot>Rule matcher</Badge>
+            <Badge tone="neutral" dot>Fixed rules</Badge>
             <p className="mt-2 text-sm text-ink-2">
-              Fixed rules: property codes, parcel numbers, learned aliases, address and postcode. Retrain to let the
-              matcher learn how much each clue is worth from your reviewers' decisions.
+              It goes by property codes, parcel numbers, addresses and postcodes. After your team has decided on some
+              documents, press Learn now: it works out how much each clue is worth.
             </p>
           </div>
         )}

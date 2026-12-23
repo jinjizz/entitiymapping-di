@@ -16,11 +16,11 @@ import { AuditPage } from './pages/AuditPage'
 import { DocumentsPage } from './pages/DocumentsPage'
 import { EnquiriesPage } from './pages/EnquiriesPage'
 import { HelpPage } from './pages/HelpPage'
-import { JobsPage } from './pages/JobsPage'
 import { ModelPage } from './pages/ModelPage'
-import { OverviewPage } from './pages/OverviewPage'
+import { HomePage } from './pages/home/HomePage'
 import { PropertiesPage } from './pages/properties/PropertiesPage'
 import { SignInPage } from './pages/SignInPage'
+import { RunsPage } from './pages/runs/RunsPage'
 import { SystemPage } from './pages/SystemPage'
 import { ConnectorsPage } from './pages/connectors/ConnectorsPage'
 import { ReviewPage } from './pages/review/ReviewPage'
@@ -52,21 +52,21 @@ const ROUTER = createBrowserRouter([
     element: <AppShell />,
     errorElement: <RouteError />,
     children: [
-      { path: '/', element: <OverviewPage />, handle: { title: 'Overview' } },
-      { path: '/review', element: <ReviewPage />, handle: { title: 'Review queue', fullBleed: true } },
+      { path: '/', element: <HomePage />, handle: { title: 'Home' } },
+      { path: '/review', element: <ReviewPage />, handle: { title: 'Review', fullBleed: true } },
       { path: '/documents', element: <DocumentsPage />, handle: { title: 'Documents' } },
       { path: '/properties', element: <PropertiesPage />, handle: { title: 'Properties' } },
       // Old address of the connections page; links and bookmarks still point here.
       { path: '/sources', element: <Navigate to="/connectors" replace /> },
-      { path: '/connectors', element: <ConnectorsPage />, handle: { title: 'Connectors' } },
+      { path: '/connectors', element: <ConnectorsPage />, handle: { title: 'Sources' } },
       { path: '/website', element: <WebsiteEditorPage />, handle: { title: 'Website editor', fullBleed: true } },
       { path: '/enquiries', element: <EnquiriesPage />, handle: { title: 'Enquiries' } },
-      { path: '/help', element: <HelpPage />, handle: { title: 'Help centre' } },
+      { path: '/help', element: <HelpPage />, handle: { title: 'Help' } },
       { path: '/settings', element: <SettingsPage />, handle: { title: 'Settings' } },
-      { path: '/jobs', element: <JobsPage />, handle: { title: 'Runs' } },
+      { path: '/jobs', element: <RunsPage />, handle: { title: 'Runs' } },
       { path: '/model', element: <ModelPage />, handle: { title: 'Matching' } },
-      { path: '/audit', element: <AuditPage />, handle: { title: 'Activity log' } },
-      { path: '/system', element: <SystemPage />, handle: { title: 'Platform' } },
+      { path: '/audit', element: <AuditPage />, handle: { title: 'Activity' } },
+      { path: '/system', element: <SystemPage />, handle: { title: 'System health' } },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

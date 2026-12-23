@@ -1,10 +1,10 @@
-import { X } from 'lucide-react'
+import { ExternalLink, X } from 'lucide-react'
 import { useEffect } from 'react'
 
 import { ErrorState, Spinner } from '@propdocs/shared/ui/Feedback'
 import { IconButton } from '@propdocs/shared/ui/Button'
 
-import { useDocument } from '../api/hooks'
+import { adminFileUrl, useDocument } from '../api/hooks'
 import { DecisionPanel } from './DecisionPanel'
 import { PdfViewer } from './PdfViewer'
 
@@ -33,7 +33,13 @@ export function DocumentDrawer({ id, onClose }: { id: number; onClose: () => voi
         ) : (
           <>
             <div className="hidden min-w-0 flex-1 md:block"><PdfViewer detail={query.data} /></div>
-            <div className="w-full shrink-0 border-l border-line md:w-[420px]"><DecisionPanel detail={query.data} /></div>
+            <div className="flex w-full shrink-0 flex-col border-l border-line md:w-[420px]">
+              {/* Phones cannot show a PDF inside a page, so it opens on its own. */}
+              <a href={adminFileUrl(id)} target="_blank" rel="noreferrer" className="m-2 inline-flex h-9 items-center gap-1.5 self-start rounded-full px-3.5 text-sm font-medium text-ink shadow-bevel md:hidden">
+                Open the PDF <ExternalLink className="size-4" aria-hidden />
+              </a>
+              <div className="min-h-0 flex-1"><DecisionPanel detail={query.data} /></div>
+            </div>
           </>
         )}
       </div>

@@ -9,7 +9,7 @@ import { SearchInput, SegmentedControl, Select } from '@propdocs/shared/ui/Form'
 import { useAccess } from '../api/access'
 import { pageGuide, ROLES, roleLabel } from '../help/knowledge'
 import type { RoleId } from '../help/knowledge'
-import { PageHeader } from '../layout/AppShell'
+import { PageHeader } from '../layout/PageHeader'
 import { NAV_SECTIONS } from '../layout/navigation'
 
 const ROLE_FILTERS: { id: RoleId | 'any'; label: string }[] = [
@@ -50,8 +50,8 @@ export function HelpPage() {
   return (
     <>
       <PageHeader
-        title="Help centre"
-        description="A guide to every page and what each role can do. Every page also has About this page at the top."
+        title="Help"
+        description="A short guide to every page, and what each role can do. The “?” beside a page’s title opens the same guide."
       />
       <SegmentedControl
         className="mb-4"
@@ -95,14 +95,17 @@ export function HelpPage() {
             {ROLE_FILTERS.map((r) => <option key={r.id} value={r.id}>{r.id === 'any' ? 'Pages for every role' : `Pages for ${r.label.toLowerCase()}`}</option>)}
           </Select>
         </div>
+        <Select className="mb-3 md:hidden" value={selected?.item.to ?? ''} onChange={(e) => update({ page: e.target.value })} aria-label="Page">
+          {visible.map(({ item }) => <option key={item.to} value={item.to}>{item.label}</option>)}
+        </Select>
         {/* Fills the window below the header; each side scrolls on its own. */}
         <div className="grid overflow-hidden rounded-2xl bg-surface shadow-card md:h-[calc(100dvh-18.5rem)] md:min-h-[24rem] md:grid-cols-[15rem_minmax(0,1fr)]">
-          <aside className="border-b border-line bg-canvas p-2 [overflow-anchor:none] md:overflow-y-auto md:border-r md:border-b-0">
+          <aside className="hidden bg-canvas p-2 [overflow-anchor:none] md:block md:overflow-y-auto md:border-r md:border-line">
             <nav className="space-y-2" aria-label="Pages">
               {sections.length === 0 && <p className="px-2 text-sm text-muted">Nothing matches “{query}”.</p>}
               {sections.map((s) => (
                 <div key={s.title}>
-                  <p className="px-2 pt-1 text-[10px] font-medium tracking-wide text-subtle uppercase">{s.title}</p>
+                  {s.title && <p className="px-2 pt-2 text-xs font-medium text-muted">{s.title}</p>}
                   <ul className="mt-1 space-y-0.5">
                     {s.items.map(({ item }) => {
                       const ItemIcon = item.icon
@@ -129,17 +132,17 @@ export function HelpPage() {
           </aside>
 
           {guide && Icon ? (
-            <article key={guide.path} className="p-6 [overflow-anchor:none] md:overflow-y-auto" aria-live="polite">
+            <article key={guide.path} className="p-4 [overflow-anchor:none] sm:p-6 md:overflow-y-auto" aria-live="polite">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-start gap-3">
                   <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary"><Icon className="size-5" aria-hidden /></span>
                   <div>
-                    <h4 className="text-lg font-semibold text-ink">{guide.title}</h4>
+                    <h4 className="text-lg font-medium text-ink">{guide.title}</h4>
                     <p className="mt-0.5 max-w-2xl text-sm text-muted">{guide.purpose}</p>
                   </div>
                 </div>
                 {mayOpen && (
-                  <Link to={guide.path} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover">
+                  <Link to={guide.path} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-3.5 text-sm font-medium text-white shadow-primary hover:bg-primary-hover">
                     Open {guide.title} <ArrowRight className="size-4" aria-hidden />
                   </Link>
                 )}
@@ -152,7 +155,7 @@ export function HelpPage() {
               )}
               <div className="mt-5 grid gap-6 lg:grid-cols-2">
                 <div>
-                  <p className="text-xs font-medium tracking-wide text-subtle uppercase">What you can do</p>
+                  <p className="text-sm font-medium text-ink">What you can do</p>
                   <ul className="mt-2 space-y-1.5 text-sm text-ink-2">
                     {guide.youCan.map((item) => (
                       <li key={item} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-ok" aria-hidden /> {item}</li>
@@ -161,14 +164,14 @@ export function HelpPage() {
                 </div>
                 <div className="space-y-5">
                   <div>
-                    <p className="text-xs font-medium tracking-wide text-subtle uppercase">Who uses it</p>
+                    <p className="text-sm font-medium text-ink">Who uses it</p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {guide.roles.map((r) => <Badge key={r} tone={r === user?.role ? 'info' : 'neutral'}>{roleLabel(r)}</Badge>)}
                     </div>
                   </div>
                   {guide.tabs && (
                     <div>
-                      <p className="text-xs font-medium tracking-wide text-subtle uppercase">Tabs on this page</p>
+                      <p className="text-sm font-medium text-ink">Tabs on this page</p>
                       <dl className="mt-2 divide-y divide-line rounded-xl ring-1 ring-line">
                         {guide.tabs.map(([name, what]) => (
                           <div key={name} className="grid grid-cols-[8rem_1fr] gap-3 px-3 py-2 text-sm">

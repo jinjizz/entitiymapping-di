@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231447e6'/%3E%3Cpath d='M10 7h8.5a6.5 6.5 0 0 1 0 13H15v5h-5zm5 4.5v4h3.5a2 2 0 0 0 0-4z' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
   <link rel="stylesheet" href="assets/guide.css">
   <style>
     :root {
@@ -160,7 +160,7 @@
   <header>
     <div class="wrap">
       <a class="brand" href="#top">
-        <span class="tile"><svg width="16" height="16" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 6h9.5a7 7 0 0 1 0 14H14v6H9zm5 5v4h4.5a2 2 0 0 0 0-4z" fill="#1447e6"/></svg></span>
+        <img src="assets/logo.svg" width="30" height="30" alt="">
         PropDocs Resolver
       </a>
       <nav aria-label="Sections">
@@ -188,7 +188,7 @@
           <a class="btn btn-secondary" href="#results">See the results</a>
           <a class="btn btn-secondary" href="https://github.com/jinjizz/entitiymapping-di" target="_blank" rel="noreferrer"><span style="display:inline-flex;width:18px;height:18px"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12c0 5.303 3.438 9.8 8.205 11.385c.6.113.82-.258.82-.577c0-.285-.01-1.04-.015-2.04c-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729c1.205.084 1.838 1.236 1.838 1.236c1.07 1.835 2.809 1.305 3.495.998c.108-.776.417-1.305.76-1.605c-2.665-.3-5.466-1.332-5.466-5.93c0-1.31.465-2.38 1.235-3.22c-.135-.303-.54-1.523.105-3.176c0 0 1.005-.322 3.3 1.23c.96-.267 1.98-.399 3-.405c1.02.006 2.04.138 3 .405c2.28-1.552 3.285-1.23 3.285-1.23c.645 1.653.24 2.873.12 3.176c.765.84 1.23 1.91 1.23 3.22c0 4.61-2.805 5.625-5.475 5.92c.42.36.81 1.096.81 2.22c0 1.606-.015 2.896-.015 3.286c0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></span>View on GitHub</a>
         </div>
-        <div class="shot rise" style="--d:320ms"><img src="assets/console-overview.jpg" alt="PropDocs overview: listings with documents, share filed without a person, what waits on people, and the five-step process" width="2048" height="1013"></div>
+        <div class="shot rise" style="--d:320ms"><img src="assets/console-overview.jpg" alt="PropDocs home: what needs you first, then the share filed without a person and the last run step by step" width="2048" height="1013"></div>
       </div>
     </div>
 
@@ -363,15 +363,17 @@
           <figure><div class="frame"><img src="assets/console-editor.jpg" alt="Website editor with the page on the left and its parts on the right" loading="lazy"></div>
             <figcaption><b>Edit the website like a document.</b> Point at a part to see its name, click to edit just that part, or type over a heading. Review before and after, then publish.</figcaption></figure>
         </div>
-        <figure><div class="frame"><img src="assets/console-review.jpg" alt="Review queue with the PDF beside plain-language evidence" loading="lazy"></div>
+        <figure><div class="frame"><img src="assets/console-review.jpg" alt="Review: the PDF beside the likely building and the reasons in sentences" loading="lazy"></div>
           <figcaption><b>Review in plain language.</b> A band in words and the sentences that decide it, next to the PDF. The machine ranks; the person confirms.</figcaption></figure>
+        <figure style="margin-top:16px"><div class="frame"><img src="assets/console-phone.jpg" alt="Home, Review, Runs and Documents on a phone" loading="lazy"></div>
+          <figcaption><b>On a phone too.</b> What needs you, a decision with its reasons, the last run and every document, wherever you are.</figcaption></figure>
         <figure style="margin-top:16px"><div class="frame"><img src="assets/console-spot-check.jpg" alt="Spot checks: a scanned lease that was filed automatically, with a button to confirm it is right" loading="lazy"></div>
           <figcaption><b>Spot checks.</b> A random share of automatic filings, here a scanned lease, for a person to confirm.</figcaption></figure>
         <div class="grid-2" style="margin:16px 0">
           <figure><div class="frame"><img src="assets/console-matching.jpg" alt="Matching page with the live matcher, data quality and settings" loading="lazy"></div>
             <figcaption><b>Measured, not promised.</b> Which matcher is live, how it did on unseen documents, and how often it was right on yours.</figcaption></figure>
-          <figure><div class="frame"><img src="assets/console-runs.jpg" alt="Scheduled Airflow runs, page by page, with run now and pause" loading="lazy"></div>
-            <figcaption><b>Runs.</b> Engine jobs and the scheduled Airflow runs, page by page. Run now or pause the schedule from the console.</figcaption></figure>
+          <figure><div class="frame"><img src="assets/console-runs.jpg" alt="Runs: four steps with what each one did, and the history below" loading="lazy"></div>
+            <figcaption><b>Runs.</b> Airflow's work in plain words: four steps, what each one did, and what to do when one fails. If Airflow is down, Run now still works.</figcaption></figure>
         </div>
         <div class="grid-2">
           <figure><div class="frame"><img src="assets/console-discover.jpg" alt="Connecting any MCP server: its tools listed, read-only, and checked against the PropDocs contract" loading="lazy"></div>
@@ -379,12 +381,12 @@
           <figure><div class="frame"><img src="assets/console-palette.jpg" alt="Command palette" loading="lazy"></div>
             <figcaption><b>Command palette.</b> Ctrl/⌘ K to jump anywhere or run an action.</figcaption></figure>
         </div>
-        <figure style="margin-top:16px"><div class="frame"><img src="assets/console-platform.jpg" alt="Platform page: every service with its logo, purpose and health" loading="lazy"></div>
-          <figcaption><b>Platform, for administrators.</b> PostgreSQL, MinIO, OpenSearch, Airflow, the engine, every document source and sign-in provider: what each does here and whether it is healthy.</figcaption></figure>
-        <figure style="margin-top:16px"><div class="frame"><img src="assets/console-help.jpg" alt="Help centre: a guide to every page and what each role can do" loading="lazy"></div>
-          <figcaption><b>Help centre.</b> A guide to every page: what it is for, what you can do there, which roles use it and its tabs. The same guide opens from <i>About this page</i>.</figcaption></figure>
-        <figure style="margin-top:16px"><div class="frame"><img src="assets/console-connectors.jpg" alt="Connections: each document source, its status and document count" loading="lazy"></div>
-          <figcaption><b>Connectors.</b> Every source, its status, and a live log of every read.</figcaption></figure>
+        <figure style="margin-top:16px"><div class="frame"><img src="assets/console-platform.jpg" alt="System health: one line says everything is working, then every service with its logo" loading="lazy"></div>
+          <figcaption><b>System health.</b> One line says whether everything works. Below it: the engine, Airflow, the database, storage, search, every source and sign-in provider, each with what it does here.</figcaption></figure>
+        <figure style="margin-top:16px"><div class="frame"><img src="assets/console-help.jpg" alt="Help: a guide to every page and what each role can do" loading="lazy"></div>
+          <figcaption><b>Help.</b> A guide to every page: what it is for, what you can do there, which roles use it and its tabs. The same guide opens from the <b>?</b> beside every title.</figcaption></figure>
+        <figure style="margin-top:16px"><div class="frame"><img src="assets/console-connectors.jpg" alt="Sources: each one with its logo, status and document count" loading="lazy"></div>
+          <figcaption><b>Sources.</b> Each one with its status, and a log of every read. If one is down, the others carry on.</figcaption></figure>
         <figure style="margin-top:16px"><div class="frame"><img src="assets/website.jpg" alt="Public listings website" loading="lazy"></div>
           <figcaption><b>Public listings.</b> Only verified documents reach the public site.</figcaption></figure>
       </div>

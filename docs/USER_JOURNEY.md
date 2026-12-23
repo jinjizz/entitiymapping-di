@@ -39,31 +39,30 @@ Open the console. The sign-in card offers Microsoft and Google first.
    an administrator turns it on. Close it.
 2. Under *or try a demo account*, click **Sign in** next to **Documents team**.
 
-## 3. Overview: the business in four numbers
+## 3. Home: what needs you
 
-**Expect:** listings with documents, the share filed without a person, what is waiting for a person (115, with the
-oldest wait), and website enquiries. The green banner reads *Nothing is public without approval*. The **Process**
-tab shows the five steps with counts; **Documents** and **Activity** hold the breakdowns and recent runs.
+**Expect:** a short list, most urgent first: 115 documents need your decision, some automatic filings to double-check, 16
+files that could not be read. Below it, the last run as four steps, then the numbers, a decision trend and where every
+document stands.
 
-Click any number to open the page behind it. Click **About this page** (top right) on any page for a plain-language
-guide to it and its tabs.
+Click any line or number to open the page behind it. Click the **?** beside a page's title for a plain-language guide.
+The console also works on a phone: the same menu opens from the top left.
 
 ## 4. Review a match the system was unsure about
 
-1. Open **Review queue** and find `19726_10th_Street_Southeast_Brochure_FINAL.pdf` (search `19726`).
+1. Open **Review** and find `19726_10th_Street_Southeast_Brochure_FINAL.pdf` (search `19726`).
 2. Read the panel: the PDF on one side; on the other, the candidate buildings with their photos and the evidence
-   in sentences. Point at a building's name for its photo card.
+   in sentences. Unlikely buildings are folded away. Point at a building's name for its photo card.
 
-**Expect:** score 0.80, below the 0.85 auto-file line. The file was in `Google Drive - Marketing/Old` with no
+**Expect:** under *Scores*, 0.80, below the 0.85 auto-file line. The file was in `Google Drive - Marketing/Old` with no
 property code, so only the address matched.
 
-3. Press **A** (or click **Approve**).
+3. Press **A** (or click **Yes, file it here**).
 4. Refresh the website page from step 1. **Expect:** the brochure is listed as verified and opens.
 
 ## 5. Properties and documents, both ways
 
-1. Open **Properties**. **Expect:** chips with counts (No public documents, Documents waiting, Has public documents,
-   Hidden), each row showing the document types on file. Pick *Brochure* and *is missing it*. **Expect:** only
+1. Open **Properties**. **Expect:** chips with counts (No public documents, Documents waiting, Complete, Hidden), each row showing the document types on file. Under **Filters**, pick *Brochure* and *is missing it*. **Expect:** only
    buildings without a brochure. Clear filters.
 2. Click **19726 10th St SE**. **Expect:** the brochure you approved, marked *On website*.
    Click it to read it in the small viewer inside the panel.
@@ -72,21 +71,24 @@ property code, so only the address matched.
 4. Click **Add property**, fill in an address, save. Untick **Show on the website** on a building and save.
    **Expect:** the hidden building disappears from the website search.
 
-## 6. Connections and runs
+## 6. Sources and runs
 
-1. **Connections → Sources:** each source with its product logo (SharePoint, Google Drive, MCP), status and document
+1. **Sources:** each source with its product logo (SharePoint, Google Drive, MCP), status and document
    count. **Test** checks a source without using it. The same logo marks each document's source in lists and the viewer.
-2. **Connections → Read log:** every read the system made from your sources, page by page.
-3. **Runs → Engine jobs:** start **Match again**. **Expect:** a new job with live progress.
-4. **Runs → Scheduled (Airflow):** the automatic schedule, each run and its steps. **Run now** and **Pause schedule**
-   work from here; **Open Airflow** shows the same runs at http://localhost:8090.
+2. **Sources → Read log:** every read the system made from your sources, page by page.
+3. **Runs:** press **Run now**. **Expect:** four steps light up one after another (collect and read, match, safety checks,
+   catalogue), each saying what it did. The run also shows in Airflow (**Open Airflow**, http://localhost:8090).
+4. Open an older run under **History** to see its steps. **Pause schedule** stops new runs from starting by themselves;
+   **Run now** still works, because the engine then does the work directly.
+5. Stop Airflow (`docker compose stop airflow`) and reload. **Expect:** a line saying scheduled runs are on hold, the full
+   history still there, and **Run now** still working. Start it again.
 
 ## 6b. Double-check what was filed automatically
 
-**Review queue → Spot checks.** One automatic filing in twenty is picked at random. Open one and click **Yes, this is
-right**, or correct it. **Expect:** *Matching → Measured on your documents* counts it and says what the sample proves.
+**Review → Double-check.** One automatic filing in twenty is picked at random. Open one and click **Yes, this is
+right**, or correct it. **Expect:** *Matching → How often it is right* counts it and says what the sample proves.
 
-Now open any filed document, choose **Covers another property too** and pick a second building. **Expect:** it is listed
+Now open any filed document, choose **Also covers…** and pick a second building. **Expect:** it is listed
 under both, and a brochure shows on both pages of the website.
 
 Find a file in the `2023 scans` folder. **Expect:** *Read from a scan. The reader was 9x% sure of the words.* The page is an
@@ -94,14 +96,14 @@ image with no text of its own.
 
 ## 7. How matching decides
 
-**Matching → How it works:** read the PDF, score the likely buildings, then the ways a document can leave
+**Matching → How it decides:** read the PDF, score the likely buildings, then the ways a document can leave
 (filed automatically, a person checks, another building unexplained, near tie, conflict, set aside). **Settings** holds the thresholds, each
 explained; every change is recorded.
 
 ## 8. The website team
 
-Sign out (bottom of the sidebar) and sign in as **Website team**. **Expect:** Overview, Properties, Website editor
-and Enquiries; no review queue or matching. Calling those routes returns `403` from the backend.
+Sign out (bottom of the menu) and sign in as **Website team**. **Expect:** Home, Properties, Website editor
+and Enquiries; no review or matching. Calling those routes returns `403` from the backend.
 
 1. **Website editor:** the page sits on the left like a document. Point at a part to see its name; click it to edit
    only that part on the right, or click a heading and type over it. Switch to tablet and phone.
@@ -111,17 +113,17 @@ and Enquiries; no review queue or matching. Calling those routes returns `403` f
 
 ## 9. The administrator
 
-Sign out and sign in as **Administrator**. **Expect:** everything, plus Activity log, Platform and Settings.
+Sign out and sign in as **Administrator**. **Expect:** everything, plus Activity, System health and Settings.
 
-1. **Activity log:** your approval from step 4, with your name and time.
-2. **Platform:** every service the platform runs on (PostgreSQL, MinIO, OpenSearch, Airflow, the engine, each
-   document source and each sign-in provider) with its logo, what it does here and whether it is healthy. Links open
-   Airflow, the MinIO console and the API reference.
-3. **Settings → Company sign-in:** paste a Microsoft or Google app registration, **Test connection**, switch it on.
-4. **Matching → Retrain now:** the matcher learns from the decisions made so far and goes live only if it beats the
-   current one on documents it has never seen. **Expect:** the review queue drops sharply (to about 20 in our runs)
-   while the banner still reads *Nothing is public without approval*.
-5. **Help centre:** the *Pages* tab lists every page beside its guide; pick *Matching* and see its tabs and tip. The
+1. **Activity:** your approval from step 4, with your name and time.
+2. **System health:** the first line says whether everything works. Below it, every service (PostgreSQL, MinIO, OpenSearch,
+   Airflow, the engine, each source and sign-in provider) with what it does. Links open Airflow, MinIO and the API
+   reference.
+3. **Settings → Sign-in:** paste a Microsoft or Google app registration, **Test connection**, switch it on.
+4. **Matching → Learn now:** the matcher learns from the decisions made so far and goes live only if it beats the
+   current one on documents it has never seen. **Expect:** Review drops sharply (to about 20 in our runs)
+   while Home still says nothing is on the website without a confident match or approval.
+5. **Help:** the *Pages* tab lists every page beside its guide; pick *Matching* and see its tabs and tip. The
    role filter shows only the pages one role uses; the *Roles* tab shows the three role cards, yours highlighted.
 
 ## 10. Prove the rules hold

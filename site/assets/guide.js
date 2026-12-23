@@ -32,8 +32,8 @@
         },
         {
           q: 'What do the three parts look like?',
-          a: `<ul><li><b>The console</b> for staff: overview, review queue, documents, properties, website editor,
-            connections, matching, runs and the help centre.</li>
+          a: `<ul><li><b>The console</b> for staff: home, review, documents, properties, website editor,
+            runs, sources, matching and help. It works on a phone too.</li>
             <li><b>The public website</b>: listings that show only verified documents.</li>
             <li><b>The engine</b>: workers that read, match and check documents on a schedule.</li></ul>`,
           link: ['#product', 'Screenshots'],

@@ -121,12 +121,28 @@ The two are layered, not duplicated:
 
 **DAGs** (`services/orchestrator/dags`):
 
-- `propdocs_pipeline`, every 15 minutes: `sync_and_read_documents` → `match_to_properties` → `quality_gate`.
+- `propdocs_pipeline`, every 15 minutes: `sync_and_read_documents` → `match_to_properties` → `quality_gate` →
+  `publish_metadata`.
 - `propdocs_learning`, weekly: `train_and_evaluate` → `quality_gate`.
 
 Each task queues one engine job and waits for it. Airflow never imports PropDocs code, so the engine can change
-freely behind the job contract (a kind in; a status, a message and a structured result out). The console's "Run
-pipeline" button and the CLI use the same queue, so a manual run and a scheduled run behave identically.
+freely behind the job contract (a kind in; a status, a message and a structured result out). The CLI and the console use the same queue and do the same four steps.
+
+**One run, whoever starts it.** A row in `RUNS` groups the jobs of one trip through the pipeline. Airflow passes its run id
+with every job (one job per step); the engine's own timer does all four steps in one job and records each as it goes.
+`services/backend/propdocs_api/services/runs.py` turns either into the same steps, sentences and advice for the Runs
+page. The history is read from our own tables, so it needs no answer from Airflow.
+
+| What happens | What the system does |
+|---|---|
+| Airflow loses track of a step and retries it | the retry joins the job still running; the work is not started twice |
+| Airflow is down or paused and someone presses *Run now* | the whole run goes straight to the engine |
+| Airflow fails before it reaches the backend (a wrong token) | the Runs page says so and names the setting |
+| One source cannot be read | its changes are rolled back, the others carry on, the run says which was skipped |
+| A source that had files suddenly lists none | treated as down, not as emptied: nothing is taken off the website |
+
+The backend signs in to Airflow with `PDR_AIRFLOW_PASSWORD` (`services/airflow.py`), and `services/orchestrator/start.sh`
+gives Airflow the same one.
 
 With `PDR_SCHEDULER=airflow` the engine stops scheduling itself. Without Airflow (`PDR_SCHEDULER=engine`, the
 default outside Docker), the worker queues a sync every `SYNC_INTERVAL_SECONDS`, so small deployments need
@@ -357,19 +373,20 @@ viewer) and the waiting documents whose best candidate is this building; **Attac
 ## The console
 
 One app, three roles, every page guarded on the server by area (`identity/roles.py`) and described in plain words in
-`services/admin/src/help/knowledge.ts`, which feeds both *About this page* and the Help centre.
+`services/admin/src/help/knowledge.ts`, which feeds both the **?** beside each title and the Help page.
 
 | Page | Who | What it is for |
 |---|---|---|
-| Overview | everyone | Four KPIs (listings with documents, share filed without a person, waiting for a person, enquiries), the publish invariant, and tabs for the five-step process, breakdowns and activity. Every figure is a count (`services/executive.py`) |
-| Review queue, Documents | admin, documents team | Decide uncertain matches; every document with its journey |
+| Home | everyone | What needs this person, most urgent first; the last run; four numbers and a trend. Every figure is a count (`services/executive.py`) |
+| Review, Documents | admin, documents team | Decide uncertain matches; every document with its journey |
 | Properties | everyone | Filter by state, city and document type present or missing; add, edit or hide buildings; read, attach and see suggested documents |
-| Connections, Runs, Matching | admin, documents team | Sources and their read log; engine jobs and the Airflow schedule; the matcher, its settings and calibration |
+| Runs, Sources, Matching | admin, documents team | Each run step by step, with what went wrong and what to do; sources and their read log; how often matching is right, and its settings |
 | Website editor, Enquiries | admin, website team | Edit the public site like a document and publish; answer enquiries |
-| Activity log, Platform, Settings | admin | Every decision; every service's logo, purpose and health; sign-in, people and access keys |
+| Activity, System health, Settings | admin | Every decision; whether each service works; sign-in, people and access keys |
 
 Conventions: lists are paged on the server with the controls above the list, pages with several views use tabs
-kept in the address (`?tab=`), and the sidebar folds to icons (Ctrl+B).
+kept in the address (`?tab=`), and the menu folds to icons (Ctrl+B) or, on a phone, into a drawer. Screens show words, never codes: status names
+live in `packages/shared/src/ui/Badge.tsx`, run sentences in `services/runs.py`.
 
 ## Data quality
 
@@ -458,7 +475,7 @@ Three layers, each where it belongs:
   | Runs | change | change | read |
   | Connections | change | change | none |
   | Website and enquiries | change | none | change |
-  | Activity log, Platform page, sign-in, people, access keys | change | none | none |
+  | Activity, System health, sign-in, people, access keys | change | none | none |
 
   Three roles on purpose: one person who runs it, one team per side (documents in, website out). Accounts with a
   retired role (`REVIEWER`, `VIEWER`) are migrated on start-up by `propdocs_core.db.retire_old_roles`.
@@ -483,7 +500,7 @@ Three layers, each where it belongs:
 ## Observability
 
 - JSON logs from every Python service, one line per event; one line per connector call.
-- Engine heartbeats in `ENGINE_HEARTBEATS`, shown on the console's Platform page (Engine workers tab), next to the
+- Engine heartbeats in `ENGINE_HEARTBEATS`, shown on the console's System health page, next to the
   live health of every service the platform runs on.
 - Job progress and structured results in `JOBS`; Airflow's run history and task logs on top.
 - Decisions in `AUDIT_LOG` with matcher and policy versions; configuration changes in `PLATFORM_EVENTS`.
@@ -494,7 +511,8 @@ Three layers, each where it belongs:
   which the system is built to collect.
 - Handwriting, stamps over text and complex tables are beyond Tesseract. Such scans go to a person.
 - SharePoint and Google Drive have been tested on recorded responses, not on a live tenant.
-- Airflow runs as one container here; its own UI is in demo mode (every visitor is an administrator).
+- Airflow runs as one container here, with one shared password in production. Use its SSO auth manager and Helm chart for
+  a larger team.
 - Accepted documents are not reopened when better evidence arrives; only the open queue is re-scored.
 
 ## Roadmap

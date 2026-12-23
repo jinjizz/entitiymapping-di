@@ -15,7 +15,7 @@ Rules for anyone changing PropDocs, person or coding agent. Read `README.md` fir
   to `TUNE` and write a new set after freezing the code.
 - **Roles are enforced on the server.** Three roles only: administrator, documents team, website team
   (`services/backend/propdocs_api/identity/roles.py`). Mount every console router with an area guard in `main.py`;
-  hiding a page in the console is a convenience, not the control. The activity log and platform status are
+  hiding a page in the console is a convenience, not the control. Activity and system health are
   administrator-only.
 - **MCP is read-only.** Every tool on both MCP servers is registered with `read_only_hint`; contract tests fail
   otherwise. A tool that changes data needs a design discussion first, not a flag.
@@ -43,7 +43,7 @@ Rules for anyone changing PropDocs, person or coding agent. Read `README.md` fir
 - Lists are paged on the server; the page controls sit **above** the list, beside its filters. Never infinite scroll.
 - A page with several views uses tabs (`SegmentedControl`) kept in the address (`?tab=` or `?view=`), not a long scroll.
 - Every page has a guide in `services/admin/src/help/knowledge.ts` (purpose, what you can do, roles, tabs, tip). It
-  feeds *About this page* and the Help centre, and its `roles` decide the menu. Update it in the same commit as the page.
+  feeds the **?** beside each title and the Help page, and its `roles` decide the menu. Update it in the same commit as the page.
 - Overlays opened from the top bar render through a portal (the bar's backdrop blur traps fixed elements).
 
 ## Where things go

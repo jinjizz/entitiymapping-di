@@ -36,7 +36,7 @@ If a column was missed, name it: `--map property_code=AssetRef --map address="Ad
 ```bash
 python scripts/new_env.py https://console.example.com   # writes .env with random secrets
 cp buildings.csv import/buildings.csv
-# in .env, set PDR_WEBSITE_PUBLIC_URL to the public website's address
+# in .env, set PDR_ORGANISATION to your name and PDR_WEBSITE_PUBLIC_URL to the public website's address
 docker compose up -d --build
 ```
 
@@ -49,13 +49,13 @@ start with any demo password, and the console is closed until someone signs in.
 docker compose exec backend python -m propdocs_api.cli.setup_link
 ```
 
-Open the link once, within half an hour. Under **Settings → Company sign-in** connect Microsoft Entra ID or Google
+Open the link once, within half an hour. Under **Settings → Sign-in** connect Microsoft Entra ID or Google
 Workspace, sign out, and sign in with your own account: the first person to arrive through the directory becomes the
 administrator.
 
 ## 4. Connect the documents
 
-**Connections → Add**: SharePoint, Google Drive, a mounted folder, or any MCP server. Access is read-only and every
+**Sources → Add a source**: SharePoint, Google Drive, a mounted folder, or any MCP server. Access is read-only and every
 read is logged. **Test** first, then switch it on. The next scheduled run (every 15 minutes) reads the files.
 
 Scans are read with Tesseract. For other languages set these in `.env` and rebuild:
@@ -70,7 +70,7 @@ PDR_OCR_LANGUAGES=eng+hin+mar
 The matcher starts careful. Expect it to file documents that carry a code, and to ask about most of the rest.
 
 1. **Review the queue.** Every approval, correction and discard teaches it.
-2. **Retrain** after about 100 decisions, then weekly (Airflow does it by itself). A new matcher goes live only if it
+2. Press **Learn now** under Matching after about 100 decisions, then weekly (Airflow does it by itself). A new matcher goes live only if it
    beats the current one on documents it has not seen.
 3. **Do the spot checks.** One in twenty automatic filings is picked at random for someone to confirm. This, not any
    benchmark, is your real accuracy: **Matching → Measured on your documents**.

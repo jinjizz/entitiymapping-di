@@ -1,3 +1,5 @@
+<img src="docs/assets/logo.svg" width="72" height="72" alt="">
+
 # PropDocs Resolver
 
 **Entity resolution for documents.** PropDocs maps every file in an organisation's document repositories to the
@@ -130,8 +132,8 @@ Access keys for AI tools are created in **Settings → Access keys for AI tools*
 | Who | Where | What they do |
 |---|---|---|
 | Visitors (tenants, brokers) | Website, :8080 | Search buildings, open verified documents, send an enquiry or book a tour |
-| Administrator | Console, :8081 | Everything, plus the activity log, the Platform page (every service, its logo and health), company sign-in, people and access keys |
-| Documents team | Console, :8081 | Review queue, documents, properties, connections, runs and matching |
+| Administrator | Console, :8081 | Everything, plus the activity log, system health (every service and whether it works), company sign-in, people and access keys |
+| Documents team | Console, :8081 | Review, documents, properties, runs, sources and matching |
 | Website team | Console, :8081 | Properties (add, edit, hide, attach documents), the website editor and enquiries |
 | AI assistants | Platform MCP, :8000/platform/mcp | Look up buildings, documents and the review queue, read-only, with an access key |
 
@@ -149,15 +151,16 @@ The full guide, with what to expect at every step, is **[docs/USER_JOURNEY.md](d
 minutes, from a fresh reset). In short:
 
 1. **Visitor:** the website page for *19726 10th St SE* has no documents yet.
-2. **Documents team:** the Overview shows 115 documents waiting. In the review queue, that building's brochure
+2. **Documents team:** Home says 115 documents need a decision. In Review, that building's brochure
    scored 0.80 (it sat in an old marketing folder with no code). Approve it; the website shows it at once.
 3. **Properties:** the building now lists the brochure, readable in a small viewer. Other buildings suggest waiting
    documents to attach with one click; leases attach but stay internal.
-4. **Connections and Runs:** test a source, read every call it made, start a run, pause the Airflow schedule.
+4. **Runs and Sources:** follow a run step by step, start one, pause the Airflow schedule; test a source and read every
+   call it made.
 5. **Website team:** edit the home page by clicking it, review before and after, publish, restore a version, then
    answer an enquiry sent from the website.
-6. **Administrator:** see the approval in the activity log, open Platform (Postgres, MinIO, OpenSearch, Airflow, sources and sign-in at a glance), set up company sign-in, and
-   retrain the matcher: the queue drops to about 20 while nothing unapproved goes public.
+6. **Administrator:** see the approval under Activity, open System health (Postgres, MinIO, OpenSearch, Airflow,
+   sources and sign-in at a glance), set up company sign-in, and let the matcher learn: the queue drops to about 20 while nothing unapproved goes public.
 
 ## How it works
 
@@ -221,7 +224,7 @@ bytes in MinIO, from which the backend streams PDFs.
 | Service | Folder | Role |
 |---|---|---|
 | `website` | `services/website` | Public site: property search, markets, building pages with verified documents, About and Contact with a working enquiry form. Its nginx forwards `/api/listings/*` only, so admin routes do not exist on the public origin. |
-| `admin` | `services/admin` | Staff console, filtered by role: overview, review queue, documents, properties, connections, runs, matching, website editor, enquiries, activity log, platform, settings and a help centre. Ctrl/⌘ K jumps anywhere. |
+| `admin` | `services/admin` | Staff console, filtered by role, on a computer or a phone: home, review, documents, properties, website editor, enquiries, runs, sources, matching, activity, system health, settings and a help centre. Ctrl/⌘ K jumps anywhere. |
 | `backend` | `services/backend` | FastAPI. Read models, review decisions, job enqueueing. Never runs pipeline code. Stateless, 2 workers. |
 | `engine` | `services/engine` | Entity-resolution worker: sync, archive, extract (with OCR), match, route, train, quality checks. Claims jobs and parts of jobs on leases, so `--scale engine=N` shares the work. Also runs the one-shot `bootstrap`. |
 | `connectors` | `services/connectors` | MCP server over the document repositories (`list_sources`, `list_files`, `fetch_file`, `test_source`, `discover_server`). The only service with source access; one JSON log line per call. The engine reads sources through it. |
@@ -235,20 +238,19 @@ bytes in MinIO, from which the backend streams PDFs.
 
 | Page | Who | What it does |
 |---|---|---|
-| Overview | everyone | Four KPIs (listings with documents, share filed without a person, waiting for a person, enquiries), the publish invariant, and tabs for the five-step process with a 14-day decision trend, breakdowns and activity |
-| Review queue | admin, documents team | Uncertain matches with the PDF, candidate buildings (photo and hover card) and the evidence in sentences; a *Spot checks* lane to confirm a random share of automatic filings; one document can be filed under several buildings |
-| Documents | admin, documents team | Every file with its status, journey and the buildings it may belong to |
+| Home | everyone | What needs you, most urgent first, each line opening the place to deal with it; the last run step by step; four numbers; a 14-day decision trend |
+| Review | admin, documents team | Uncertain matches with the PDF, the likely buildings and the evidence in sentences, unlikely ones folded away; a *Double-check* lane to confirm a random share of automatic filings; one document can be filed under several buildings |
+| Documents | admin, documents team | Every file, its status, and where it is filed (or *Maybe*, when that is only a suggestion) |
 | Properties | everyone | Every building, filtered by state (no public documents, documents waiting, hidden), city, or a document type it has or is missing, and sorted by what needs attention; add, edit or hide; read documents in a small viewer; attach suggested ones |
-| Connections | admin, documents team | Sources with their status and test; *Read log* of every read |
-| Runs | admin, documents team | Engine jobs with live progress; the Airflow schedule page by page, run now, pause |
-| Matching | admin, documents team | *How it works* (the decision drawn out), the live matcher and retraining, accuracy measured on your documents, settings, calibration |
+| Sources | admin, documents team | Each source with its status and test; *Read log* of every read |
+| Runs | admin, documents team | Each run as four steps with what every step did; what went wrong and what to do; run now, pause. The same page with Airflow or without it |
+| Matching | admin, documents team | *Results* (how often it is right on your documents, learning, safety checks), *How it decides*, *Settings*, and calibration for analysts |
 | Website editor, Enquiries | admin, website team | Edit and publish the public site; answer enquiries |
-| Activity log, Platform, Settings | admin | Every decision; every service with its logo, purpose and health; sign-in, people and access keys |
+| Activity, System health, Settings | admin | Every decision as a sentence; whether each service works; sign-in, people and access keys |
 
-Every page has **About this page** (what it is for, what you can do, its tabs, who uses it). The **Help centre** has two
-tabs: *Pages*, a searchable guide to every page shown beside the menu's list, and *Roles*, what each role can and
-cannot do. Lists are paged with the controls above them, multi-view pages use tabs kept in the
-address, the sidebar folds to icons (Ctrl+B), and Ctrl/⌘ K jumps anywhere.
+The **?** beside a page's title says what the page is for, what you can do and who uses it; **Help** holds the same guides
+and what each role can do. Everything works on a phone. Lists are paged, views and filters are kept in the address, the
+menu folds to icons (Ctrl+B), and Ctrl/⌘ K jumps anywhere.
 
 ## Platform features
 
@@ -363,6 +365,8 @@ ones that matter most:
 | `PDR_DEMO_LOGIN` | One-click demo accounts; local only |
 | `PDR_SESSION_COOKIE_SECURE` | `true` behind HTTPS |
 | `PDR_SCHEDULER` | `airflow` or the engine's built-in timer |
+| `PDR_AIRFLOW_PASSWORD`, `PDR_AIRFLOW_PUBLIC_URL` | The password Airflow asks for and the console signs in with; where people open Airflow |
+| `PDR_ORGANISATION` | Your name, shown in the console |
 | `PDR_OBJECT_STORE`, `PDR_S3_*` | `s3` (MinIO or any S3 API), `local` (a folder) or `none` |
 | `PDR_FORCE_RESEED` | `1` rebuilds the demo data on the next `bootstrap` |
 
@@ -390,7 +394,7 @@ python -m propdocs_engine.benchmark.run --gate   # after any change to matching 
 GitHub runs all of it on every push, with the tests on SQLite and on Postgres, and starts the whole stack in Docker.
 
 The test suite (160 tests) seeds the synthetic corpus and drives the real API: the pipeline end to end, the
-publish invariant, review and properties flows, roles and area guards, MCP read-only contracts, Airflow paging, the
+publish invariant, review and properties flows, roles and area guards, MCP read-only contracts, runs with and without Airflow, the
 Overview KPIs, sign-in and the website editor. For a manual pass, follow [docs/USER_JOURNEY.md](docs/USER_JOURNEY.md).
 
 ## Repository layout

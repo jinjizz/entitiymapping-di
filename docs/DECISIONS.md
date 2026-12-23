@@ -67,7 +67,23 @@ for tables or handwriting; they want a GPU or more time per page. One class to r
 Codes, parcel numbers and postcodes had been written into the code for one county. Now their shapes come from the
 list (`matching/code_match.py`, `matching/blocking.py`). A company in Mumbai or Manchester changes no code.
 
-## 8. Known and not built yet
+## 8. The console reads its own history, not Airflow's
+
+The Runs page first showed Airflow's run list. It went blank without Airflow, needed one request per run for the steps, and
+could only say "failed". Now each job says which run it belongs to, and the page is written from our tables. Airflow is
+asked for two things only: what is planned, and whether it still means to retry. So a stopped Airflow costs the console a
+line of text, and *Run now* keeps working.
+
+**Would change our mind:** pipelines that do much of their work outside the engine.
+
+## 9. An empty source is a broken source
+
+A network share that is not mounted looks the same as an empty folder. Believing it would take every document from it off
+the website within fifteen minutes. A source that had ten files or more and now lists none is treated as down.
+
+**The price:** after really emptying a source, someone has to switch it off.
+
+## 10. Known and not built yet
 
 | | Why it waits |
 |---|---|

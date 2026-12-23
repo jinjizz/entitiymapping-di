@@ -17,6 +17,7 @@ It learns from every decision, and it measures its own mistakes.
 | Learning | Live. Weekly, promoted only when better | `tests/integration/test_learning.py` |
 | Measuring real accuracy | Live. Needs people to do the spot checks | `tests/integration/test_spot_checks.py` |
 | Scaling out | Live. Large runs are shared; a killed worker is replaced | `tests/integration/test_queue.py`, on Postgres |
+| Runs and Airflow | Live. Same page with Airflow, without it, or while it is down | `tests/integration/test_runs.py`; real Airflow in the Docker check |
 | Your own data | Live. CSV in, no code changes | [YOUR_DATA.md](YOUR_DATA.md) |
 | Production mode | Live. Refuses demo secrets, console closed by default | `tests/integration/test_production_mode.py` |
 | SharePoint and Google Drive | Built, tested on recorded responses, **not yet on a live tenant** | `services/connectors/tests/` |
@@ -37,32 +38,41 @@ It learns from every decision, and it measures its own mistakes.
 
 | Number | Where | Worry when |
 |---|---|---|
-| Documents public without approval | Overview banner | ever above 0; the pipeline stops by itself |
-| Measured accuracy | Matching → Measured on your documents | below 98% with 20 or more checked |
-| Waiting for a person | Overview | growing week on week; retrain, then read the queue for a new kind of document |
-| Unreadable files | Matching → Data quality | above 10%; usually a broken export at the source |
-| Sources synced recently | same | a source missed three syncs: test it under Connections |
+| Documents public without approval | Home, first line | ever above 0; the pipeline stops by itself |
+| Measured accuracy | Matching → How often it is right | below 98% with 20 or more checked |
+| Waiting for a person | Home | growing week on week; press *Learn now*, then read the queue for a new kind of document |
+| Unreadable files | Matching → Safety checks | above 10%; usually a broken export at the source |
+| Sources synced recently | same | a source missed three syncs: test it under Sources |
 
 ## When something goes wrong
 
-**A document was filed under the wrong building.** Open it, choose *Assign another property*. It leaves the website at
-once, the correction becomes a training example, and the activity log shows which matcher and policy did it. If it
+**A document was filed under the wrong building.** Open it, choose *Another property*. It leaves the website at
+once, the correction becomes a training example, and Activity shows which matcher and policy did it. If it
 happens twice in the same way, add the pattern to `benchmark/documents.py` first, watch it fail, then fix the rule.
 
-**Too many wrong at once.** Matching → *Switch back to the rule matcher*. One click; the open queue is re-scored.
+**Too many wrong at once.** Matching → *Go back to fixed rules*. One click; the open queue is re-scored.
 Accepted documents are not touched.
 
-**A run seems stuck.** Look at Platform → Engine workers. A dead worker's job is taken over after 90 seconds
+**A run failed.** Open Runs. It says what went wrong and what to do. *Run now* is always safe to press again.
+
+**Airflow is down.** Documents can still be filed: *Run now* hands the run to the engine. If Airflow asks for a password the
+console does not have, `PDR_AIRFLOW_PASSWORD` differs between the two; it is one line in `.env`.
+
+**A run seems stuck.** System health says how many workers are online. A dead worker's job is taken over after 90 seconds
 (`PDR_JOB_LEASE_SECONDS`), and given up after three attempts with the reason on the job. Nothing needs clearing by
 hand.
 
-**A source is down.** Files that cannot be fetched stay *new* and are retried on the next run. The rest continue.
+**A source is down.** The others carry on, the run says which one was skipped, and nothing of it leaves the website. A share
+that had files and suddenly shows none counts as down. If someone really emptied it, switch the source off.
 
 **Everyone is locked out.** `docker compose exec backend python -m propdocs_api.cli.setup_link` prints a one-time
 administrator link.
 
 **Restore from backup.** Postgres is the system of record: back it up. MinIO can be refilled from the sources, search
 from Postgres. Keep `PDR_SECRET_KEY` with the backup, or stored credentials cannot be read.
+
+**Upgrading a production installation from before December 23, 2026.** Add `PDR_AIRFLOW_PASSWORD=<a random value>` to `.env`; the
+services refuse to start without it. The database upgrades itself.
 
 ## Change it
 
@@ -73,6 +83,7 @@ from Postgres. Keep `PDR_SECRET_KEY` with the backup, or stored credentials cann
 | Another OCR reader | `pdf/ocr.py`, one class |
 | Another document source | copy `services/connectors/propdocs_connectors/providers/_template` |
 | A database change | append a step to `libs/core/propdocs_core/migrations.py`; never edit an old one |
+| What a run says on screen | `services/backend/propdocs_api/services/runs.py` |
 | A setting people can edit | `TUNABLES` in `libs/core/propdocs_core/runtime.py` |
 
 Read [AGENTS.md](../AGENTS.md) before the first commit and [DECISIONS.md](DECISIONS.md) before changing how matching

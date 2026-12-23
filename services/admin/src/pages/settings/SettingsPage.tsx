@@ -9,10 +9,12 @@ import { SegmentedControl } from '@propdocs/shared/ui/Form'
 import { useEvents } from '../../api/platform'
 import { PageHeader } from '../../layout/PageHeader'
 import { AccessTab } from './AccessTab'
+import { ConfigurationTab } from './ConfigurationTab'
 import { McpTab } from './McpTab'
 import { SsoTab } from './SsoTab'
 
 const TABS = [
+  { value: 'config', label: 'Configuration' },
   { value: 'sso', label: 'Sign-in' },
   { value: 'access', label: 'People' },
   { value: 'mcp', label: 'AI tools' },
@@ -70,14 +72,15 @@ function ActivityTab() {
 
 export function SettingsPage() {
   const [params, setParams] = useSearchParams()
-  const tab = TABS.find((t) => t.value === params.get('tab'))?.value ?? 'sso'
+  const tab = TABS.find((t) => t.value === params.get('tab'))?.value ?? 'config'
   return (
     <>
       <PageHeader
         title="Settings"
-        description="Who can sign in, what each person may do, and which AI tools may read the data."
+        description="How PropDocs is set up, who can sign in, and which AI tools may read the data."
       />
       <SegmentedControl<Tab> className="mb-5" value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} options={[...TABS]} />
+      {tab === 'config' && <ConfigurationTab />}
       {tab === 'sso' && <SsoTab />}
       {tab === 'access' && <AccessTab />}
       {tab === 'mcp' && <McpTab />}

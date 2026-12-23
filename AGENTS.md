@@ -56,6 +56,7 @@ Rules for anyone changing PropDocs, person or coding agent. Read `README.md` fir
 | A new way documents mislead the matcher | a family in `services/engine/propdocs_engine/benchmark/documents.py`, first |
 | New infrastructure setting | `libs/core/propdocs_core/config.py`, overridable as `PDR_<NAME>` |
 | New setting people may change at run time | `TUNABLES` in `libs/core/propdocs_core/runtime.py` (range, group, plain-words help); it appears in Matching → Settings |
+| New address, password or schedule an administrator sets | `GROUPS` in `libs/core/propdocs_core/environment.py`, a check in `services/environment_checks.py`; it appears in Settings → Configuration. Read it from `SETTINGS` when it is used, never at import |
 | New console page | `services/admin/src/pages/`, a route in `main.tsx`, a menu entry in `layout/navigation.ts`, a guide in `help/knowledge.ts`, and an area guard on its API |
 | New KPI on the Overview | `services/backend/propdocs_api/services/executive.py` plus a test in `tests/integration/test_overview.py` |
 | Shared types or rules between services | `libs/core` |

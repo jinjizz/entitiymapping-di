@@ -1,8 +1,9 @@
 """Website content: public read of what is live; editor draft, publish, history and restore."""
 
 from datetime import UTC, datetime
+from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -10,6 +11,7 @@ from propdocs_api.identity.session import console_actor
 from propdocs_api.identity.store import record
 from propdocs_api.site.definitions import PHOTO_LIBRARY, PLACEHOLDERS, ContentError, validate
 from propdocs_api.site.pages import PAGES
+from propdocs_core.config import SETTINGS
 from propdocs_core.constants import PlatformAction
 from propdocs_core.db import get_session
 from propdocs_core.models import SiteContent, SiteRevision
@@ -42,6 +44,17 @@ def public_content(session: Session = Depends(get_session)) -> dict:
     """Every page's live content in one response; the website caches it."""
     rows = {r.page_id: r for r in session.scalars(select(SiteContent))}
     return {pid: _merged(pid, rows[pid].published if pid in rows else {}) for pid in PAGES}
+
+
+@PUBLIC.get("/console")
+def console_address(response: Response) -> dict:
+    """The console's address, for the website editor's live preview: only that address may show the site in a frame.
+
+    The website's nginx copies the header into its security policy (services/website/nginx.conf)."""
+    parts = urlsplit(SETTINGS.ADMIN_PUBLIC_URL)
+    origin = f"{parts.scheme}://{parts.netloc}"
+    response.headers["X-Console-Origin"] = origin
+    return {"origin": origin}
 
 
 @ADMIN.get("/library")

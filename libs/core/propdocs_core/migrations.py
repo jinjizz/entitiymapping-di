@@ -8,6 +8,7 @@ Rules for a new step: append it, never edit or reorder old ones, make it safe to
 the application is still serving (widen before you write, stop reading before you drop).
 """
 
+import json
 import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -52,10 +53,26 @@ def _group_jobs_into_runs(conn: Connection) -> None:
     conn.execute(text('''UPDATE "JOBS" SET run_id = "RUNS".id FROM "RUNS" WHERE "RUNS".key = 'job/' || "JOBS".id'''))
 
 
+def _move_schedule_to_environment(conn: Connection) -> None:
+    """How often sources are checked moved from the tuning settings to the installation's configuration."""
+    select = text('SELECT value FROM "APP_SETTINGS" WHERE key = :key')
+    row = conn.execute(select, {"key": "RUNTIME_SETTINGS"}).scalar()
+    values = json.loads(row) if isinstance(row, str) else dict(row or {})
+    if "SYNC_INTERVAL_SECONDS" not in values or conn.execute(select, {"key": "ENVIRONMENT"}).scalar():
+        return
+    moved = {"SYNC_INTERVAL_SECONDS": str(values.pop("SYNC_INTERVAL_SECONDS"))}
+    cast = "CAST(:value AS JSON)" if conn.dialect.name == "postgresql" else ":value"
+    conn.execute(text(f'UPDATE "APP_SETTINGS" SET value = {cast} WHERE key = \'RUNTIME_SETTINGS\''),
+                 {"value": json.dumps(values)})
+    conn.execute(text(f'INSERT INTO "APP_SETTINGS" (key, value, updated_at) VALUES (\'ENVIRONMENT\', {cast}, :now)'),
+                 {"value": json.dumps(moved), "now": datetime.now(UTC)})
+
+
 MIGRATIONS: tuple[tuple[int, str, Callable[[Connection], None]], ...] = (
     (1, "widen master list columns", _widen_master_list),
     (2, "allow several properties per document", _allow_several_properties_per_document),
     (3, "group jobs into runs", _group_jobs_into_runs),
+    (4, "move the schedule to the configuration", _move_schedule_to_environment),
 )
 
 

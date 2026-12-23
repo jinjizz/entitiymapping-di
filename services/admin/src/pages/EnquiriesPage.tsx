@@ -11,9 +11,9 @@ import { useToast } from '@propdocs/shared/ui/Toast'
 
 import type { Enquiry, EnquiryStatus } from '../api/access'
 import { useAccess, useEnquiries, useUpdateEnquiry } from '../api/access'
+import { websiteUrl } from '../lib/links'
 import { PageHeader } from '../layout/PageHeader'
 
-const WEBSITE_URL = import.meta.env.VITE_WEBSITE_URL ?? 'http://localhost:8080'
 const PAGE_SIZES = [10, 25, 50]
 const TABS: { value: EnquiryStatus | ''; label: string }[] = [
   { value: 'NEW', label: 'New' },
@@ -65,7 +65,7 @@ function Detail({ enquiry, canEdit }: { enquiry: Enquiry; canEdit: boolean }) {
         {enquiry.property_code && (
           <div className="flex items-center gap-2 text-ink-2">
             <Building2 className="size-4 text-subtle" aria-hidden />
-            <a href={`${WEBSITE_URL}/?q=${encodeURIComponent(enquiry.property_code)}#results`} target="_blank" rel="noreferrer" className="font-mono text-xs text-primary hover:underline">
+            <a href={`${websiteUrl()}/?q=${encodeURIComponent(enquiry.property_code)}#results`} target="_blank" rel="noreferrer" className="font-mono text-xs text-primary hover:underline">
               {enquiry.property_code}
             </a>
           </div>

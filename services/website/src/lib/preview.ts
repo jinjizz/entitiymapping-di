@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 
-import { ADMIN_ORIGINS, IS_PREVIEW } from '../api/site'
+import { ADMIN_ORIGINS, IS_PREVIEW, tellConsole } from '../api/site'
 
 /**
  * Inside the console's editor, the site is shown in a frame with ?preview=1. There:
@@ -13,7 +13,7 @@ import { ADMIN_ORIGINS, IS_PREVIEW } from '../api/site'
  * - links and forms do nothing, so the editor never navigates away by accident.
  * Outside the editor all of this is off and ``editable`` adds nothing to the page.
  */
-const SEND = (message: object) => window.parent.postMessage(message, '*')
+const SEND = tellConsole
 
 /** Attributes that make a text element editable in the preview; an empty object on the public site. */
 export function editable(field: string, raw: string | undefined): Record<string, string> {

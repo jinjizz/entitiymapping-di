@@ -170,7 +170,7 @@ def test_the_console_signs_in_to_airflow_and_again_when_the_token_ends(client: T
 
 def test_a_wrong_password_is_explained(client: TestClient, fake_airflow: FakeAirflow) -> None:
     fake_airflow.password = "something else"
-    assert "PDR_AIRFLOW_PASSWORD" in client.get("/api/admin/runs/schedule").json()["problem"]
+    assert "Settings, Configuration" in client.get("/api/admin/runs/schedule").json()["problem"]
 
 
 def test_run_now_goes_through_airflow_unless_it_is_paused_or_down(client: TestClient,

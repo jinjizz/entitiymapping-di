@@ -99,8 +99,8 @@ Stop with `docker compose down` (keeps data); add `-v` to delete the volumes too
 
 ## Demo accounts and local credentials
 
-Everything here is a throwaway default for the local demo, already visible in `docker-compose.yml`. Override every
-value (environment variables or a `.env` file) before running anywhere shared.
+Everything here is a throwaway default for the local demo, already visible in `docker-compose.yml`. Replace every value
+before running anywhere shared; the note below does it in one command.
 
 **Console, http://localhost:8081:** no passwords. The sign-in page lists one demo account per role; click
 **Sign in** next to it.
@@ -116,7 +116,7 @@ value (environment variables or a `.env` file) before running anywhere shared.
 | Service | Where | User | Password / key |
 |---|---|---|---|
 | MinIO console | http://localhost:9001 | `propdocs` | `dev-only-minio-secret-change-me` (`PDR_S3_SECRET_KEY`) |
-| Airflow | http://localhost:8090 | none | Demo mode: every visitor is an administrator |
+| Airflow | http://localhost:8090 | none | Demo mode: every visitor is an administrator. Give it a password in **Settings → Configuration → Runs and Airflow** |
 | PostgreSQL | inside Docker only: `docker compose exec postgres psql -U propdocs propdocs` | `propdocs` | `propdocs` |
 | Airflow → backend | internal service token | | `dev-only-orchestrator-token-change-me` (`PDR_SERVICE_TOKEN`) |
 | Secret encryption | | | `dev-only-propdocs-demo-secret-change-me` (`PDR_SECRET_KEY`) |
@@ -284,8 +284,8 @@ menu folds to icons (Ctrl+B), and Ctrl/⌘ K jumps anywhere.
   visitor, with a hidden field that drops bot submissions). Staff work them as New → Contacted → Closed.
 - **Lists page, never scroll forever:** documents, review queue, buildings, runs, Airflow runs, activity, enquiries,
   settings history and source reads are served a page at a time with a total; the page controls sit above each list.
-- **Settings without a deploy:** thresholds, timings and session length are editable in *Matching → Settings*, range
-  checked and recorded; infrastructure values are shown read-only.
+- **Configuration without a deploy:** schedules, the Airflow password, storage, search, DataHub, scan languages and addresses
+  are set in *Settings → Configuration*, tested before they are saved. Thresholds and timings are in *Matching → Settings*.
 
 ## Security
 
@@ -294,7 +294,8 @@ menu folds to icons (Ctrl+B), and Ctrl/⌘ K jumps anywhere.
 - **Roles on the server.** Every console router has an area guard; hiding a page is a convenience, not the control.
 - **Sources are read-only and isolated.** Only `connectors` holds repository credentials; both MCP servers expose
   read-only tools only, enforced by contract tests. Remote MCP URLs pass an egress guard.
-- **Secrets** are encrypted at rest (`propdocs_core.crypto`) and never returned to the browser.
+- **Secrets** are encrypted at rest (`propdocs_core.crypto`) and never returned to the browser. Changing the address a
+  secret is sent to asks for the secret again, so it cannot be redirected to somebody else's server.
 - **The public origin cannot reach admin routes:** the website's nginx forwards `/api/listings/*` only. Enquiries
   are validated, rate-limited per visitor and screened with a honeypot field.
 - **Audit:** every document decision in `AUDIT_LOG` (with matcher and policy versions), every configuration change
@@ -352,25 +353,35 @@ met. More in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#entity-resolution) an
 
 ## Configuration
 
-Infrastructure settings are environment variables named `PDR_<NAME>` (`libs/core/propdocs_core/config.py`). The
-ones that matter most:
+Almost everything is set in the console, under **Settings → Configuration** (administrators). Each part is tested before it
+is saved, applies within seconds without a restart, is written to the history, and can be put back to the installed value.
+Passwords and tokens are stored encrypted and never shown again.
 
-| Variable | Purpose |
+| In the console | What it covers |
 |---|---|
-| `PDR_DATABASE_URL` | Postgres in Docker; SQLite when unset for local development |
-| `PDR_SECRET_KEY` | Encrypts stored secrets and signs sessions; **must** be a random value outside the demo |
-| `PDR_ENVIRONMENT` | `demo` or `production`; production refuses demo secrets and always requires sign-in |
-| `PDR_DEMO_DATA`, `PDR_MASTER_LIST_PATH` | `false` and a CSV path start with your own properties |
-| `PDR_OCR_LANGUAGES` | Tesseract languages, for example `eng+hin` |
-| `PDR_DEMO_LOGIN` | One-click demo accounts; local only |
-| `PDR_SESSION_COOKIE_SECURE` | `true` behind HTTPS |
-| `PDR_SCHEDULER` | `airflow` or the engine's built-in timer |
-| `PDR_AIRFLOW_PASSWORD`, `PDR_AIRFLOW_PUBLIC_URL` | The password Airflow asks for and the console signs in with; where people open Airflow |
-| `PDR_ORGANISATION` | Your name, shown in the console |
-| `PDR_OBJECT_STORE`, `PDR_S3_*` | `s3` (MinIO or any S3 API), `local` (a folder) or `none` |
-| `PDR_FORCE_RESEED` | `1` rebuilds the demo data on the next `bootstrap` |
+| Organisation | Your name, and the addresses of the console, the website and the API |
+| Runs and Airflow | How often sources are checked, when the matcher learns, Airflow or the built-in timer, Airflow's address and password |
+| Document storage | MinIO, any S3 service, a folder, or no copies. Files are copied to a new store on the next run |
+| Reading scans | On or off, and the languages |
+| Website search | OpenSearch, or the database |
+| Data catalogue | DataHub's address and token |
+| Demo sign-in | Off as soon as a real administrator can sign in; the console refuses to lock everyone out |
 
-Behaviour people may change at run time (thresholds, timings, session length) lives in `TUNABLES`
+What is needed before the console can open stays in `.env` (`python scripts/new_env.py` writes one with random secrets):
+
+| Variable | Why it cannot move |
+|---|---|
+| `PDR_DATABASE_URL` | the console's settings are kept in this database |
+| `PDR_SECRET_KEY` | it encrypts the stored passwords, so it must not lie next to them |
+| `PDR_SERVICE_TOKEN` | the services prove who they are with it before they get any configuration |
+| `PDR_ENVIRONMENT`, `PDR_SESSION_COOKIE_SECURE` | `production` refuses demo secrets; nobody should be able to click that away |
+| `PDR_DEMO_DATA`, `PDR_MASTER_LIST_PATH` | read once, when an empty database is filled |
+| `OCR_PACKAGES` | languages are installed into the image; the console then offers them |
+
+Every console value also has a `PDR_*` variable (`libs/core/propdocs_core/config.py`). It is the installed value: used until
+someone changes it in the console.
+
+How documents are matched (thresholds, timings, session length) lives in `TUNABLES`
 (`libs/core/propdocs_core/runtime.py`) and is edited in *Matching → Settings*, range-checked and recorded.
 
 ## Development and tests
@@ -393,8 +404,8 @@ python -m propdocs_engine.benchmark.run --gate   # after any change to matching 
 
 GitHub runs all of it on every push, with the tests on SQLite and on Postgres, and starts the whole stack in Docker.
 
-The test suite (160 tests) seeds the synthetic corpus and drives the real API: the pipeline end to end, the
-publish invariant, review and properties flows, roles and area guards, MCP read-only contracts, runs with and without Airflow, the
+The test suite (180 tests) seeds the synthetic corpus and drives the real API: the pipeline end to end, the
+publish invariant, review and properties flows, roles and area guards, MCP read-only contracts, runs with and without Airflow, configuration from the console, the
 Overview KPIs, sign-in and the website editor. For a manual pass, follow [docs/USER_JOURNEY.md](docs/USER_JOURNEY.md).
 
 ## Repository layout

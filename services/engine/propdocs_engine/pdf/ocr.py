@@ -93,6 +93,17 @@ def _tesseract(languages: str) -> TesseractEngine | None:
     return TesseractEngine(binary, languages)
 
 
+@lru_cache(maxsize=1)
+def installed_languages() -> tuple[str, ...]:
+    """The languages this machine can read, as Tesseract codes. Empty when it is not installed."""
+    binary = shutil.which("tesseract")
+    if binary is None:
+        return ()
+    listed = subprocess.run([binary, "--list-langs"], capture_output=True, text=True, timeout=20, check=False)
+    # The first line is a heading; "osd" detects orientation and is not a language.
+    return tuple(line.strip() for line in listed.stdout.splitlines()[1:] if line.strip() and line.strip() != "osd")
+
+
 def get_ocr() -> OcrEngine | None:
     """The configured reader, or None when OCR is switched off or not installed."""
     return _tesseract(SETTINGS.OCR_LANGUAGES) if SETTINGS.OCR_ENABLED else None

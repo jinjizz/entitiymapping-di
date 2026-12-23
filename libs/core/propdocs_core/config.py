@@ -1,7 +1,8 @@
 """Runtime settings shared by every Python service.
 
 Every tunable is a SCREAMING_SNAKE field, overridable with a ``PDR_``-prefixed environment variable
-(for example ``PDR_DATABASE_URL``). Defaults suit local development run from the repository root:
+(for example ``PDR_DATABASE_URL``). Many can also be changed in the console, which wins (``environment`` and
+``runtime``). Defaults suit local development run from the repository root:
 SQLite and generated data under ``./var``. The Docker stack overrides them per service.
 """
 
@@ -73,6 +74,8 @@ class Settings(BaseSettings):
     # set a long random value in every real deployment (python -c "import secrets;print(secrets.token_urlsafe(48))").
     SECRET_KEY: str = "dev-only-change-me-dev-only-change-me-dev-only"
     ADMIN_PUBLIC_URL: str = "http://localhost:8081"  # SSO redirect URIs are built from this
+    WEBSITE_PUBLIC_URL: str = "http://localhost:8080"
+    API_PUBLIC_URL: str = "http://localhost:8000"
     SESSION_HOURS: int = 10
     SESSION_COOKIE_SECURE: bool = False  # True behind HTTPS
     # One-click sign-in as a demo user of each role, for local demos only. Anyone who can reach the console gets
@@ -91,10 +94,12 @@ class Settings(BaseSettings):
     S3_BUCKET: str = "propdocs-documents"
     S3_SECURE: bool = False  # True for TLS endpoints such as AWS S3
     S3_REGION: str = ""
+    STORAGE_CONSOLE_URL: str = "http://localhost:9001"
 
     # Orchestration. SCHEDULER=airflow hands the schedule to Airflow (the engine stops self-scheduling);
     # SERVICE_TOKEN authenticates Airflow on the internal API (empty = internal API off).
     SCHEDULER: str = "engine"
+    LEARNING_SCHEDULE: str = "weekly"  # daily | weekly | monthly | off
     SERVICE_TOKEN: str = ""
     AIRFLOW_URL: str = ""  # where the backend reaches Airflow, e.g. http://airflow:8080
     AIRFLOW_PUBLIC_URL: str = "http://localhost:8090"  # where a browser does, for the "Open Airflow" links

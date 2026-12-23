@@ -6,9 +6,9 @@ import { Input } from '@propdocs/shared/ui/Form'
 
 import { useSiteLibrary } from '../../api/access'
 import type { SiteField } from '../../api/platform'
+import { websiteUrl } from '../../lib/links'
 
 export type Values = Record<string, unknown>
-export const WEBSITE_URL = import.meta.env.VITE_WEBSITE_URL ?? 'http://localhost:8080'
 
 /** What is wrong with one value, in the same words as the server; null when it is fine. */
 export function fieldError(field: SiteField, value: unknown): string | null {
@@ -97,7 +97,7 @@ function ImageField({ id, value, onChange }: { id: string; value: string; onChan
   return (
     <div className="mt-1">
       <button id={id} type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-3 rounded-lg bg-surface p-2 text-left shadow-card-strong hover:bg-hover">
-        {value ? <img src={`${WEBSITE_URL}${value}`} alt="" className="h-12 w-20 rounded-md object-cover" /> : <span className="flex h-12 w-20 items-center justify-center rounded-md bg-canvas"><ImageIcon className="size-4 text-subtle" /></span>}
+        {value ? <img src={`${websiteUrl()}${value}`} alt="" className="h-12 w-20 rounded-md object-cover" /> : <span className="flex h-12 w-20 items-center justify-center rounded-md bg-canvas"><ImageIcon className="size-4 text-subtle" /></span>}
         <span className="min-w-0 flex-1 text-sm">
           <span className="block truncate text-ink">{current?.label ?? 'Choose a photo'}</span>
           <span className="text-xs text-primary">{open ? 'Close library' : 'Change photo'}</span>
@@ -116,7 +116,7 @@ function ImageField({ id, value, onChange }: { id: string; value: string; onChan
               }}
               className={cx('overflow-hidden rounded-md ring-offset-1 transition hover:ring-2 hover:ring-primary/50', photo.src === value && 'ring-2 ring-primary')}
             >
-              <img src={`${WEBSITE_URL}${photo.src}`} alt={photo.label} loading="lazy" className="aspect-[4/3] w-full object-cover" />
+              <img src={`${websiteUrl()}${photo.src}`} alt={photo.label} loading="lazy" className="aspect-[4/3] w-full object-cover" />
             </button>
           ))}
         </div>

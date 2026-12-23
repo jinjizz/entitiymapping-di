@@ -36,7 +36,6 @@ If a column was missed, name it: `--map property_code=AssetRef --map address="Ad
 ```bash
 python scripts/new_env.py https://console.example.com   # writes .env with random secrets
 cp buildings.csv import/buildings.csv
-# in .env, set PDR_ORGANISATION to your name and PDR_WEBSITE_PUBLIC_URL to the public website's address
 docker compose up -d --build
 ```
 
@@ -53,16 +52,22 @@ Open the link once, within half an hour. Under **Settings → Sign-in** connect 
 Workspace, sign out, and sign in with your own account: the first person to arrive through the directory becomes the
 administrator.
 
+Then open **Settings → Configuration**:
+
+- **Organisation:** your name and the public website's address.
+- **Runs and Airflow:** Airflow got a random password by itself. To open Airflow, press **Make one for me**, copy it, save.
+- The rest works as installed. Change it when you want your own S3 storage, DataHub or another schedule.
+
 ## 4. Connect the documents
 
 **Sources → Add a source**: SharePoint, Google Drive, a mounted folder, or any MCP server. Access is read-only and every
-read is logged. **Test** first, then switch it on. The next scheduled run (every 15 minutes) reads the files.
+read is logged. **Test** first, then switch it on. The next scheduled run (every 15 minutes, unless you change it) reads the files.
 
-Scans are read with Tesseract. For other languages set these in `.env` and rebuild:
+Scans are read with Tesseract. For other languages, install them once (this line in `.env`, then
+`docker compose up -d --build`) and choose them under **Settings → Configuration → Reading scans**:
 
 ```bash
 OCR_PACKAGES="tesseract-ocr tesseract-ocr-hin tesseract-ocr-mar"
-PDR_OCR_LANGUAGES=eng+hin+mar
 ```
 
 ## 5. The first two weeks

@@ -9,11 +9,11 @@ import { photoFor } from '@propdocs/shared/lib/photos'
 import { Skeleton } from '@propdocs/shared/ui/Feedback'
 
 import { useProperty } from '../api/properties'
+import { websiteUrl } from '../lib/links'
 
-const WEBSITE_URL = import.meta.env.VITE_WEBSITE_URL ?? 'http://localhost:8080'
 const CONDITIONS = ['Poor', 'Fair', 'Average', 'Good', 'Very good']
 
-export const propertyPhoto = (id: number) => `${WEBSITE_URL}${photoFor(id)}`
+export const propertyPhoto = (id: number) => `${websiteUrl()}${photoFor(id)}`
 
 /** Small photo of a property, the same one the website shows for it. */
 export function PropertyThumb({ id, className = 'size-9' }: { id: number; className?: string }) {

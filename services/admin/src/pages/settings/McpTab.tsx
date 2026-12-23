@@ -9,9 +9,9 @@ import { useToast } from '@propdocs/shared/ui/Toast'
 
 import { useCreateToken, useRevokeToken, useTokens } from '../../api/platform'
 import { CopyField } from '../../components/platform/ConfigForm'
+import { apiUrl } from '../../lib/links'
 
-const API_URL = import.meta.env.VITE_API_PUBLIC_URL ?? 'http://localhost:8000'
-const ENDPOINT = `${API_URL}/platform/mcp`
+const endpoint = () => `${apiUrl()}/platform/mcp`
 
 const TOOLS = [
   ['platform_health', 'Publication invariant, oldest review item, auto-match rate, counts by status'],
@@ -29,9 +29,9 @@ export function McpTab() {
   const [label, setLabel] = useState('')
   const [fresh, setFresh] = useState<string>()
   const token = fresh ?? '<your token>'
-  const claudeCode = `claude mcp add --transport http propdocs ${ENDPOINT} --header "Authorization: Bearer ${token}"`
+  const claudeCode = `claude mcp add --transport http propdocs ${endpoint()} --header "Authorization: Bearer ${token}"`
   const desktop = JSON.stringify(
-    { mcpServers: { propdocs: { type: 'http', url: ENDPOINT, headers: { Authorization: `Bearer ${token}` } } } },
+    { mcpServers: { propdocs: { type: 'http', url: endpoint(), headers: { Authorization: `Bearer ${token}` } } } },
     null,
     2,
   )
@@ -51,7 +51,7 @@ export function McpTab() {
                 approve or publish. Every token is revocable and its last use is recorded.
               </p>
               <div className="mt-4">
-                <CopyField label="Endpoint (streamable HTTP)" value={ENDPOINT} />
+                <CopyField label="Endpoint (streamable HTTP)" value={endpoint()} />
               </div>
             </div>
           </div>

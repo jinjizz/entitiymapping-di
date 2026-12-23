@@ -26,9 +26,13 @@ ROUTER = APIRouter(prefix="/api/admin/runs", tags=["admin-runs"])
 LABELS = {Pipeline.DOCUMENTS: "Documents", Pipeline.LEARNING: "Learning"}
 WHOLE_JOB = {Pipeline.DOCUMENTS: JobKind.PIPELINE, Pipeline.LEARNING: JobKind.TRAIN}
 # Cron as people say it; anything unlisted is shown as written.
-SCHEDULE_WORDS = {"*/15 * * * *": "every 15 minutes", "*/30 * * * *": "every 30 minutes", "0 * * * *": "every hour",
-                  "0 0 * * *": "every night at midnight", "0 0 * * 0": "every Sunday at midnight",
-                  "@hourly": "every hour", "@daily": "every night at midnight", "@weekly": "every Sunday at midnight"}
+SCHEDULE_WORDS = {
+    "*/5 * * * *": "every 5 minutes", "*/10 * * * *": "every 10 minutes", "*/15 * * * *": "every 15 minutes",
+    "*/30 * * * *": "every 30 minutes", "0 * * * *": "every hour", "0 */6 * * *": "every 6 hours",
+    "0 0 * * *": "every night at midnight", "0 0 * * 0": "every Sunday at midnight",
+    "0 0 1 * *": "on the first of every month", "@hourly": "every hour", "@daily": "every night at midnight",
+    "@weekly": "every Sunday at midnight", "@monthly": "on the first of every month",
+}
 
 
 class PauseIn(BaseModel):
@@ -167,7 +171,7 @@ def pause(pipeline: Pipeline, body: PauseIn, session: Session = Depends(get_sess
           actor: str = Depends(console_actor)) -> dict:
     """Pause or resume a schedule. A run already going finishes; nothing new starts by itself while paused."""
     if not airflow.is_scheduler():
-        raise HTTPException(409, "The engine keeps this schedule. Set PDR_SYNC_INTERVAL_SECONDS=0 to stop it.")
+        raise HTTPException(409, "The engine keeps this schedule. Change it under Settings, Configuration.")
     try:
         result = airflow.call(f"/dags/{runs.DAGS[pipeline]}", method="PATCH", json={"is_paused": body.paused},
                               update_mask="is_paused")

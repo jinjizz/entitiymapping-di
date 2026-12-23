@@ -6,12 +6,12 @@ import { Spinner } from '@propdocs/shared/ui/Feedback'
 import { useDemoSignIn } from '../api/access'
 import { useAuthProviders } from '../api/platform'
 import type { DemoRole } from '../api/platform'
+import { websiteUrl } from '../lib/links'
 import { SsoButtons } from './signin/SsoButtons'
 
 /* One card: the sign-in form on the left, the company's own buildings on the right. Company accounts come first;
  * the demo accounts are a short list with a clear Sign in button each. */
 
-const WEBSITE_URL = import.meta.env.VITE_WEBSITE_URL ?? 'http://localhost:8080'
 const initials = (name: string) => name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
 
 function DemoAccount({ role, busy, onPick }: { role: DemoRole; busy: boolean; onPick: () => void }) {
@@ -45,7 +45,7 @@ function Brand() {
 function Showcase() {
   return (
     <div className="relative hidden overflow-hidden rounded-[20px] lg:block" aria-hidden>
-      <img src={`${WEBSITE_URL}/images/hero.jpg`} alt="" className="absolute inset-0 size-full object-cover" />
+      <img src={`${websiteUrl()}/images/hero.jpg`} alt="" className="absolute inset-0 size-full object-cover" />
       <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/40 to-ink/10" />
       <div className="relative flex h-full flex-col justify-end p-10">
         <div>

@@ -8,6 +8,7 @@ import { IconButton } from '@propdocs/shared/ui/Button'
 
 import { useAccess, useEnquiries } from '../api/access'
 import { useMetrics, useSystem } from '../api/hooks'
+import { websiteUrl } from '../lib/links'
 import { openCommandPalette } from './CommandPalette'
 import type { NavItem } from './navigation'
 import { visibleSections } from './navigation'
@@ -16,7 +17,6 @@ import { visibleSections } from './navigation'
  * rather than a coloured fill, so the page panel stays the brightest thing on screen. On a phone the same menu
  * slides in over the page. */
 
-const WEBSITE_URL = import.meta.env.VITE_WEBSITE_URL ?? 'http://localhost:8080'
 const NARROW_KEY = 'pdr-sidebar-narrow'
 const ROW = 'group pressable relative flex h-10 items-center gap-3 rounded-lg px-2.5 text-[15px] leading-none lg:h-8 lg:gap-2.5 lg:text-sm [&:active]:scale-[0.98]'
 
@@ -140,7 +140,7 @@ function Menu({ narrow, corner }: { narrow: boolean; corner: ReactNode }) {
         <NavLink to="/help" title={narrow ? 'Help' : undefined} className={({ isActive }) => cx(ROW, isActive ? 'bg-surface font-medium text-ink shadow-bevel' : 'text-muted hover:bg-hover hover:text-ink')}>
           <LifeBuoy className="size-[18px] shrink-0 text-subtle lg:size-4" aria-hidden /> {!narrow && 'Help'}
         </NavLink>
-        <a href={WEBSITE_URL} target="_blank" rel="noreferrer" title={narrow ? 'Open the public website' : undefined} className={cx(ROW, 'text-muted hover:bg-hover hover:text-ink')}>
+        <a href={websiteUrl()} target="_blank" rel="noreferrer" title={narrow ? 'Open the public website' : undefined} className={cx(ROW, 'text-muted hover:bg-hover hover:text-ink')}>
           <ExternalLink className="size-[18px] shrink-0 text-subtle lg:size-4" aria-hidden /> {!narrow && 'Open the website'}
         </a>
       </div>

@@ -19,7 +19,7 @@ def test_settings_are_editable_validated_and_resettable(client: TestClient) -> N
     body = client.get("/api/admin/matching/settings").json()
     keys = {s["key"] for s in body["editable"]}
     assert {"AUTO_ACCEPT_THRESHOLD", "REVIEW_THRESHOLD", "TOP_K_CANDIDATES"} <= keys
-    assert all(r["value"] in ("set", "not set") for r in body["readonly"] if r["key"].endswith(("KEY", "TOKEN")))
+    assert not keys & {"SYNC_INTERVAL_SECONDS", "S3_ENDPOINT"}  # these live under Settings, Configuration
 
     changed = client.put("/api/admin/matching/settings", json={"values": {"TOP_K_CANDIDATES": 5}})
     assert changed.status_code == 200 and SETTINGS.TOP_K_CANDIDATES == 5

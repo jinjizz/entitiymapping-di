@@ -23,10 +23,8 @@ def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
 def test_the_demo_configuration_is_refused_and_every_problem_is_named() -> None:
     found = "\n".join(problems(Settings(ENVIRONMENT="production", DEMO_LOGIN=True, OBJECT_STORE="s3",
                                         S3_SECRET_KEY="dev-only-x", SERVICE_TOKEN="dev-only-y",
-                                        SCHEDULER="airflow", AIRFLOW_URL="http://airflow:8080",
                                         DATABASE_URL="postgresql+psycopg://propdocs:propdocs@postgres/propdocs")))
-    for name in ("SECRET_KEY", "DEMO_LOGIN", "COOKIE_SECURE", "S3_SECRET_KEY", "SERVICE_TOKEN", "POSTGRES_PASSWORD",
-                 "AIRFLOW_PASSWORD"):
+    for name in ("SECRET_KEY", "DEMO_LOGIN", "COOKIE_SECURE", "S3_SECRET_KEY", "SERVICE_TOKEN", "POSTGRES_PASSWORD"):
         assert name in found
     assert problems(Settings(ENVIRONMENT="demo", DEMO_LOGIN=True)) == []
 

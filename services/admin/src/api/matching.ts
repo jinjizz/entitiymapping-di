@@ -18,7 +18,6 @@ export interface Tunable {
 
 export interface RuntimeSettings {
   editable: Tunable[]
-  readonly: { key: string; label: string; value: string }[]
 }
 
 export interface HoldoutPoint {

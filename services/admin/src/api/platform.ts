@@ -1,4 +1,7 @@
 import { apiFetch, postJson } from '@propdocs/shared/api/client'
+
+import type { Links } from '../lib/links'
+import { rememberLinks } from '../lib/links'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 export interface Check {
@@ -60,6 +63,7 @@ export type Area = 'documents' | 'matching' | 'operations' | 'connections' | 'we
 
 export interface Me {
   organisation: string
+  links: Links
   signed_in: boolean
   sign_in_required: boolean
   user: SessionUser | null
@@ -186,7 +190,7 @@ export interface Revision {
 const put = <T>(path: string, body: unknown) => apiFetch<T>(path, { method: 'PUT', body: JSON.stringify(body) })
 const patch = <T>(path: string, body: unknown) => apiFetch<T>(path, { method: 'PATCH', body: JSON.stringify(body) })
 
-export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => apiFetch<Me>('/api/auth/me'), staleTime: 30_000 })
+export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => apiFetch<Me>('/api/auth/me').then(rememberLinks), staleTime: 30_000 })
 
 export interface DemoRole {
   role: string
@@ -198,6 +202,7 @@ export interface DemoRole {
 
 export interface AuthProviders {
   organisation: string
+  links: Links
   providers: { id: string; name: string }[]
   sign_in_required: boolean
   demo_roles: DemoRole[]
@@ -206,7 +211,7 @@ export interface AuthProviders {
 export const useAuthProviders = () =>
   useQuery({
     queryKey: ['auth-providers'],
-    queryFn: () => apiFetch<AuthProviders>('/api/auth/providers'),
+    queryFn: () => apiFetch<AuthProviders>('/api/auth/providers').then(rememberLinks),
   })
 
 export const useIdentity = () =>

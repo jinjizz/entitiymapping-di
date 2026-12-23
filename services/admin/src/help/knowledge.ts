@@ -156,11 +156,13 @@ export const PAGES: PageGuide[] = [
   {
     path: '/settings',
     title: 'Settings',
-    purpose: 'Who can sign in, what each person may do, and which AI tools may read the data.',
-    youCan: ['Connect Microsoft or Google sign-in, and test it first', 'Give someone a role or remove their access', 'Create or cancel a key for an AI tool'],
+    purpose: 'How PropDocs is set up, who can sign in, and which AI tools may read the data.',
+    youCan: ['Change how often runs start, the Airflow password, storage, search and DataHub, without touching a server',
+      'Connect Microsoft or Google sign-in, and test it first', 'Give someone a role or remove their access', 'Create or cancel a key for an AI tool'],
     roles: ['ADMIN'],
-    tabs: [['Sign-in', 'Company accounts: Microsoft and Google'], ['People', 'Who has access, and their role'], ['AI tools', 'Keys for assistants that read the data'],
+    tabs: [['Configuration', 'What PropDocs talks to, and how often it works. Each part is tested before it is saved'], ['Sign-in', 'Company accounts: Microsoft and Google'], ['People', 'Who has access, and their role'], ['AI tools', 'Keys for assistants that read the data'],
       ['History', 'Every change to the settings']],
+    tip: 'If a test fails, nothing is saved and the old setup keeps working. Passwords are stored encrypted and never shown again.',
   },
   {
     path: '/help',

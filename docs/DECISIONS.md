@@ -83,7 +83,20 @@ the website within fifteen minutes. A source that had ten files or more and now 
 
 **The price:** after really emptying a source, someone has to switch it off.
 
-## 10. Known and not built yet
+## 10. Configuration lives in the console, not in a file
+
+Changing a schedule or a password meant editing `.env` on the server and restarting, which only the person with the server
+could do, untested and unrecorded. Now an administrator does it in the browser, it is tried before it is saved, and the
+history says who did it. Airflow fetches its part from PropDocs, so there is one password instead of two that must match.
+
+Three things stay outside on purpose: what is needed to reach the settings (the database), what protects them (the encryption
+key, the token between services), and the switch that forbids demo values. A console that could change those could be
+used to take itself apart.
+
+**The price:** administrators can point PropDocs at any address inside the network. That is the job of the page; the role is
+the control, and stored secrets are never sent to a new address.
+
+## 11. Known and not built yet
 
 | | Why it waits |
 |---|---|

@@ -16,7 +16,7 @@ from propdocs_core.models import Job, Run
 from propdocs_core.search import request_reindex
 from propdocs_engine.catalog import publish_catalog
 from propdocs_engine.parts import Progress, run_in_parts
-from propdocs_engine.pipeline.ingest import new_document_ids, sync_sources
+from propdocs_engine.pipeline.ingest import follow_store, new_document_ids, sync_sources
 from propdocs_engine.pipeline.quality import run_checks
 from propdocs_engine.pipeline.resolve import build_rule_scorer, finish_resolve, open_document_ids
 from propdocs_engine.pipeline.train import train_and_maybe_promote
@@ -65,6 +65,7 @@ def _match(work: Work, open_queue: bool) -> dict:
 def _ingest(work: Work) -> tuple[dict, str]:
     """Find new, changed and removed files in every source, then read them."""
     with session_scope() as session:
+        follow_store(session)
         synced = sync_sources(session)
         ids = new_document_ids(session)
     counts = run_in_parts(work.job_id, work.worker_id, "EXTRACT", ids, progress=work.progress)

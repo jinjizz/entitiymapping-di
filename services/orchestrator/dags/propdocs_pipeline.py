@@ -1,14 +1,16 @@
-"""PropDocs pipeline, every 15 minutes: sync → read documents → match to properties → quality gate → catalogue.
+"""PropDocs pipeline: sync → read documents → match to properties → quality gate → catalogue.
+
+Every 15 minutes, unless the console says otherwise.
 
 Each task is one engine job. Airflow adds the schedule, retries, run history, and a failed quality gate that
 stops the run where everyone can see it; the engine workers do the work and scale on their own.
 """
 
-import os
 from datetime import datetime, timedelta
 
 from airflow.sdk import dag, task
 from propdocs_client import run_stage
+from propdocs_schedules import pipeline_schedule
 
 DEFAULTS = {"owner": "propdocs", "retries": 2, "retry_delay": timedelta(minutes=1)}
 
@@ -16,7 +18,7 @@ DEFAULTS = {"owner": "propdocs", "retries": 2, "retry_delay": timedelta(minutes=
 @dag(
     dag_id="propdocs_pipeline",
     description="Connect sources, understand documents, match them to properties, check quality",
-    schedule=os.environ.get("PROPDOCS_PIPELINE_SCHEDULE", "*/15 * * * *"),
+    schedule=pipeline_schedule(),
     start_date=datetime(2026, 1, 1),
     catchup=False,
     max_active_runs=1,

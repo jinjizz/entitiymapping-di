@@ -176,15 +176,27 @@ class S3ObjectStore:
             return {"kind": self.kind, "ok": False, "location": f"s3://{self.bucket}", "error": str(exc)[:200]}
 
 
-@lru_cache(maxsize=1)
-def get_object_store() -> ObjectStore | None:
-    """The configured store, or None when ``PDR_OBJECT_STORE=none``. Built once per process."""
+def store_identity() -> str:
+    """Which store is configured, without its credentials: a new identity means the files are somewhere else."""
     kind = SETTINGS.OBJECT_STORE.lower()
+    where = {"s3": f"{SETTINGS.S3_ENDPOINT}/{SETTINGS.S3_BUCKET}", "local": str(SETTINGS.OBJECT_STORE_DIR)}
+    return f"{kind}:{where.get(kind, '')}"
+
+
+def get_object_store() -> ObjectStore | None:
+    """The configured store, or None when ``PDR_OBJECT_STORE=none``. Built again only when the settings change."""
+    return _build(SETTINGS.OBJECT_STORE.lower(), SETTINGS.OBJECT_STORE_DIR, SETTINGS.S3_ENDPOINT,
+                  SETTINGS.S3_ACCESS_KEY, SETTINGS.S3_SECRET_KEY, SETTINGS.S3_BUCKET, SETTINGS.S3_SECURE,
+                  SETTINGS.S3_REGION or None)
+
+
+@lru_cache(maxsize=1)
+def _build(kind: str, folder: Path, endpoint: str, access_key: str, secret_key: str, bucket: str, secure: bool,
+           region: str | None) -> ObjectStore | None:
     if kind == "none":
         return None
     if kind == "local":
-        return LocalObjectStore(SETTINGS.OBJECT_STORE_DIR)
+        return LocalObjectStore(folder)
     if kind == "s3":
-        return S3ObjectStore(SETTINGS.S3_ENDPOINT, SETTINGS.S3_ACCESS_KEY, SETTINGS.S3_SECRET_KEY,
-                             SETTINGS.S3_BUCKET, SETTINGS.S3_SECURE, SETTINGS.S3_REGION or None)
+        return S3ObjectStore(endpoint, access_key, secret_key, bucket, secure, region)
     raise ValueError(f"unknown PDR_OBJECT_STORE {SETTINGS.OBJECT_STORE!r}: use none, local or s3")

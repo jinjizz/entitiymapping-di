@@ -5,11 +5,11 @@ documents without losing precision; otherwise it is recorded and the live matche
 after, because a promotion re-scores the review queue.
 """
 
-import os
 from datetime import datetime, timedelta
 
 from airflow.sdk import dag, task
 from propdocs_client import run_stage
+from propdocs_schedules import learning_schedule
 
 DEFAULTS = {"owner": "propdocs", "retries": 1, "retry_delay": timedelta(minutes=5)}
 
@@ -17,7 +17,7 @@ DEFAULTS = {"owner": "propdocs", "retries": 1, "retry_delay": timedelta(minutes=
 @dag(
     dag_id="propdocs_learning",
     description="Retrain the matcher from reviewer decisions; champion/challenger promotion",
-    schedule=os.environ.get("PROPDOCS_LEARNING_SCHEDULE", "@weekly"),
+    schedule=learning_schedule(),
     start_date=datetime(2026, 1, 1),
     catchup=False,
     max_active_runs=1,

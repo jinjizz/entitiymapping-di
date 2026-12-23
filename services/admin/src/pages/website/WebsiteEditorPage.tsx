@@ -10,11 +10,12 @@ import { useToast } from '@propdocs/shared/ui/Toast'
 import { useSiteLibrary } from '../../api/access'
 import type { SitePage } from '../../api/platform'
 import { useRevisions, useSiteAction, useSitePages } from '../../api/platform'
-import { WEBSITE_URL } from './fields'
+import { websiteUrl } from '../../lib/links'
 import { ReviewDialog, changesFor, draftErrors } from './ReviewDialog'
 import { SectionForm } from './SectionForm'
 
-const WEBSITE_ORIGIN = new URL(WEBSITE_URL).origin
+/** The website's address is set in the console, so it is read when it is needed. */
+const websiteOrigin = () => new URL(websiteUrl()).origin
 const DEVICES = { desktop: { icon: Monitor, width: 'w-full', label: 'Computer' }, tablet: { icon: Tablet, width: 'w-[820px]', label: 'Tablet' }, phone: { icon: Smartphone, width: 'w-[390px]', label: 'Phone' } }
 type Device = keyof typeof DEVICES
 type View = 'visual' | 'list'
@@ -119,14 +120,14 @@ export function WebsiteEditorPage() {
   }, [pages.data, drafts])
 
   const sendPreview = useCallback(() => {
-    frame.current?.contentWindow?.postMessage({ type: 'pdr-site-preview', content: allDrafts }, WEBSITE_ORIGIN)
+    frame.current?.contentWindow?.postMessage({ type: 'pdr-site-preview', content: allDrafts }, websiteOrigin())
   }, [allDrafts])
   useEffect(() => { sendPreview() }, [sendPreview])
 
   // Tell the preview what each part is called (for the name tag) and which part is open here.
   const labels = useMemo(() => Object.fromEntries((pages.data ?? []).flatMap((p) => p.sections.map((s) => [`${p.id}.${s.id}`, s.label]))), [pages.data])
   const sendUi = useCallback(() => {
-    frame.current?.contentWindow?.postMessage({ type: 'pdr-site-ui', labels, selected: openSection ? `${pageId}.${openSection}` : null, scroll: scrollPreview.current }, WEBSITE_ORIGIN)
+    frame.current?.contentWindow?.postMessage({ type: 'pdr-site-ui', labels, selected: openSection ? `${pageId}.${openSection}` : null, scroll: scrollPreview.current }, websiteOrigin())
     scrollPreview.current = false
   }, [labels, openSection, pageId])
   useEffect(() => { sendUi() }, [sendUi])
@@ -135,7 +136,7 @@ export function WebsiteEditorPage() {
   // The preview reports when it is ready, and which part was clicked: open that section here.
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      if (event.origin !== WEBSITE_ORIGIN) return
+      if (event.origin !== websiteOrigin()) return
       if (event.data?.type === 'pdr-site-preview-ready') sendPreview()
       if (event.data?.type === 'pdr-site-ui-ready') sendUi()
       // Text typed straight into the preview: write it into that section of the page's draft.
@@ -250,7 +251,7 @@ export function WebsiteEditorPage() {
             ref={frame}
             key={page.path}
             title="Website preview"
-            src={`${WEBSITE_URL}${page.path}?preview=1`}
+            src={`${websiteUrl()}${page.path}?preview=1`}
             onLoad={() => { sendPreview(); sendUi() }}
             className={cx('mx-auto h-full max-w-full rounded-xl bg-surface shadow-pop transition-all', DEVICES[device].width)}
           />

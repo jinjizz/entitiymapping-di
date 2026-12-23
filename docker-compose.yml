@@ -28,12 +28,14 @@ x-python-env: &python-env
   PDR_SESSION_COOKIE_SECURE: ${PDR_SESSION_COOKIE_SECURE:-false}
   # Encrypts stored SSO / connector secrets and signs sessions. Set a random value in .env for real use.
   PDR_SECRET_KEY: ${PDR_SECRET_KEY:-dev-only-propdocs-demo-secret-change-me}
+  # From here on these are only the values to start with: change them in the console under Settings, Configuration.
   PDR_ORGANISATION: ${PDR_ORGANISATION:-Northgate Industrial}
+  PDR_WEBSITE_PUBLIC_URL: ${PDR_WEBSITE_PUBLIC_URL:-http://localhost:8080}
   PDR_ADMIN_PUBLIC_URL: ${PDR_ADMIN_PUBLIC_URL:-http://localhost:8081}
   # One-click sign-in as each demo role on the console's sign-in page. Local demos only: set it to false
   # (or leave it out) anywhere real data or a shared network is involved.
   PDR_DEMO_LOGIN: ${PDR_DEMO_LOGIN:-true}
-  # Document bytes live in MinIO under their sha256. Any S3-compatible store works: change these four.
+  # Document bytes live in MinIO under their sha256. Any S3-compatible store works.
   PDR_OBJECT_STORE: s3
   PDR_S3_ENDPOINT: minio:9000
   PDR_S3_ACCESS_KEY: ${PDR_S3_ACCESS_KEY:-propdocs}
@@ -43,7 +45,7 @@ x-python-env: &python-env
   PDR_AIRFLOW_URL: http://airflow:8080
   PDR_AIRFLOW_PASSWORD: ${PDR_AIRFLOW_PASSWORD:-}
   PDR_AIRFLOW_PUBLIC_URL: ${PDR_AIRFLOW_PUBLIC_URL:-http://localhost:8090}
-  PDR_SYNC_INTERVAL_SECONDS: "900"  # expected cadence, used by the source-freshness check
+  PDR_SYNC_INTERVAL_SECONDS: "900"  # also what the source-freshness check expects
   PDR_SERVICE_TOKEN: ${PDR_SERVICE_TOKEN:-dev-only-orchestrator-token-change-me}
   # Data catalogue: metadata proposals are always written to this file (load it with `datahub ingest`), and
   # also sent to DataHub when its metadata service URL is set, e.g. http://host.docker.internal:8080.
@@ -235,8 +237,6 @@ services:
     build:
       context: .
       dockerfile: services/admin/Dockerfile
-      args:
-        VITE_WEBSITE_URL: ${PDR_WEBSITE_PUBLIC_URL:-http://localhost:8080}
     image: propdocs-admin:1.0.0
     ports:
       - "127.0.0.1:8081:80"
@@ -270,10 +270,7 @@ services:
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__CORE__LOAD_EXAMPLES: "False"
       AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "False"
-      # Local demo only: every visitor is an admin. PDR_AIRFLOW_OPEN=False asks for PDR_AIRFLOW_PASSWORD (user
-      # admin), which the console signs in with too. Use an SSO auth manager in a shared deployment.
-      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: ${PDR_AIRFLOW_OPEN:-True}
-      PROPDOCS_AIRFLOW_PASSWORD: ${PDR_AIRFLOW_PASSWORD:-}
+      # Its password and schedules come from the console (Settings, Configuration); see supervise.py.
       PROPDOCS_API_URL: http://backend:8000
       PROPDOCS_SERVICE_TOKEN: ${PDR_SERVICE_TOKEN:-dev-only-orchestrator-token-change-me}
     ports:

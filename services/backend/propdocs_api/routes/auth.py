@@ -46,12 +46,19 @@ def _fail(reason: str) -> RedirectResponse:
     return RedirectResponse(_console(f"{SIGNIN_PAGE}?error={quote(reason)}"), status_code=303)
 
 
+def _links() -> dict:
+    """Where the parts of PropDocs are for a browser, as set in the console."""
+    return {"website": SETTINGS.WEBSITE_PUBLIC_URL, "api": SETTINGS.API_PUBLIC_URL,
+            "storage": SETTINGS.STORAGE_CONSOLE_URL if SETTINGS.OBJECT_STORE == "s3" else ""}
+
+
 @ROUTER.get("/providers")
 def providers(session: Session = Depends(get_session)) -> dict:
     """What the sign-in page offers. Public: names only, never configuration."""
     enabled = [{"id": pid, "name": p.name} for pid, p in PROVIDERS.items() if provider_row(session, pid).enabled]
     demo = [{"role": r.value, "name": DEMO_NAMES[r], "email": _demo_email(r), **ROLE_INFO[r]} for r in DEMO_ROLES]
-    return {"organisation": SETTINGS.ORGANISATION, "providers": enabled, "sign_in_required": sign_in_required(session),
+    return {"organisation": SETTINGS.ORGANISATION, "links": {"website": SETTINGS.WEBSITE_PUBLIC_URL},
+            "providers": enabled, "sign_in_required": sign_in_required(session),
             "demo_roles": demo if SETTINGS.DEMO_LOGIN else []}
 
 
@@ -60,7 +67,7 @@ def me(request: Request, session: Session = Depends(get_session)) -> dict:
     """Who is signed in, and what their role may see and change (the console builds its menu from this)."""
     signed_in = current_session(request)
     role = signed_in.get("role") if signed_in else None
-    return {"organisation": SETTINGS.ORGANISATION, "signed_in": bool(signed_in),
+    return {"organisation": SETTINGS.ORGANISATION, "links": _links(), "signed_in": bool(signed_in),
             "sign_in_required": sign_in_required(session),
             "user": {"email": signed_in["sub"], "name": signed_in.get("name"), "role": role,
                      "role_label": ROLE_INFO.get(role, {}).get("label", role),

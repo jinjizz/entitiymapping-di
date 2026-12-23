@@ -18,6 +18,7 @@ class EngineHeartbeat(Base):
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     current_job_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     jobs_completed: Mapped[int] = mapped_column(Integer, default=0)
+    ocr_languages: Mapped[str | None] = mapped_column(String(1000), nullable=True)  # installed here, joined by "+"
 
 
 class SchemaMigration(Base):

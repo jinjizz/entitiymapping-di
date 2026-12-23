@@ -42,15 +42,17 @@ export interface SiteContent {
 }
 
 const PREVIEW_MESSAGE = 'pdr-site-preview'
-// Only the console may drive a preview. Draft content never travels through the public API.
-export const ADMIN_ORIGINS = new Set(
-  (import.meta.env.VITE_ADMIN_ORIGINS ?? 'http://localhost:8081,http://127.0.0.1:8081,http://localhost:5174,http://127.0.0.1:5174')
-    .split(',')
-    .map((o: string) => o.trim()),
-)
-
 export const IS_PREVIEW =
   typeof window !== 'undefined' && window.self !== window.top && new URLSearchParams(window.location.search).has('preview')
+
+// Only the console may drive a preview; its address is the one set there. Draft content never travels through the
+// public API. The local addresses are for development.
+export const ADMIN_ORIGINS = new Set(import.meta.env.DEV ? ['http://localhost:5174', 'http://127.0.0.1:5174'] : [])
+const CONSOLE_KNOWN = IS_PREVIEW
+  ? apiFetch<{ origin: string }>('/api/listings/site/console').then((r) => void ADMIN_ORIGINS.add(r.origin)).catch(() => undefined)
+  : Promise.resolve()
+/** Tells the console something, once it is known who that is. */
+export const tellConsole = (message: object) => void CONSOLE_KNOWN.then(() => window.parent.postMessage(message, '*'))
 
 export function useSiteContent(): SiteContent | undefined {
   const live = useQuery({
@@ -67,7 +69,7 @@ export function useSiteContent(): SiteContent | undefined {
       setDraft((current) => ({ ...(current ?? live.data), ...event.data.content }) as SiteContent)
     }
     window.addEventListener('message', onMessage)
-    window.parent.postMessage({ type: 'pdr-site-preview-ready' }, '*')
+    tellConsole({ type: 'pdr-site-preview-ready' })
     return () => window.removeEventListener('message', onMessage)
   }, [live.data])
 

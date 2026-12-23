@@ -67,7 +67,6 @@ def source_urn(kind: str, name: str) -> str:
     return f"urn:li:dataset:(urn:li:dataPlatform:{kind.lower()},{safe},{ENV})"
 
 
-OBJECT_STORE_URN = f"urn:li:dataset:(urn:li:dataPlatform:s3,{SETTINGS.S3_BUCKET}/documents,{ENV})"
 INDEX_URN = f"urn:li:dataset:(urn:li:dataPlatform:elasticsearch,propdocs-listings,{ENV})"
 SITE_URN = f"urn:li:dataset:(urn:li:dataPlatform:propdocs,public-listings,{ENV})"
 
@@ -133,7 +132,8 @@ def build_proposals(session: Session) -> list[dict]:
         description = f"Document repository read through the connectors service ({source.kind})."
         custom = {"files": files, "last_synced_at": source.last_synced_at}
         proposals += _dataset(urn, source.name, description, custom, ["Document"])
-    proposals += _dataset(OBJECT_STORE_URN, "Document bytes",
+    store_urn = f"urn:li:dataset:(urn:li:dataPlatform:s3,{SETTINGS.S3_BUCKET}/documents,{ENV})"
+    proposals += _dataset(store_urn, "Document bytes",
                           "Original files, stored once per sha256 at documents/<2>/<2>/<sha256>.pdf. Written by the "
                           "engine on every sync; the API streams PDFs from here.",
                           {"store": SETTINGS.OBJECT_STORE, "key_scheme": "sha256"}, ["Document"], source_urns)
@@ -144,7 +144,7 @@ def build_proposals(session: Session) -> list[dict]:
         rows = session.scalar(select(func.count()).select_from(table)) or 0
         upstreams = [table_urn(u) for u in TABLE_UPSTREAMS.get(name, [])]
         if name == "DOCUMENTS":
-            upstreams = [*source_urns, OBJECT_STORE_URN]
+            upstreams = [*source_urns, store_urn]
         proposals += _dataset(table_urn(name), name, docs.get(name, ""), {"rows": rows}, TABLE_TERMS.get(name),
                               upstreams)
         proposals.append(_mcp(table_urn(name), "schemaMetadata", _schema(table)))
@@ -180,7 +180,7 @@ def emit(proposals: list[dict]) -> dict:
                 client.post("/aspects?action=ingestProposal", json={"proposal": proposal}).raise_for_status()
         done["datahub"] = SETTINGS.DATAHUB_GMS_URL
     if len(done) == 1:
-        done["skipped"] = "no catalogue configured: set PDR_DATAHUB_GMS_URL or PDR_CATALOG_FILE"
+        done["skipped"] = "no catalogue connected: add one under Settings, Configuration"
     LOG.info("catalogue: %s", done)
     return done
 

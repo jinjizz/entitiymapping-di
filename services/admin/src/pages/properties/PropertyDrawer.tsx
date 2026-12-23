@@ -11,11 +11,10 @@ import { useToast } from '@propdocs/shared/ui/Toast'
 
 import { useAssign } from '../../api/hooks'
 import { useProperty, usePropertyDocuments, useSuggestedDocuments } from '../../api/properties'
+import { websiteUrl } from '../../lib/links'
 import { AttachDocument } from './AttachDocument'
 import { DocumentRow } from './DocumentRow'
 import { PropertyForm } from './PropertyForm'
-
-const WEBSITE_URL = import.meta.env.VITE_WEBSITE_URL ?? 'http://localhost:8080'
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
@@ -90,7 +89,7 @@ function Header({ property, onClose }: { property?: Property; onClose: () => voi
           <div className="mt-2 flex items-center gap-3">
             {property.is_listed === false ? <Badge tone="warn">Hidden from website</Badge> : <Badge tone="ok">On website</Badge>}
             {property.is_listed !== false && (
-              <a href={`${WEBSITE_URL}/properties/${property.id}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+              <a href={`${websiteUrl()}/properties/${property.id}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
                 View listing <ExternalLink className="size-3" aria-hidden />
               </a>
             )}

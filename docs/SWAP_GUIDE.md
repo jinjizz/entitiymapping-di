@@ -20,11 +20,11 @@ source and runs on your own infrastructure.
 |---|---|---|
 | Database + job queue | Postgres 16 (`SKIP LOCKED` queue with leases; runs split into parts) | Managed Postgres (RDS, Cloud SQL, Azure); SQS/Celery only if volume demands it |
 | Search | OpenSearch behind its own service; SQL fallback | Elasticsearch, Postgres full-text, Algolia |
-| File storage | MinIO, content-addressed by sha256 (`propdocs_core/storage.py`; `PDR_OBJECT_STORE=s3`) | AWS S3, Cloudflare R2, Ceph: change the four `PDR_S3_*` settings. Azure Blob: one more class behind `ObjectStore` |
+| File storage | MinIO, content-addressed by sha256 (`propdocs_core/storage.py`; `PDR_OBJECT_STORE=s3`) | AWS S3, Cloudflare R2, Ceph: fill in *Settings → Configuration → Document storage*; the files are copied on the next run. Azure Blob: one more class behind `ObjectStore` |
 | Orchestration | Airflow 3: pipeline DAG every 15 min, learning DAG weekly; tasks queue engine jobs on `/internal/jobs/{kind}` | Dagster, Prefect, Argo or cron calling the same endpoint; managed Airflow (MWAA, Cloud Composer, Astronomer) with the same DAGs |
 | Hosting | Docker Compose, one image per service | Kubernetes / ECS / Azure Container Apps |
 
-**Already pluggable from the console:** sign-in (Entra ID or Google Workspace, Settings → Single sign-on), document
+**Already pluggable from the console:** Airflow, storage, search and DataHub (Settings → Configuration), sign-in (Entra ID or Google Workspace, Settings → Single sign-on), document
 sources (SharePoint, Drive, any MCP server, a network share: Connectors), and machine access for your own agents
 (Settings → Access keys for AI tools, read-only). None of these needs a code change or a redeploy.
 

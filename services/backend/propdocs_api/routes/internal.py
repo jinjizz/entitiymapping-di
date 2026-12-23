@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from propdocs_api.schemas.dto import JobOut
 from propdocs_api.services.runs import DAGS
+from propdocs_core import runtime
 from propdocs_core.config import SETTINGS
 from propdocs_core.constants import JobKind, RunTrigger
 from propdocs_core.db import get_session
@@ -57,6 +58,17 @@ def queue_job(kind: str, step: StepIn | None = None, session: Session = Depends(
     pipeline = next((p for p, dag in DAGS.items() if step and dag == step.dag_id), None)
     key = f"{step.dag_id}/{step.run_id}" if pipeline and step.run_id else None
     return JobOut.model_validate(session.get(Job, enqueue_job(job_kind, trigger, run_key=key, pipeline=pipeline)))
+
+
+@ROUTER.get("/airflow")
+def airflow_configuration(session: Session = Depends(get_session)) -> dict:
+    """What the Airflow that comes with PropDocs should look like, from the console's configuration.
+
+    ``open`` means no password, which only a demo may have. Airflow asks every few seconds (supervise.py)."""
+    runtime.apply(session, force=True)
+    return {"user": SETTINGS.AIRFLOW_USER, "password": SETTINGS.AIRFLOW_PASSWORD,
+            "open": not SETTINGS.AIRFLOW_PASSWORD and SETTINGS.ENVIRONMENT != "production",
+            "pipeline_minutes": SETTINGS.SYNC_INTERVAL_SECONDS // 60, "learning": SETTINGS.LEARNING_SCHEDULE}
 
 
 @ROUTER.get("/jobs/{job_id}", response_model=JobOut)

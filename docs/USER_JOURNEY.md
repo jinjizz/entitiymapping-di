@@ -119,11 +119,14 @@ Sign out and sign in as **Administrator**. **Expect:** everything, plus Activity
 2. **System health:** the first line says whether everything works. Below it, every service (PostgreSQL, MinIO, OpenSearch,
    Airflow, the engine, each source and sign-in provider) with what it does. Links open Airflow, MinIO and the API
    reference.
-3. **Settings → Sign-in:** paste a Microsoft or Google app registration, **Test connection**, switch it on.
-4. **Matching → Learn now:** the matcher learns from the decisions made so far and goes live only if it beats the
+3. **Settings → Configuration:** open **Runs and Airflow**, choose *Every 30 minutes*, press **Test and save**. **Expect:** the
+   test passes, and Runs says "every 30 minutes" within a few minutes. Then try a wrong Airflow address: nothing is saved, and
+   it says why.
+4. **Settings → Sign-in:** paste a Microsoft or Google app registration, **Test connection**, switch it on.
+5. **Matching → Learn now:** the matcher learns from the decisions made so far and goes live only if it beats the
    current one on documents it has never seen. **Expect:** Review drops sharply (to about 20 in our runs)
    while Home still says nothing is on the website without a confident match or approval.
-5. **Help:** the *Pages* tab lists every page beside its guide; pick *Matching* and see its tabs and tip. The
+6. **Help:** the *Pages* tab lists every page beside its guide; pick *Matching* and see its tabs and tip. The
    role filter shows only the pages one role uses; the *Roles* tab shows the three role cards, yours highlighted.
 
 ## 10. Prove the rules hold

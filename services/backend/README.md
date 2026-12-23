@@ -9,6 +9,7 @@ jobs for the engine and calls the search service. It never runs pipeline code.
   (`/audit`) and platform status (`/system`) are administrator-only
 - `routes/admin_properties.py`: add, edit and hide properties; a property's documents and suggested documents
 - `routes/admin_matching.py`: the live matcher, retraining, data quality and the runtime settings (`TUNABLES`)
+- `routes/admin_environment.py`, `services/environment_checks.py`: Settings → Configuration, each part tested before it is saved
 - `routes/admin_runs.py`: the Runs page: schedule, history, run now, pause, with Airflow or without (`services/runs.py`,
   `services/airflow.py`)
 - `routes/admin_connections.py`: connections: catalog, create, test, switch on, discover an MCP server, read log

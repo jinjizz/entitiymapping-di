@@ -1,8 +1,9 @@
 import { ChevronDown } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { Button } from '@propdocs/shared/ui/Button'
-import { Card, CardBody, CardHeader, DefinitionList } from '@propdocs/shared/ui/Card'
+import { Card, CardBody, CardHeader } from '@propdocs/shared/ui/Card'
 import { Skeleton } from '@propdocs/shared/ui/Feedback'
 import { Input } from '@propdocs/shared/ui/Form'
 import { useToast } from '@propdocs/shared/ui/Toast'
@@ -106,8 +107,9 @@ export function SettingsCard() {
                 <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden /> More settings
               </summary>
             {groups.slice(1).map(([group, items]) => section(group, items, true))}
-            <h4 className="mt-6 mb-2 text-sm font-medium text-ink">Set when PropDocs was installed</h4>
-            <DefinitionList items={settings.data.readonly.map((r) => [r.label, <span key={r.key} className="font-mono text-xs break-all">{r.value}</span>])} />
+              <p className="mt-4 text-sm text-muted">
+                Schedules, storage and other connections are under <Link to="/settings?tab=config" className="font-medium text-primary hover:underline">Settings, Configuration</Link>. Administrators can change them.
+              </p>
             </details>
           </>
         )}

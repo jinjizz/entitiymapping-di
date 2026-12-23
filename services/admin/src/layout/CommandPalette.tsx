@@ -1,5 +1,5 @@
 import { Command } from 'cmdk'
-import { Cable, CornerDownLeft, KeyRound, Play, Plug, ShieldCheck } from 'lucide-react'
+import { Cable, CornerDownLeft, KeyRound, Play, Plug, ShieldCheck, SlidersHorizontal } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -83,7 +83,8 @@ export function CommandPalette() {
     ] : []),
     ...(can('platform', 'write') ? [
       { label: 'Connect an AI tool', icon: KeyRound, keywords: 'token claude agent mcp key', run: () => navigate('/settings?tab=mcp') },
-      { label: 'Set up company sign-in', icon: ShieldCheck, keywords: 'sso entra google microsoft', run: () => navigate('/settings') },
+      { label: 'Set up company sign-in', icon: ShieldCheck, keywords: 'sso entra google microsoft', run: () => navigate('/settings?tab=sso') },
+      { label: 'Change the configuration', icon: SlidersHorizontal, keywords: 'env environment airflow password schedule storage s3 minio datahub search organisation', run: () => navigate('/settings?tab=config') },
     ] : []),
   ]
 

@@ -68,9 +68,6 @@ jobs:
   containers:
     name: Whole stack in Docker
     runs-on: ubuntu-latest
-    env:  # Airflow with a password, as in production
-      PDR_AIRFLOW_OPEN: "False"
-      PDR_AIRFLOW_PASSWORD: checks-only-password
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -84,15 +81,16 @@ jobs:
           python3 -c "import json; m = json.load(open('metrics.json')); assert m['by_status']['AUTO_ACCEPTED'] > 100 and m['published_without_approval'] == 0, m"
           docker compose exec -T postgres psql -U propdocs -Atc 'select count(*) from "DOCUMENTS" where ocr_confidence > 80' | tee ocr
           [ "$(cat ocr)" -gt 5 ]
-      - name: Airflow runs the pipeline, and the console can see and start runs through its password
+      - name: Airflow gets its password from the console, runs the pipeline, and the website lets the console frame it
         run: |
           python3 - <<'PY'
-          import http.cookiejar, json, time, urllib.request
+          import http.cookiejar, json, time, urllib.error, urllib.request
 
           web = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
-          def call(path, method="GET"):
-              request = urllib.request.Request("http://localhost:8081" + path, method=method, data=b"{}" if method == "POST" else None,
+          def call(path, method="GET", body=None):
+              data = None if method == "GET" else json.dumps(body or {}).encode()
+              request = urllib.request.Request("http://localhost:8081" + path, method=method, data=data,
                                                headers={"Content-Type": "application/json"})
               return json.load(web.open(request, timeout=20))
 
@@ -105,6 +103,25 @@ jobs:
               raise SystemExit(f"timed out waiting for {what}: {json.dumps(call('/api/admin/runs/schedule'))}")
 
           call("/api/auth/demo/ADMIN", "POST")
+
+          def airflow_accepts(password):
+              data = json.dumps({"username": "admin", "password": password}).encode()
+              request = urllib.request.Request("http://localhost:8090/auth/token", data=data, headers={"Content-Type": "application/json"})
+              try:
+                  return urllib.request.urlopen(request, timeout=10).status == 201
+              except urllib.error.HTTPError as answer:
+                  return False if answer.code == 401 else None
+              except OSError:
+                  return None  # starting again
+
+          def configure(group, **values):
+              answer = call(f"/api/admin/environment/{group}", "PUT", {"values": values})
+              assert answer["saved"], answer
+
+          until("the demo Airflow", lambda: airflow_accepts("anything"))
+          configure("schedule", AIRFLOW_PASSWORD="checks-only-password")
+          until("Airflow to refuse a wrong password", lambda: airflow_accepts("anything") is False)
+          assert airflow_accepts("checks-only-password")
           plan = until("Airflow to load the pipelines", lambda: (s := call("/api/admin/runs/schedule"))["problem"] is None and s)
           assert plan["pipelines"][0]["schedule"] == "every 15 minutes", plan
           until("no run in progress", lambda: all(r["state"] != "running" for r in call("/api/admin/runs")["items"]))
@@ -112,6 +129,10 @@ jobs:
           run = until("the run to finish", lambda: (r := call("/api/admin/runs")["items"][0])["state"] != "running" and r)
           print(json.dumps(run, indent=1))
           assert run["state"] == "succeeded" and [s["state"] for s in run["steps"]] == ["done"] * 4, run
+
+          configure("general", ADMIN_PUBLIC_URL="https://console.example.com")
+          framed_by = lambda: urllib.request.urlopen("http://localhost:8080/", timeout=10).headers["Content-Security-Policy"] or ""
+          until("the website to follow the console's address", lambda: "https://console.example.com" in framed_by(), 60)
           PY
       - if: failure()
         run: docker compose logs --no-color --tail 200

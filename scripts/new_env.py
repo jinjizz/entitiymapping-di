@@ -11,15 +11,14 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RANDOM = ("PDR_SECRET_KEY", "PDR_POSTGRES_PASSWORD", "PDR_S3_SECRET_KEY", "PDR_SERVICE_TOKEN", "PDR_AIRFLOW_PASSWORD")
+RANDOM = ("PDR_SECRET_KEY", "PDR_POSTGRES_PASSWORD", "PDR_S3_SECRET_KEY", "PDR_SERVICE_TOKEN")
 
 
 def render(template: str, console_url: str) -> str:
     """The example file with production values filled in."""
     values = {name: secrets.token_urlsafe(48) for name in RANDOM} | {
         "PDR_ENVIRONMENT": "production", "PDR_DEMO_DATA": "false", "PDR_DEMO_LOGIN": "false",
-        "PDR_ADMIN_PUBLIC_URL": console_url.rstrip("/"), "PDR_SESSION_COOKIE_SECURE": "true",
-        "PDR_AIRFLOW_OPEN": "False"}
+        "PDR_ADMIN_PUBLIC_URL": console_url.rstrip("/"), "PDR_SESSION_COOKIE_SECURE": "true"}
     for name, value in values.items():
         template, found = re.subn(rf"(?m)^{name}=.*$", f"{name}={value}", template)
         if found != 1:

@@ -1,11 +1,8 @@
-"""Settings an administrator can change from the console, without a restart or a deploy.
+"""Behaviour an administrator can tune from the console, without a restart or a deploy: thresholds, limits, timeouts.
 
-Only behaviour is editable here: thresholds, batch limits, schedules. Infrastructure (database, storage
-endpoints, service URLs) and secrets stay in the environment, because changing them live would cut a service
-off from its own data; the console shows them read-only, with secrets reduced to "set" or "not set".
-
-Overrides are one JSON row in APP_SETTINGS. Every service re-applies them onto ``SETTINGS`` at most every
-``REFRESH_SECONDS``, so the engine picks a change up on its next job and the API on its next request.
+What PropDocs talks to (addresses, passwords, schedules) is in ``environment``. Both are JSON rows in APP_SETTINGS.
+Every service re-applies them onto ``SETTINGS`` at most every ``REFRESH_SECONDS``, so the engine picks a change up on
+its next job and the API on its next request.
 """
 
 import time
@@ -13,6 +10,7 @@ from dataclasses import asdict, dataclass
 
 from sqlalchemy.orm import Session
 
+from propdocs_core import environment
 from propdocs_core.config import SETTINGS
 from propdocs_core.models import AppSetting
 
@@ -57,9 +55,6 @@ TUNABLES: tuple[Tunable, ...] = (
             "How sure the scan reader must be of the words. Below this a person decides.", "float", 0, 100, 1, "%"),
     Tunable("OCR_MAX_PAGES", "Reading documents", "Scanned pages read per document",
             "Reading a scanned page takes about a second.", "int", 1, 100, 1, "pages"),
-    Tunable("SYNC_INTERVAL_SECONDS", "Runs", "Check sources every",
-            "With Airflow, change the schedule there; this is then how often the safety checks expect a run.",
-            "int", 0, 86400, 60, "minutes"),
     Tunable("CONNECTOR_TIMEOUT_SECONDS", "Sources", "Wait for a source",
             "How long to wait for SharePoint, Drive or another source before a read counts as failed.",
             "float", 5, 600, 5, "seconds"),
@@ -70,18 +65,6 @@ TUNABLES: tuple[Tunable, ...] = (
             "After this long people sign in again. Applies to new sign-ins.", "int", 1, 168, 1, "hours"),
 )
 TUNABLE_BY_KEY = {t.key: t for t in TUNABLES}
-
-INFRASTRUCTURE = (
-    ("SCHEDULER", "Who keeps the schedule"),
-    ("OBJECT_STORE", "Object storage"),
-    ("S3_ENDPOINT", "Object storage endpoint"),
-    ("S3_BUCKET", "Object storage bucket"),
-    ("CONNECTORS_MCP_URL", "Connectors service"),
-    ("SEARCH_SERVICE_URL", "Search service"),
-    ("ADMIN_PUBLIC_URL", "Console address"),
-)
-SECRETS = (("SECRET_KEY", "Encryption key"), ("S3_SECRET_KEY", "Object storage secret"),
-           ("SERVICE_TOKEN", "Airflow token"))
 
 _DEFAULTS = {t.key: getattr(SETTINGS, t.key) for t in TUNABLES}
 _last_refresh = 0.0
@@ -133,18 +116,15 @@ def apply(session: Session, force: bool = False) -> None:
     if not force and time.monotonic() - _last_refresh < REFRESH_SECONDS:
         return
     _last_refresh = time.monotonic()
-    effective = {**_DEFAULTS, **_row(session)}
-    for key, value in effective.items():
+    stored = {k: v for k, v in _row(session).items() if k in _DEFAULTS}
+    for key, value in {**_DEFAULTS, **stored}.items():
         setattr(SETTINGS, key, value)
+    environment.apply(session)
 
 
 def describe(session: Session) -> dict:
-    """What the console settings page shows: editable values with defaults, and read-only infrastructure."""
+    """What the console settings page shows: each value with its default."""
     overrides = _row(session)
     editable = [{**asdict(t), "value": overrides.get(t.key, _DEFAULTS[t.key]), "default": _DEFAULTS[t.key],
                  "overridden": t.key in overrides} for t in TUNABLES]
-    readonly = [{"key": k, "label": label, "value": str(getattr(SETTINGS, k)) or "not set"}
-                for k, label in INFRASTRUCTURE]
-    readonly += [{"key": k, "label": label, "value": "set" if getattr(SETTINGS, k) else "not set"}
-                 for k, label in SECRETS]
-    return {"editable": editable, "readonly": readonly}
+    return {"editable": editable}

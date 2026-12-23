@@ -11,9 +11,9 @@ from sqlalchemy.orm import Session
 
 from propdocs_core.config import SETTINGS
 from propdocs_core.constants import ENGINE_ACTOR, AuditAction, DocStatus, MatchMethod
-from propdocs_core.models import AuditLog, Connection, Document, Source
+from propdocs_core.models import AppSetting, AuditLog, Connection, Document, Source
 from propdocs_core.publish import refresh_publication
-from propdocs_core.storage import ObjectStoreError, get_object_store
+from propdocs_core.storage import ObjectStoreError, get_object_store, store_identity
 from propdocs_engine.connectors import build_connector
 from propdocs_engine.pdf import classify_doc_type, extract_pdf
 from propdocs_engine.pdf.extractor import ERROR_NO_TEXT_LAYER
@@ -21,6 +21,7 @@ from propdocs_engine.pdf.extractor import ERROR_NO_TEXT_LAYER
 LOG = logging.getLogger(__name__)
 ERROR_SOURCE_UNAVAILABLE = "SOURCE_UNAVAILABLE"
 BATCH_SIZE = 200
+ARCHIVED_TO = "ARCHIVED_TO"  # APP_SETTINGS row: the store the filed documents were last copied to
 SUDDENLY_EMPTY = 10  # a source that had this many files and now lists none is treated as down, not as emptied
 Progress = Callable[[int, int], None]
 
@@ -143,6 +144,23 @@ def archive_backfill(session: Session) -> int:
         except (ObjectStoreError, OSError) as exc:
             LOG.warning("backfill skipped document %s: %s", doc.id, exc)
     LOG.info("object store backfill wrote %s objects", written)
+    return written
+
+
+def follow_store(session: Session) -> int:
+    """When the object store was changed in the console, copy what is already filed into the new one.
+
+    Returns objects written. An interrupted copy starts again on the next run and skips what is there."""
+    row, now = session.get(AppSetting, ARCHIVED_TO), store_identity()
+    before = row.value.get("store") if row else None
+    if before == now:
+        return 0
+    written = archive_backfill(session) if before is not None else 0
+    if row is None:
+        session.add(AppSetting(key=ARCHIVED_TO, value={"store": now}, updated_by=ENGINE_ACTOR))
+    else:
+        row.value = {"store": now}
+    session.commit()
     return written
 
 

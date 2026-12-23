@@ -141,11 +141,12 @@ page. The history is read from our own tables, so it needs no answer from Airflo
 | One source cannot be read | its changes are rolled back, the others carry on, the run says which was skipped |
 | A source that had files suddenly lists none | treated as down, not as emptied: nothing is taken off the website |
 
-The backend signs in to Airflow with `PDR_AIRFLOW_PASSWORD` (`services/airflow.py`), and `services/orchestrator/start.sh`
-gives Airflow the same one.
+**Airflow is set up from the console.** `services/orchestrator/supervise.py` runs Airflow and asks the backend every ten
+seconds (`/internal/airflow`, with the service token) for the password and the schedules. A new password works at the next
+sign-in, a new schedule at the next look at the DAGs. Airflow is started again only when it goes from open to needing a
+password, and it never starts without an answer: open to everyone must not be the fallback.
 
-With `PDR_SCHEDULER=airflow` the engine stops scheduling itself. Without Airflow (`PDR_SCHEDULER=engine`, the
-default outside Docker), the worker queues a sync every `SYNC_INTERVAL_SECONDS`, so small deployments need
+With Airflow chosen the engine stops scheduling itself. Without it (the default outside Docker), the worker queues a sync every `SYNC_INTERVAL_SECONDS`, so small deployments need
 nothing else.
 
 ### Sharing work, and losing a worker
@@ -440,13 +441,19 @@ listings returns 12 upstream datasets over four hops, back to each document repo
 
 ## Configuration
 
-Three layers, each where it belongs:
+Four layers, each where it belongs:
 
 | Layer | Examples | Changed by | Where |
 |---|---|---|---|
-| Infrastructure and secrets | database URL, storage endpoint, service URLs, keys | platform team, at deploy | `PDR_*` environment variables (`libs/core/propdocs_core/config.py`); read-only in the console |
-| Behaviour | auto-publish and review thresholds, too-close margin, candidates shown, pages read, sync cadence, source and search timeouts, session length | an administrator or the documents team, any time | console → Matching → Settings; range-checked, logged, applied from the next job without a restart (`propdocs_core/runtime.py`, `TUNABLES`) |
+| Needed to start | database URL, encryption key, service token, production mode | platform team, at deploy | `.env`; listed with the reason in the console |
+| Connections and schedules | Airflow and its password, run times, storage, search, DataHub, scan languages, addresses, demo sign-in | an administrator, any time | console → Settings → Configuration (`propdocs_core/environment.py`, `GROUPS`); a `PDR_*` variable is the value until then |
+| Behaviour | auto-publish and review thresholds, too-close margin, candidates shown, pages read, source and search timeouts, session length | an administrator or the documents team, any time | console → Matching → Settings; range-checked, logged, applied from the next job without a restart (`propdocs_core/runtime.py`, `TUNABLES`) |
 | Learned | match weights, the learned matcher's threshold | the training job | `MATCH_MODELS`, promoted only by champion/challenger |
+
+How a change travels: the console sends only what differs → the backend checks the values, then tries them
+(`services/environment_checks.py`) → they are saved as one `APP_SETTINGS` row, secrets encrypted → every service reads that row
+again within five seconds, the engine between two jobs → Airflow is told by its supervisor. A failed test saves nothing unless
+the administrator insists. After a change of storage, the next run copies the files over before it relies on them.
 
 ## Security
 
@@ -457,7 +464,9 @@ Three layers, each where it belongs:
   register every tool as read-only, and contract tests fail otherwise.
 - **Egress guard.** A remote MCP URL is resolved and refused if it points at loopback, link-local, private ranges
   or cloud metadata endpoints (`services/connectors/propdocs_connectors/egress.py`).
-- **Secrets at rest** are encrypted (`propdocs_core.crypto`) and never returned to the browser.
+- **Secrets at rest** are encrypted (`propdocs_core.crypto`) and never returned to the browser. A new address needs the secret
+  again (`SECRET_FOR`): otherwise anyone with the console could have a stored password sent to a server of their own.
+- **Nobody can lock everyone out:** demo sign-in goes off only when company sign-in is on and a real administrator exists.
 - **The public origin cannot reach admin routes:** the website's nginx forwards `/api/listings/*` only.
 - **Machine access** uses separate credentials: hashed, revocable tokens for the platform MCP, and a service
   token for Airflow on `/internal/*` (off when unset).

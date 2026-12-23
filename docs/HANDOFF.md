@@ -55,8 +55,9 @@ Accepted documents are not touched.
 
 **A run failed.** Open Runs. It says what went wrong and what to do. *Run now* is always safe to press again.
 
-**Airflow is down.** Documents can still be filed: *Run now* hands the run to the engine. If Airflow asks for a password the
-console does not have, `PDR_AIRFLOW_PASSWORD` differs between the two; it is one line in `.env`.
+**Airflow is down.** Documents can still be filed: *Run now* hands the run to the engine. Airflow
+fetches its password and schedules from the console every ten seconds, so the two cannot drift apart. Your own Airflow does
+not: set the same password there and under **Settings → Configuration → Runs and Airflow**.
 
 **A run seems stuck.** System health says how many workers are online. A dead worker's job is taken over after 90 seconds
 (`PDR_JOB_LEASE_SECONDS`), and given up after three attempts with the reason on the job. Nothing needs clearing by
@@ -71,8 +72,14 @@ administrator link.
 **Restore from backup.** Postgres is the system of record: back it up. MinIO can be refilled from the sources, search
 from Postgres. Keep `PDR_SECRET_KEY` with the backup, or stored credentials cannot be read.
 
-**Upgrading a production installation from before December 23, 2026.** Add `PDR_AIRFLOW_PASSWORD=<a random value>` to `.env`; the
-services refuse to start without it. The database upgrades itself.
+**Upgrading a production installation from before December 23, 2026.** Nothing to prepare: the database
+upgrades itself, and Airflow gets a random password if it has none. Values already in `.env` keep working until someone
+changes them in the console.
+
+**A configuration change went wrong.** Settings → Configuration → open the part → *Back to the installed values*. If the console
+itself cannot be opened, remove the one row and restart the backend:
+`docker compose exec postgres psql -U propdocs -c "delete from \"APP_SETTINGS\" where key = 'ENVIRONMENT'"`. The log says who
+changed what: Settings → History.
 
 ## Change it
 
@@ -84,7 +91,8 @@ services refuse to start without it. The database upgrades itself.
 | Another document source | copy `services/connectors/propdocs_connectors/providers/_template` |
 | A database change | append a step to `libs/core/propdocs_core/migrations.py`; never edit an old one |
 | What a run says on screen | `services/backend/propdocs_api/services/runs.py` |
-| A setting people can edit | `TUNABLES` in `libs/core/propdocs_core/runtime.py` |
+| A matching setting people can edit | `TUNABLES` in `libs/core/propdocs_core/runtime.py` |
+| Something an administrator sets up (an address, a password) | `GROUPS` in `libs/core/propdocs_core/environment.py`; its test in `services/backend/propdocs_api/services/environment_checks.py` |
 
 Read [AGENTS.md](../AGENTS.md) before the first commit and [DECISIONS.md](DECISIONS.md) before changing how matching
 works.

@@ -8,6 +8,7 @@ import { useSystem } from '../api/hooks'
 import type { ConnectionRow, ProviderView } from '../api/platform'
 import { useConnections, useIdentity } from '../api/platform'
 import { sourceBrand } from '../components/SourceLogo'
+import { apiUrl, storageConsoleUrl } from '../lib/links'
 import { PageHeader } from '../layout/PageHeader'
 import { ServiceGroup, ServiceRow } from './system/ServiceRow'
 import type { Health } from './system/ServiceRow'
@@ -15,8 +16,6 @@ import type { Health } from './system/ServiceRow'
 /* Every service PropDocs runs on, what it does here, and whether it works. Logos name the product; credits are in
  * /integrations/CREDITS.txt. */
 
-const MINIO_URL = import.meta.env.VITE_MINIO_URL ?? 'http://localhost:9001'
-const API_DOCS_URL = import.meta.env.VITE_API_DOCS_URL ?? 'http://localhost:8000/docs'
 const OWN = '/favicon.svg'
 const LOGO = (name: string) => `/integrations/${name}.svg`
 
@@ -77,13 +76,13 @@ function Services({ s, sources, providers }: { s: SystemStatus; sources: Connect
           href={airflow ? s.orchestrator?.url : undefined} hrefLabel="Airflow" />
         <ServiceRow logo={LOGO('postgresql')} name="Database" product={s.database.dialect === 'postgresql' ? 'PostgreSQL' : 'SQLite'} health={s.database.healthy ? 'ok' : 'bad'}
           detail={s.database.detail} usedFor="Holds the properties, the documents and every decision." />
-        <ServiceRow logo={s3 ? LOGO('minio') : OWN} name="Document storage" product={s3 ? 'MinIO' : 'Folder on this server'} health={s.storage ? (s.storage.ok ? 'ok' : 'bad') : 'off'}
-          detail={s.storage?.error} usedFor="Keeps one copy of every original file." href={s3 ? MINIO_URL : undefined} hrefLabel="MinIO" />
+        <ServiceRow logo={s3 ? LOGO('minio') : OWN} name="Document storage" product={s3 ? 'S3 storage' : 'Folder on this server'} health={s.storage ? (s.storage.ok ? 'ok' : 'bad') : 'off'}
+          detail={s.storage?.error} usedFor="Keeps one copy of every original file." href={s3 ? storageConsoleUrl() : undefined} hrefLabel="Open" />
         <ServiceRow logo={openSearch ? LOGO('opensearch') : LOGO('postgresql')} name="Search" product={openSearch ? 'OpenSearch' : 'In the database'}
           health={s.search.healthy || !openSearch ? 'ok' : 'warn'} detail={s.search.healthy ? undefined : s.search.detail} usedFor={openSearch ? 'Finds properties on the website, typos included.' : 'Finds properties on the website.'} />
         <ServiceRow logo={LOGO('fastapi')} name="API" product="FastAPI" health={s.api.healthy ? 'ok' : 'bad'}
-          usedFor="Serves this console and the website, and answers AI tools." href={API_DOCS_URL} hrefLabel="Reference" />
-        <ServiceRow logo={LOGO('datahub')} name="Data catalogue" product="DataHub format" health="info" usedFor="Describes the data for other teams, after every run." />
+          usedFor="Serves this console and the website, and answers AI tools." href={`${apiUrl()}/docs`} hrefLabel="Reference" />
+        <ServiceRow logo={LOGO('datahub')} name="Data catalogue" product="DataHub format" health="info" usedFor="Describes the data for other teams, after every run." href="/settings?tab=config&open=catalogue" hrefLabel="Set up" />
       </ServiceGroup>
 
       <ServiceGroup title="Sources" hint="PropDocs only ever reads from them, and every read is logged.">

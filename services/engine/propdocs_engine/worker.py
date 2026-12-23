@@ -17,6 +17,7 @@ from pathlib import Path
 
 from sqlalchemy import select
 
+from propdocs_core import runtime
 from propdocs_core.config import SETTINGS
 from propdocs_core.constants import JobKind, JobStatus, RunTrigger
 from propdocs_core.db import init_db, session_scope
@@ -26,6 +27,7 @@ from propdocs_core.preflight import require_safe_configuration
 from propdocs_engine import queue
 from propdocs_engine.jobs import run_job
 from propdocs_engine.parts import run_part
+from propdocs_engine.pdf.ocr import installed_languages
 
 LOG = logging.getLogger("engine")
 LIVENESS_FILE = Path(tempfile.gettempdir()) / "propdocs-engine.alive"
@@ -45,6 +47,11 @@ class EngineWorker:
         LOG.info("shutdown requested, finishing current job")
         self.running = False
 
+    def refresh_settings(self) -> None:
+        """Take over what was changed in the console. Only between jobs, so a run keeps the settings it began with."""
+        with session_scope() as session:
+            runtime.apply(session)
+
     def heartbeat(self) -> None:
         """Record liveness in the database (for the console) and on disk (for the container health check)."""
         LIVENESS_FILE.write_text(str(time.time()))
@@ -56,6 +63,7 @@ class EngineWorker:
             row.last_seen_at = datetime.now(UTC)
             row.current_job_id = self.current_job
             row.jobs_completed = self.completed
+            row.ocr_languages = "+".join(installed_languages()) or None
 
     def schedule_sync(self) -> None:
         """Periodic re-sync of every source, so new or changed files flow in without anyone clicking."""
@@ -108,6 +116,7 @@ class EngineWorker:
         beat = threading.Thread(target=self._beat, name="heartbeat", daemon=True)
         beat.start()
         while self.running:
+            self.refresh_settings()
             self.schedule_sync()
             if not self.work():
                 time.sleep(SETTINGS.ENGINE_POLL_SECONDS)

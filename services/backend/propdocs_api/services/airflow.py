@@ -38,7 +38,8 @@ def _sign_in() -> str | None:
     response = httpx.post(f"{SETTINGS.AIRFLOW_URL}/auth/token", timeout=TIMEOUT_SECONDS,
                           json={"username": SETTINGS.AIRFLOW_USER, "password": SETTINGS.AIRFLOW_PASSWORD})
     if response.status_code in (400, 401, 403):
-        raise AirflowError("Airflow refused the console's password. Set the same PDR_AIRFLOW_PASSWORD for both.")
+        raise AirflowError("Airflow does not accept the password yet. A new one takes up to half a minute; if this "
+                           "stays, check it under Settings, Configuration.")
     response.raise_for_status()
     return response.json()["access_token"]
 
@@ -56,7 +57,7 @@ def call(path: str, method: str = "GET", json: dict | None = None, **params: obj
             if response.status_code != 401:
                 break
         if response.status_code == 401:
-            raise AirflowError("Airflow asks for a password and the console has none. Set PDR_AIRFLOW_PASSWORD.")
+            raise AirflowError("Airflow asks for a password. Set it under Settings, Configuration.")
         response.raise_for_status()
         return response.json()
     except (httpx.HTTPError, ValueError, KeyError) as exc:

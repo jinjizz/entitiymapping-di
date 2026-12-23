@@ -29,8 +29,6 @@ def problems(settings: Settings = SETTINGS) -> list[str]:
         found.append("PDR_S3_SECRET_KEY still has the demo value")
     if settings.SERVICE_TOKEN.startswith(DEMO_VALUE_PREFIX):
         found.append("PDR_SERVICE_TOKEN still has the demo value")
-    if settings.SCHEDULER == "airflow" and settings.AIRFLOW_URL and not settings.AIRFLOW_PASSWORD:
-        found.append("PDR_AIRFLOW_PASSWORD must be set (and PDR_AIRFLOW_OPEN=False): Airflow is open to anyone")
     if "propdocs:propdocs@" in settings.DATABASE_URL:
         found.append("PDR_POSTGRES_PASSWORD still has the demo value")
     return found

@@ -390,7 +390,7 @@ How documents are matched (thresholds, timings, session length) lives in `TUNABL
 
 ```powershell
 python -m pip install -r requirements-dev.txt   # every Python unit, editable
-scripts\run_demo.ps1 -Local                     # website :5173, admin :5174, api :8000
+scripts\run_demo.ps1 -Local                     # website :5173, admin :5174, api :8000; Linux and macOS: bash scripts/dev.sh
 ```
 
 **Checks** (all three must pass before a commit; see [AGENTS.md](AGENTS.md) for the working rules):
@@ -439,7 +439,8 @@ docs/ARCHITECTURE.md         how it all works: diagrams, matching maths, orchest
 docs/MCP_GUIDE.md            both MCP servers, how to add a tool or a repository, the security model
 docs/SWAP_GUIDE.md           each piece, its interface, and what you would replace it with
 site/                        the project page (static HTML, a question-and-answer guide, no tracking), deployed to GitHub Pages by .github/workflows/pages.yml
-AGENTS.md                    working rules for anyone (person or agent) changing this repository
+AGENTS.md                    working rules for anyone (person or agent) changing this repository; CLAUDE.md points to it
+.claude/settings.json        prepares a Claude Code cloud session (scripts/session_setup.sh)
 ```
 
 ## Honest limits

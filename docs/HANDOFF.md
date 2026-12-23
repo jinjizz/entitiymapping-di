@@ -32,6 +32,8 @@ It learns from every decision, and it measures its own mistakes.
 | Reset the demo | `docker compose run --rm -e PDR_FORCE_RESEED=1 bootstrap` |
 | Go live | [YOUR_DATA.md](YOUR_DATA.md) |
 | Work faster through a backlog | `docker compose up -d --scale engine=4` |
+| See the demo without Docker | `bash scripts/dev.sh`, then http://localhost:5174 (Windows: `scripts\run_demo.ps1 -Local`) |
+| Continue in Claude Code | Open this repository in a cloud session. It installs itself and reads `AGENTS.md` |
 | Check a change | `python -m pytest -q`, `ruff check .`, `npm run typecheck` |
 | Check matching is still safe | `python -m propdocs_engine.benchmark.run --gate` |
 

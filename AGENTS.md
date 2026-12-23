@@ -1,7 +1,7 @@
 # Working on this repository
 
-Rules for anyone changing PropDocs, person or coding agent. Read `README.md` first for what the system does, and
-`docs/USER_JOURNEY.md` to see it working end to end.
+Rules for anyone changing PropDocs, person or coding agent. Read `docs/HANDOFF.md` first: what works, what has never been
+tried, what is next. `README.md` says what the system does; open the other documents only when the task needs them.
 
 ## Ground rules
 
@@ -35,7 +35,7 @@ Rules for anyone changing PropDocs, person or coding agent. Read `README.md` fir
   logos live in `services/admin/public/integrations/` with a line in its `CREDITS.txt`.
 - Comments say why, not what. Docstrings on every public function and every MCP tool (clients read them).
 - **Keep each file's line endings.** Many files are CRLF; editors, `sed -i` and Python text-mode writes can silently
-  turn a file into LF and produce a whole-file diff. Write files in binary or with the original newline.
+  turn a file into LF and produce a whole-file diff. Run `python scripts/keep_line_endings.py` before committing.
 
 ## Console conventions
 
@@ -70,12 +70,14 @@ ruff check .
 npm run typecheck
 ```
 
-All three must pass. For a UI change, rebuild the container (`docker compose build admin; docker compose up -d
---force-recreate admin`) and look at it. When a page, role or flow changes, update `README.md`,
+All three must pass. For a UI change, look at it: `bash scripts/dev.sh` runs the demo without Docker (console on :5174),
+or rebuild the container (`docker compose build admin; docker compose up -d --force-recreate admin`). When a page, role or flow changes, update `README.md`,
 `docs/USER_JOURNEY.md`, `docs/HANDOFF.md` and the page guide in the same change, so nothing goes stale.
 
 After a change to matching, also run `python -m propdocs_engine.benchmark.run --write docs` and commit the report with it.
 GitHub runs every check on each push, on SQLite and on Postgres, and starts the whole stack in Docker.
 
-Commits follow Conventional Commits (`feat(connectors): …`, `fix(admin): …`), one concern per commit, straight to
-`main` with the owner's go-ahead. Keep the checks green: a red `main` is the next thing to fix.
+Commits follow Conventional Commits (`feat(connectors): …`, `fix(admin): …`), one concern per commit. The owner works
+**straight on `main`**: no branches, no pull requests, author `jinjizz`, no AI co-author or session lines. This is for the
+owner's own sessions; anyone else opens a pull request. After a push, wait for the checks: a red `main` is the next thing
+to fix.

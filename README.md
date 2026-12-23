@@ -121,8 +121,8 @@ before running anywhere shared; the note below does it in one command.
 | Airflow → backend | internal service token | | `dev-only-orchestrator-token-change-me` (`PDR_SERVICE_TOKEN`) |
 | Secret encryption | | | `dev-only-propdocs-demo-secret-change-me` (`PDR_SECRET_KEY`) |
 
-Microsoft and Google sign-in start switched off; an administrator sets them up in **Settings → Company sign-in**.
-Access keys for AI tools are created in **Settings → Access keys for AI tools** and shown once.
+Microsoft and Google sign-in start switched off; an administrator sets them up in **Settings → Sign-in**.
+Access keys for AI tools are created in **Settings → AI tools** and shown once.
 
 > Anywhere shared, run `python scripts/new_env.py https://<console address>`. It writes a `.env` with random secrets and
 > `PDR_ENVIRONMENT=production`, which refuses to start with any value from this table and always requires sign-in.
@@ -263,7 +263,7 @@ menu folds to icons (Ctrl+B), and Ctrl/⌘ K jumps anywhere.
   share, or **any MCP server**: *Discover tools* lists what it offers and, when it does not speak
   `list_files` / `fetch_file`, pre-fills an editable tool mapping. Server URLs pass an outbound guard (no cloud
   metadata, private hosts only by name). A connector can only be switched on after a test
-  passes. Every read goes through the connectors MCP service and is logged (*Connections → Read log*).
+  passes. Every read goes through the connectors MCP service and is logged (*Sources → Read log*).
 - **SharePoint and Google Drive MCP servers:** each provider also runs as its own MCP server
   (`docker compose --profile cloud up sharepoint-mcp gdrive-mcp`, ports 8301 / 8302), so a client can keep
   repository credentials inside their own network and connect PropDocs to it as "Any MCP server".
@@ -290,7 +290,7 @@ menu folds to icons (Ctrl+B), and Ctrl/⌘ K jumps anywhere.
 ## Security
 
 - **Publishing is a hard rule.** Only a calibrated match or a person's approval publishes, and only public document
-  types (brochures, flyers, plans, photos). Monitored as a hard zero on the Overview and in the quality gate.
+  types (brochures, flyers, plans, photos). Monitored as a hard zero on Home and in the quality gate.
 - **Roles on the server.** Every console router has an area guard; hiding a page is a convenience, not the control.
 - **Sources are read-only and isolated.** Only `connectors` holds repository credentials; both MCP servers expose
   read-only tools only, enforced by contract tests. Remote MCP URLs pass an egress guard.
@@ -404,9 +404,9 @@ python -m propdocs_engine.benchmark.run --gate   # after any change to matching 
 
 GitHub runs all of it on every push, with the tests on SQLite and on Postgres, and starts the whole stack in Docker.
 
-The test suite (180 tests) seeds the synthetic corpus and drives the real API: the pipeline end to end, the
+The test suite seeds the synthetic corpus and drives the real API: the pipeline end to end, the
 publish invariant, review and properties flows, roles and area guards, MCP read-only contracts, runs with and without Airflow, configuration from the console, the
-Overview KPIs, sign-in and the website editor. For a manual pass, follow [docs/USER_JOURNEY.md](docs/USER_JOURNEY.md).
+figures on Home, sign-in and the website editor. For a manual pass, follow [docs/USER_JOURNEY.md](docs/USER_JOURNEY.md).
 
 ## Repository layout
 
@@ -416,7 +416,8 @@ libs/core/propdocs_core      shared library: settings, constants, db, ORM models
 services/backend             propdocs_api: routes, schemas, queries, review decisions, metrics, evaluation
 services/engine              propdocs_engine: worker, queue, pipeline (ingest, resolve, train, quality), pdf and OCR,
                              matching (rules, Fellegi-Sunter, address roles), benchmark, master list import, seed, cli
-services/orchestrator        Airflow image and DAGs (pipeline, learning); talks to the engine only through jobs
+services/orchestrator        Airflow image, its DAGs (pipeline, learning) and the supervisor that sets it up from the console;
+                             talks to the engine only through jobs
 services/search              propdocs_search: FastAPI facade over the OpenSearch index
 services/connectors          propdocs_connectors: MCP server exposing the document repositories
 services/website             public listings (React 19, Vite, Tailwind v4, TanStack Query)

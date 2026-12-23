@@ -13,9 +13,9 @@ jobs for the engine and calls the search service. It never runs pipeline code.
 - `routes/admin_runs.py`: the Runs page: schedule, history, run now, pause, with Airflow or without (`services/runs.py`,
   `services/airflow.py`)
 - `routes/admin_connections.py`: connections: catalog, create, test, switch on, discover an MCP server, read log
-- `routes/admin_platform.py`: single sign-on setup, access mode, people, access keys for AI tools, change log
+- `routes/admin_platform.py`: company sign-in, people, access keys for AI tools, history of changes
 - `routes/enquiries.py`: website enquiries (public submit, staff workflow)
-- `routes/internal.py`: the service-token API Airflow uses to queue engine jobs
+- `routes/internal.py`: the service-token API: Airflow queues engine jobs and fetches its password and schedules
 - `routes/auth.py` and `identity/`: OIDC sign-in with Entra ID or Google (PKCE, JWKS-verified id_token), sessions
 - `routes/site_content.py` and `site/`: the website editor (draft, publish, history, restore)
 - `platform_mcp/`: the read-only platform MCP server at `/platform/mcp` (see `docs/MCP_GUIDE.md`)

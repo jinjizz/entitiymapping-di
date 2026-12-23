@@ -24,9 +24,9 @@ source and runs on your own infrastructure.
 | Orchestration | Airflow 3: pipeline DAG every 15 min, learning DAG weekly; tasks queue engine jobs on `/internal/jobs/{kind}` | Dagster, Prefect, Argo or cron calling the same endpoint; managed Airflow (MWAA, Cloud Composer, Astronomer) with the same DAGs |
 | Hosting | Docker Compose, one image per service | Kubernetes / ECS / Azure Container Apps |
 
-**Already pluggable from the console:** Airflow, storage, search and DataHub (Settings → Configuration), sign-in (Entra ID or Google Workspace, Settings → Single sign-on), document
+**Already pluggable from the console:** Airflow, storage, search and DataHub (Settings → Configuration), sign-in (Entra ID or Google Workspace, Settings → Sign-in), document
 sources (SharePoint, Drive, any MCP server, a network share: Connectors), and machine access for your own agents
-(Settings → Access keys for AI tools, read-only). None of these needs a code change or a redeploy.
+(Settings → AI tools, read-only). None of these needs a code change or a redeploy.
 
 **What stays yours regardless:** the audit log (who approved what, when, and why), the ground truth built by
 reviewers, and the rule that nothing reaches the public site without a calibrated match or a human approval.

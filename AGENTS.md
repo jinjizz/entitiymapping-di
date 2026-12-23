@@ -6,7 +6,7 @@ Rules for anyone changing PropDocs, person or coding agent. Read `README.md` fir
 ## Ground rules
 
 - **Nothing reaches the public site without a calibrated match or a human approval.** Never add a path around
-  `libs/core/propdocs_core/publish.py`; the invariant is monitored as a hard zero (the Overview banner and the
+  `libs/core/propdocs_core/publish.py`; the invariant is monitored as a hard zero (the banner on Home and the
   quality gate both read it). Attaching a document from a property goes through `review.assign()` like any approval.
 - **A score never files a document by itself.** Anything the matcher cannot explain goes to a person
   (`matching/router.py`, `needs_person`). Do not trade that for automation: the benchmark gate fails when a document
@@ -58,7 +58,7 @@ Rules for anyone changing PropDocs, person or coding agent. Read `README.md` fir
 | New setting people may change at run time | `TUNABLES` in `libs/core/propdocs_core/runtime.py` (range, group, plain-words help); it appears in Matching → Settings |
 | New address, password or schedule an administrator sets | `GROUPS` in `libs/core/propdocs_core/environment.py`, a check in `services/environment_checks.py`; it appears in Settings → Configuration. Read it from `SETTINGS` when it is used, never at import |
 | New console page | `services/admin/src/pages/`, a route in `main.tsx`, a menu entry in `layout/navigation.ts`, a guide in `help/knowledge.ts`, and an area guard on its API |
-| New KPI on the Overview | `services/backend/propdocs_api/services/executive.py` plus a test in `tests/integration/test_overview.py` |
+| New KPI on Home | `services/backend/propdocs_api/services/executive.py` plus a test in `tests/integration/test_overview.py` |
 | Shared types or rules between services | `libs/core` |
 | Shared UI | `packages/shared/src/ui` |
 

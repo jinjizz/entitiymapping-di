@@ -78,7 +78,7 @@ The matcher starts careful. Expect it to file documents that carry a code, and t
 2. Press **Learn now** under Matching after about 100 decisions, then weekly (Airflow does it by itself). A new matcher goes live only if it
    beats the current one on documents it has not seen.
 3. **Do the spot checks.** One in twenty automatic filings is picked at random for someone to confirm. This, not any
-   benchmark, is your real accuracy: **Matching → Measured on your documents**.
+   benchmark, is your real accuracy: **Matching → How often it is right**.
 4. **Then relax.** With a few hundred clean spot checks, lower the share that is double-checked in **Matching →
    Settings**.
 

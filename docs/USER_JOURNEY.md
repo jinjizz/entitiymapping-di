@@ -132,10 +132,10 @@ Sign out and sign in as **Administrator**. **Expect:** everything, plus Activity
 ## 10. Prove the rules hold
 
 ```powershell
-python -m pytest -q        # 160 tests: pipeline, scans, learning, queue, publishing rule, roles, MCP contracts, production mode
+python -m pytest -q        # pipeline, scans, learning, queue, publishing rule, roles, MCP contracts, configuration, production mode
 ruff check .
 npm run typecheck
 ```
 
-Or ask an AI assistant: create an access key in **Settings → Access keys for AI tools** and connect any MCP client
+Or ask an AI assistant: create an access key in **Settings → AI tools** and connect any MCP client
 to `http://localhost:8000/platform/mcp`. Every tool is read-only: it can look and explain, never approve or publish.

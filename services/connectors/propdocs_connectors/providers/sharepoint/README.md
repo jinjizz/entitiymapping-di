@@ -12,7 +12,7 @@ Reads one SharePoint Online document library (or one folder in it) through Micro
 
 ## Use it inside PropDocs
 
-Console → Connections → Add connector → SharePoint Online → paste the values below → Test → Switch on.
+Console → Sources → Add a source → SharePoint Online → paste the values below → Test → Switch on.
 
 ## Run it as its own MCP server
 

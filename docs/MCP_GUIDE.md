@@ -39,7 +39,7 @@ flowchart LR
 
 ## Connect Claude in one minute
 
-1. Console → **Settings → Access keys for AI tools** → create a key (shown once, stored only as a hash).
+1. Console → **Settings → AI tools** → create a key (shown once, stored only as a hash).
 2. Add the server:
 
 ```bash
@@ -124,14 +124,14 @@ ingestion, the review flow, and a standalone MCP server (`python -m propdocs_con
 ## Recipe 3: a new repository with no PropDocs change (your MCP server)
 
 Run [`templates/mcp/source_server`](../templates/mcp/source_server/) next to the repository and swap its two
-marked functions for the repository's API. In the console: **Connectors → Add connector → Any MCP server**,
+marked functions for the repository's API. In the console: **Sources → Add a source → Any MCP server**,
 then Test, then switch it on. Its credentials never leave your side. The contract test runs this template
 against the real provider on every test run, so the starting point always works.
 
 ## Recipe 4: an MCP server someone else wrote (Discover + mapping, no code)
 
 Official vendor servers (Box, Dropbox, a DMS) do not speak `list_files` / `fetch_file`. In the console:
-**Connectors → Add connector → Any MCP server**, give the URL, press **Discover tools**.
+**Sources → Add a source → Any MCP server**, give the URL, press **Discover tools**.
 
 1. The backend calls the connectors tool `discover_server`. The URL goes through the **egress guard** first
    (`propdocs_connectors/egress.py`): http(s) only, cloud metadata hosts never, link-local never, private

@@ -13,7 +13,7 @@ Reads one Drive or shared-drive folder tree with a service account, read-only.
 
 ## Use it inside PropDocs
 
-Console → Connections → Add connector → Google Drive → paste the key JSON and folder ID → Test → Switch on.
+Console → Sources → Add a source → Google Drive → paste the key JSON and folder ID → Test → Switch on.
 
 ## Run it as its own MCP server
 

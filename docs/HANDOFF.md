@@ -18,6 +18,7 @@ It learns from every decision, and it measures its own mistakes.
 | Measuring real accuracy | Live. Needs people to do the spot checks | `tests/integration/test_spot_checks.py` |
 | Scaling out | Live. Large runs are shared; a killed worker is replaced | `tests/integration/test_queue.py`, on Postgres |
 | Runs and Airflow | Live. Same page with Airflow, without it, or while it is down | `tests/integration/test_runs.py`; real Airflow in the Docker check |
+| Configuration | Live. Airflow, schedules, storage, search, DataHub and scan languages from the console; copying to a new store not yet tried on a live S3 account | `tests/integration/test_environment.py`; the Airflow password in the Docker check |
 | Your own data | Live. CSV in, no code changes | [YOUR_DATA.md](YOUR_DATA.md) |
 | Production mode | Live. Refuses demo secrets, console closed by default | `tests/integration/test_production_mode.py` |
 | SharePoint and Google Drive | Built, tested on recorded responses, **not yet on a live tenant** | `services/connectors/tests/` |

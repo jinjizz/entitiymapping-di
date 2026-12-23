@@ -2,13 +2,13 @@
 #   docker compose up -d --build
 #
 #   website   http://localhost:8080        public listings site (can reach /api/listings only)
-#   admin     http://localhost:8081        resolver console (review, jobs, audit, system, settings)
+#   admin     http://localhost:8081        staff console (review, runs, sources, settings and configuration)
 #   backend   http://localhost:8000/docs   REST API (listings + admin)
 #   search    http://localhost:8100/docs   search service (OpenSearch facade)
 #   connectors http://localhost:8200/mcp   MCP server over the document repositories
-#   platform  http://localhost:8000/platform/mcp   read-only platform MCP (token from Settings -> MCP access)
+#   platform  http://localhost:8000/platform/mcp   read-only platform MCP (key from Settings -> AI tools)
 #   minio     http://localhost:9001        object store console (document bytes, keyed by sha256)
-#   airflow   http://localhost:8090        orchestrator: pipeline every 15 min, weekly retraining, run history
+#   airflow   http://localhost:8090        orchestrator: pipeline, learning, run history (set up from the console)
 #
 # Services talk over the internal network by name; only the ports above are published, on 127.0.0.1.
 # Reset the demo data: docker compose run --rm -e PDR_FORCE_RESEED=1 bootstrap

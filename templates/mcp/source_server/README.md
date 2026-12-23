@@ -9,7 +9,7 @@ pip install mcp==2.3.0 uvicorn
 SOURCE_ROOT=./documents SOURCE_TOKEN=change-me python server.py     # serves http://127.0.0.1:8300/mcp
 ```
 
-Then in the PropDocs console: **Connectors → Add connector → Any MCP server**
+Then in the PropDocs console: **Sources → Add a source → Any MCP server**
 
 | Field | Value |
 |---|---|

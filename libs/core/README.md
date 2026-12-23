@@ -5,7 +5,9 @@ service-specific.
 
 | Module | Contents |
 |---|---|
-| `config` | `SETTINGS`: every tunable, overridable with `PDR_*` environment variables |
+| `config` | `SETTINGS`: every value, from `PDR_*` environment variables until it is changed in the console |
+| `environment` | What an administrator sets under Settings → Configuration: the fields, their checks, encrypted storage |
+| `runtime` | Applies what was changed in the console to `SETTINGS`, in every service, within seconds; the matching `TUNABLES` |
 | `crypto` | Fernet encryption of stored secrets (SSO client secrets, connector credentials), keyed by `PDR_SECRET_KEY` |
 | `logs` | Logging setup shared by every service: JSON lines or plain text (`PDR_LOG_FORMAT`), level `PDR_LOG_LEVEL` |
 | `constants` | Vocabularies (`DocStatus`, `DocType`, `JobKind`, `CodeHitKind`, ...) and policy sets |

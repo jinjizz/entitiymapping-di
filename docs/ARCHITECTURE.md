@@ -41,6 +41,9 @@ flowchart LR
   end
   SP & GD & FS & MCP --> CON --> ENG
   AF -- queue stage --> API -- JOBS --> PG
+  API -. password and schedules .-> AF
+  API -. configuration, encrypted .-> PG
+  PG -. read again between jobs .-> ENG
   ENG -- claim job --> PG
   ENG -- write once --> S3
   ENG -- results --> PG
@@ -55,8 +58,8 @@ flowchart LR
 |---|---|---|
 | `connectors` | MCP server | All access to document repositories. Lists and fetches files; logs every call. Nothing else holds source credentials. |
 | `engine` | 1..N workers | The pipeline: sync, archive, extract, match, route, train, check. Claims jobs from the queue. |
-| `airflow` | Airflow 3 (standalone) | When and in what order stages run, retries, run history, the failing quality gate. |
-| `backend` | FastAPI, stateless | Read models, review decisions, settings, the internal API for Airflow. Never runs pipeline code. |
+| `airflow` | Airflow 3 (standalone), under `supervise.py` | When and in what order stages run, retries, run history, the failing quality gate. |
+| `backend` | FastAPI, stateless | Read models, review decisions, settings, the configuration (tests and saves it), the internal API for Airflow. Never runs pipeline code. |
 | `postgres` | Postgres 16 | Every record and every decision; the job queue; Airflow's metadata (separate database). |
 | `minio` | MinIO (S3 API) | Original document bytes, stored once per content hash. |
 | `search` + `opensearch` | FastAPI + OpenSearch | A typo-tolerant listing index, rebuilt from Postgres at any time. |
@@ -86,7 +89,7 @@ sequenceDiagram
   E->>E: whose address? → block → compare → score → route
   E->>Q: candidates, assignment, audit row (model + policy version)
   AF->>API: queue QUALITY
-  E->>Q: checks; a blocking failure fails the job and the Airflow run
+  E->>Q: checks, a blocking failure fails the job and the Airflow run
 ```
 
 1. **Sync.** Each source is listed. A file is new, changed (different sha256), unchanged (skipped) or gone (its
@@ -146,8 +149,8 @@ seconds (`/internal/airflow`, with the service token) for the password and the s
 sign-in, a new schedule at the next look at the DAGs. Airflow is started again only when it goes from open to needing a
 password, and it never starts without an answer: open to everyone must not be the fallback.
 
-With Airflow chosen the engine stops scheduling itself. Without it (the default outside Docker), the worker queues a sync every `SYNC_INTERVAL_SECONDS`, so small deployments need
-nothing else.
+With Airflow chosen the engine stops scheduling itself. Without it (the default outside Docker), the worker
+queues a sync as often as the console says, so small deployments need nothing else.
 
 ### Sharing work, and losing a worker
 
@@ -450,10 +453,30 @@ Four layers, each where it belongs:
 | Behaviour | auto-publish and review thresholds, too-close margin, candidates shown, pages read, source and search timeouts, session length | an administrator or the documents team, any time | console → Matching → Settings; range-checked, logged, applied from the next job without a restart (`propdocs_core/runtime.py`, `TUNABLES`) |
 | Learned | match weights, the learned matcher's threshold | the training job | `MATCH_MODELS`, promoted only by champion/challenger |
 
-How a change travels: the console sends only what differs → the backend checks the values, then tries them
-(`services/environment_checks.py`) → they are saved as one `APP_SETTINGS` row, secrets encrypted → every service reads that row
-again within five seconds, the engine between two jobs → Airflow is told by its supervisor. A failed test saves nothing unless
-the administrator insists. After a change of storage, the next run copies the files over before it relies on them.
+```mermaid
+sequenceDiagram
+  participant A as Administrator
+  participant API as backend
+  participant T as Airflow, S3, DataHub ...
+  participant PG as Postgres (APP_SETTINGS)
+  participant E as engine
+  participant S as supervise.py
+  participant AF as Airflow
+  A->>API: only the values that differ
+  API->>API: check the values, a new address needs its secret again
+  API->>T: try them (environment_checks.py)
+  alt the test fails
+    API-->>A: what to correct, nothing is saved unless the administrator insists
+  else it works
+    API->>PG: save, secrets encrypted, with who and when
+  end
+  E->>PG: read again between two jobs
+  Note over E: after a change of storage the next run<br/>copies the files before it relies on them
+  S->>API: every 10 s, with the service token
+  S->>AF: write the password and schedules, restart only if it must
+```
+
+The website asks the backend which console may show it in a frame, so the editor's preview follows the console's address.
 
 ## Security
 

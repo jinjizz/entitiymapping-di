@@ -4,9 +4,9 @@ from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session
 
 from propdocs_api.schemas.common import PageParams
-from propdocs_api.schemas.dto import DocumentRow
+from propdocs_api.schemas.dto import DocumentRow, FiledUnder
 from propdocs_core import spot_checks
-from propdocs_core.models import Document, MatchCandidate, Property, Source
+from propdocs_core.models import Assignment, Document, MatchCandidate, Property, Source
 
 
 def paginate(session: Session, stmt: Select, params: PageParams) -> tuple[list, int]:
@@ -22,7 +22,7 @@ def document_rows_stmt(
 ) -> Select:
     top = select(MatchCandidate).where(MatchCandidate.rank == 1).subquery()
     stmt = (
-        select(Document, Source.name, Property.property_code, top.c.reason)
+        select(Document, Source.name, Property, top.c.reason)
         .join(Source, Source.id == Document.source_id)
         .outerjoin(top, top.c.document_id == Document.id)
         .outerjoin(Property, Property.id == top.c.property_id)
@@ -38,7 +38,8 @@ def document_rows_stmt(
     if q:
         like = f"%{q}%"
         stmt = stmt.where(or_(Document.file_name.ilike(like), Document.folder.ilike(like),
-                              Property.property_code.ilike(like)))
+                              Property.property_code.ilike(like),
+                              (Property.street_number + " " + Property.street_name).ilike(like)))
     if min_score is not None:
         stmt = stmt.where(Document.top_score >= min_score)
     if max_score is not None:
@@ -46,9 +47,21 @@ def document_rows_stmt(
     return stmt.order_by(Document.top_score.desc().nulls_last(), Document.id)
 
 
-def to_row(doc: Document, source_name: str, code: str | None, reason: str | None) -> DocumentRow:
+def filed_under(session: Session, document_ids: list[int]) -> dict[int, list[FiledUnder]]:
+    """The properties each of these documents is filed under, in the order they were added."""
+    out: dict[int, list[FiledUnder]] = {}
+    stmt = select(Assignment.document_id, Property).join(Property, Property.id == Assignment.property_id)
+    for document_id, p in session.execute(stmt.where(Assignment.document_id.in_(document_ids)).order_by(Assignment.id)):
+        out.setdefault(document_id, []).append(
+            FiledUnder(property_id=p.id, property_code=p.property_code, address=p.full_address))
+    return out
+
+
+def to_row(doc: Document, source_name: str, top: Property | None, reason: str | None,
+           filed: list[FiledUnder] | None = None) -> DocumentRow:
     return DocumentRow(
         id=doc.id, source_name=source_name, folder=doc.folder, file_name=doc.file_name, doc_type=doc.doc_type,
-        status=doc.status, error_code=doc.error_code, top_score=doc.top_score, top_property_code=code,
-        top_reason=reason, updated_at=doc.updated_at,
+        status=doc.status, error_code=doc.error_code, top_score=doc.top_score, 
+        top_property_code=top.property_code if top else None, top_property_address=top.full_address if top else None,
+        top_property_id=top.id if top else None, top_reason=reason, filed_under=filed or [], updated_at=doc.updated_at,
     )

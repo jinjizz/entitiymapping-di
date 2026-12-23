@@ -119,6 +119,18 @@ class JobKind(StrEnum):
     CATALOG = "CATALOG"  # publish datasets, schemas and lineage to the data catalogue
 
 
+class Pipeline(StrEnum):
+    """The two things that run on a schedule."""
+
+    DOCUMENTS = "documents"  # collect, read, match, check, catalogue
+    LEARNING = "learning"  # retrain the matcher on reviewers' decisions
+
+
+class RunTrigger(StrEnum):
+    SCHEDULE = "SCHEDULE"
+    PERSON = "PERSON"
+
+
 class JobStatus(StrEnum):
     QUEUED = "QUEUED"
     RUNNING = "RUNNING"

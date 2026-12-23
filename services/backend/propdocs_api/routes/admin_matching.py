@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from propdocs_api.identity.session import console_actor
 from propdocs_api.identity.store import record
+from propdocs_api.services import runs
 from propdocs_core import runtime, spot_checks
 from propdocs_core.constants import RULES_VERSION, JobKind, JobStatus, PlatformAction
 from propdocs_core.db import get_session
@@ -73,7 +74,7 @@ def list_models(session: Session = Depends(get_session)) -> dict:
 @ROUTER.post("/models/train", status_code=202)
 def train(session: Session = Depends(get_session), actor: str = Depends(console_actor)) -> dict:
     """Queue a retrain. The new model goes live only if it beats the current matcher on unseen documents."""
-    job_id = enqueue_job(JobKind.TRAIN)
+    job_id = enqueue_job(JobKind.TRAIN, started_by=actor)
     record(session, PlatformAction.MODEL_TRAINING_STARTED, actor, "matcher", f"job {job_id}")
     session.commit()
     return {"job_id": job_id}
@@ -89,7 +90,7 @@ def activate(version: str, session: Session = Depends(get_session), actor: str =
         session.execute(update(MatchModel).where(MatchModel.version == version).values(is_active=True))
     record(session, PlatformAction.MATCHER_CHANGED, actor, "matcher", version)
     session.commit()
-    job_id = enqueue_job(JobKind.RESOLVE)  # the open queue is re-scored by the matcher now live
+    job_id = enqueue_job(JobKind.RESOLVE, started_by=actor)  # the open queue is re-scored by the matcher now live
     return {"live": version, "rescore_job_id": job_id}
 
 
@@ -102,7 +103,4 @@ def measured_accuracy(session: Session = Depends(get_session)) -> dict:
 @ROUTER.get("/quality")
 def latest_quality(session: Session = Depends(get_session)) -> dict:
     """The most recent finished data-quality run."""
-    job = session.scalar(select(Job).where(Job.kind == JobKind.QUALITY, Job.result.is_not(None))
-                         .order_by(desc(Job.id)).limit(1))
-    return {"job_id": job.id, "finished_at": job.finished_at, "status": job.status, **job.result} if job else {
-        "job_id": None, "checks": []}
+    return runs.latest_checks(session)

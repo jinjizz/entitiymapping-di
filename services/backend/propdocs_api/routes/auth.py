@@ -51,7 +51,7 @@ def providers(session: Session = Depends(get_session)) -> dict:
     """What the sign-in page offers. Public: names only, never configuration."""
     enabled = [{"id": pid, "name": p.name} for pid, p in PROVIDERS.items() if provider_row(session, pid).enabled]
     demo = [{"role": r.value, "name": DEMO_NAMES[r], "email": _demo_email(r), **ROLE_INFO[r]} for r in DEMO_ROLES]
-    return {"providers": enabled, "sign_in_required": sign_in_required(session),
+    return {"organisation": SETTINGS.ORGANISATION, "providers": enabled, "sign_in_required": sign_in_required(session),
             "demo_roles": demo if SETTINGS.DEMO_LOGIN else []}
 
 
@@ -60,7 +60,8 @@ def me(request: Request, session: Session = Depends(get_session)) -> dict:
     """Who is signed in, and what their role may see and change (the console builds its menu from this)."""
     signed_in = current_session(request)
     role = signed_in.get("role") if signed_in else None
-    return {"signed_in": bool(signed_in), "sign_in_required": sign_in_required(session),
+    return {"organisation": SETTINGS.ORGANISATION, "signed_in": bool(signed_in),
+            "sign_in_required": sign_in_required(session),
             "user": {"email": signed_in["sub"], "name": signed_in.get("name"), "role": role,
                      "role_label": ROLE_INFO.get(role, {}).get("label", role),
                      "provider": signed_in.get("provider")} if signed_in else None,

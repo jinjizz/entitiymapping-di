@@ -78,11 +78,16 @@ class DocumentRow(Orm):
     error_code: str | None
     top_score: float | None
     top_property_code: str | None = None
+    top_property_address: str | None = None
+    top_property_id: int | None = None
     top_reason: str | None = None
+    filed_under: list[FiledUnder] = []  # where it is; the top match is only a suggestion until then
     updated_at: datetime
 
 
 class AuditOut(Orm):
+    document_name: str | None = None
+    property_address: str | None = None
     id: int
     document_id: int
     action: str

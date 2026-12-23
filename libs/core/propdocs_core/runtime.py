@@ -30,48 +30,49 @@ class Tunable:
     minimum: float
     maximum: float
     step: float
+    unit: str = ""  # how the console shows it: "percent" and "minutes" are converted there, anything else is a label
 
 
 TUNABLES: tuple[Tunable, ...] = (
-    Tunable("AUTO_ACCEPT_THRESHOLD", "Matching", "Publish automatically above",
-            "Matches at least this confident go live without a person. Applies to the rule matcher; a learned "
-            "matcher brings its own calibrated value.", "float", 0.5, 1.0, 0.01),
-    Tunable("REVIEW_THRESHOLD", "Matching", "Ask a person above",
-            "Below this the match is too weak to suggest; the document is set aside as unmatched.",
-            "float", 0.0, 0.95, 0.01),
+    Tunable("AUTO_ACCEPT_THRESHOLD", "Matching", "File on its own when this sure",
+            "Less sure than this, and a person decides. Once PropDocs has learned from your team it works out its "
+            "own value.", "float", 0.5, 1.0, 0.01, "percent"),
+    Tunable("REVIEW_THRESHOLD", "Matching", "Suggest a property when this sure",
+            "Less sure than this, and the document is set aside as having no match.",
+            "float", 0.0, 0.95, 0.01, "percent"),
     Tunable("AMBIGUITY_MARGIN", "Matching", "Too close to call within",
             "When the two best properties are this close, a person decides even if both look strong.",
-            "float", 0.0, 0.5, 0.01),
+            "float", 0.0, 0.5, 0.01, "percent"),
     Tunable("TOP_K_CANDIDATES", "Matching", "Properties suggested per document",
             "How many likely properties a reviewer sees for each document.", "int", 1, 10, 1),
     Tunable("SPOT_CHECK_RATE", "Matching", "Double-check this share",
-            "Automatically filed documents picked at random for a person to confirm. This is how the real error rate "
-            "is measured; 0.05 is one in twenty.", "float", 0.0, 1.0, 0.01),
+            "Documents it filed on its own, picked at random for a person to check. This is how you know its real "
+            "error rate.", "float", 0.0, 1.0, 0.01, "percent"),
     Tunable("MAX_PDF_PAGES", "Reading documents", "Pages read per document",
             "Longer documents are read up to this page; codes and addresses are almost always early.",
-            "int", 1, 200, 1),
+            "int", 1, 200, 1, "pages"),
     Tunable("TEXT_EXCERPT_CHARS", "Reading documents", "Characters kept per document",
-            "Text kept for matching and for the reviewer's text view.", "int", 4000, 200000, 1000),
-    Tunable("OCR_MIN_CONFIDENCE", "Reading documents", "File scans automatically above",
-            "How sure the scan reader must be of its words (0 to 100). Below this a scan is matched as a suggestion "
-            "and a person decides.", "float", 0, 100, 1),
+            "Text kept for matching and for the reviewer's text view.", "int", 4000, 200000, 1000, "letters"),
+    Tunable("OCR_MIN_CONFIDENCE", "Reading documents", "Trust a scan when this sure",
+            "How sure the scan reader must be of the words. Below this a person decides.", "float", 0, 100, 1, "%"),
     Tunable("OCR_MAX_PAGES", "Reading documents", "Scanned pages read per document",
-            "Reading a scanned page takes about a second.", "int", 1, 100, 1),
-    Tunable("SYNC_INTERVAL_SECONDS", "Pipeline", "Check sources every (seconds)",
-            "How often new and changed files are picked up. With Airflow scheduling, this is the cadence the "
-            "freshness check expects.", "int", 0, 86400, 60),
-    Tunable("CONNECTOR_TIMEOUT_SECONDS", "Connections", "Wait for a source (seconds)",
+            "Reading a scanned page takes about a second.", "int", 1, 100, 1, "pages"),
+    Tunable("SYNC_INTERVAL_SECONDS", "Runs", "Check sources every",
+            "With Airflow, change the schedule there; this is then how often the safety checks expect a run.",
+            "int", 0, 86400, 60, "minutes"),
+    Tunable("CONNECTOR_TIMEOUT_SECONDS", "Sources", "Wait for a source",
             "How long to wait for SharePoint, Drive or another source before a read counts as failed.",
-            "float", 5, 600, 5),
-    Tunable("SEARCH_TIMEOUT_SECONDS", "Website", "Wait for search (seconds)",
-            "If search is slower than this, the website answers from the database instead.", "float", 0.5, 30, 0.5),
-    Tunable("SESSION_HOURS", "Sign-in", "Stay signed in for (hours)",
-            "After this long people sign in again. Applies to new sign-ins.", "int", 1, 168, 1),
+            "float", 5, 600, 5, "seconds"),
+    Tunable("SEARCH_TIMEOUT_SECONDS", "Website", "Wait for search",
+            "If search is slower than this, the website answers from the database instead.",
+            "float", 0.5, 30, 0.5, "seconds"),
+    Tunable("SESSION_HOURS", "Sign-in", "Stay signed in for",
+            "After this long people sign in again. Applies to new sign-ins.", "int", 1, 168, 1, "hours"),
 )
 TUNABLE_BY_KEY = {t.key: t for t in TUNABLES}
 
 INFRASTRUCTURE = (
-    ("SCHEDULER", "Who schedules the pipeline"),
+    ("SCHEDULER", "Who keeps the schedule"),
     ("OBJECT_STORE", "Object storage"),
     ("S3_ENDPOINT", "Object storage endpoint"),
     ("S3_BUCKET", "Object storage bucket"),
@@ -80,7 +81,7 @@ INFRASTRUCTURE = (
     ("ADMIN_PUBLIC_URL", "Console address"),
 )
 SECRETS = (("SECRET_KEY", "Encryption key"), ("S3_SECRET_KEY", "Object storage secret"),
-           ("SERVICE_TOKEN", "Orchestrator token"))
+           ("SERVICE_TOKEN", "Airflow token"))
 
 _DEFAULTS = {t.key: getattr(SETTINGS, t.key) for t in TUNABLES}
 _last_refresh = 0.0
@@ -115,7 +116,7 @@ def save(session: Session, changes: dict[str, object], actor: str) -> dict:
             overrides[key] = validate(key, value)
     effective = {**_DEFAULTS, **overrides}
     if effective["REVIEW_THRESHOLD"] >= effective["AUTO_ACCEPT_THRESHOLD"]:
-        raise ValueError("'Ask a person above' must be lower than 'Publish automatically above'")
+        raise ValueError("'Suggest a property when this sure' must be lower than 'File on its own when this sure'")
     row = session.get(AppSetting, RUNTIME_KEY)
     if row is None:
         session.add(AppSetting(key=RUNTIME_KEY, value=overrides, updated_by=actor))

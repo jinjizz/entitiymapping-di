@@ -9,14 +9,16 @@ from propdocs_core.config import SETTINGS
 @pytest.fixture(scope="module")
 def client():
     from propdocs_api.main import APP
+    from propdocs_core import runtime
     from propdocs_engine.cli.run_pipeline import main as run_pipeline
     from propdocs_engine.cli.seed_all import main as seed_all
 
-    before, SETTINGS.SPOT_CHECK_RATE = SETTINGS.SPOT_CHECK_RATE, 0.4
     seed_all()
-    run_pipeline()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(SETTINGS, "SPOT_CHECK_RATE", 0.4)
+        patch.setattr(runtime, "apply", lambda *_args, **_kwargs: None)  # a run re-reads the stored settings
+        run_pipeline()
     yield TestClient(APP)
-    SETTINGS.SPOT_CHECK_RATE = before
     seed_all()
     run_pipeline()
 

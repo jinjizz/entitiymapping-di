@@ -79,6 +79,9 @@ class Settings(BaseSettings):
     # in, so it must stay off wherever real data or a public network is involved.
     DEMO_LOGIN: bool = False
 
+    # Whose console this is: shown beside the PropDocs logo and on the sign-in page.
+    ORGANISATION: str = "Northgate Industrial"
+
     # Object storage for document bytes (see propdocs_core.storage): none | local | s3.
     OBJECT_STORE: str = "none"
     OBJECT_STORE_DIR: Path = VAR_DIR / "objects"
@@ -93,7 +96,10 @@ class Settings(BaseSettings):
     # SERVICE_TOKEN authenticates Airflow on the internal API (empty = internal API off).
     SCHEDULER: str = "engine"
     SERVICE_TOKEN: str = ""
-    AIRFLOW_URL: str = ""  # for the system page's health check, e.g. http://airflow:8080
+    AIRFLOW_URL: str = ""  # where the backend reaches Airflow, e.g. http://airflow:8080
+    AIRFLOW_PUBLIC_URL: str = "http://localhost:8090"  # where a browser does, for the "Open Airflow" links
+    AIRFLOW_USER: str = "admin"
+    AIRFLOW_PASSWORD: str = ""  # empty = Airflow is open (the local demo)
 
     # Data catalogue (DataHub). Either or both: the metadata service URL, and/or a JSON file of proposals.
     DATAHUB_GMS_URL: str = ""

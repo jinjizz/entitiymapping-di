@@ -16,13 +16,12 @@ from propdocs_api.schemas.dto import (
     DiscardIn,
     DocumentDetail,
     DocumentRow,
-    FiledUnder,
     Lineage,
 )
 from propdocs_api.search import refresh_properties
 from propdocs_api.services import review
 from propdocs_api.services.files import pdf_response
-from propdocs_api.services.queries import document_rows_stmt, paginate, to_row
+from propdocs_api.services.queries import document_rows_stmt, filed_under, paginate, to_row
 from propdocs_core.constants import DocStatus
 from propdocs_core.db import get_session
 from propdocs_core.models import Assignment, AuditLog, Document, MatchCandidate, Property, Source, SpotCheck
@@ -54,7 +53,9 @@ def list_documents(
 ) -> Page[DocumentRow]:
     stmt = document_rows_stmt(status, doc_type, source_id, q, min_score, max_score, spot_check)
     rows, total = paginate(session, stmt, params)
-    return Page(items=[to_row(*r) for r in rows], total=total, page=params.page, page_size=params.page_size)
+    filed = filed_under(session, [r[0].id for r in rows])
+    return Page(items=[to_row(*r, filed.get(r[0].id)) for r in rows], total=total,
+                page=params.page, page_size=params.page_size)
 
 
 def _key(sha256: str) -> str | None:
@@ -86,22 +87,20 @@ def _detail(session: Session, document_id: int) -> DocumentDetail:
                      property_code=p.property_code, address=p.full_address)
         for c, p in cands
     ]
-    top_code = candidates[0].property_code if candidates else None
+    top = cands[0][1] if cands else None
     top_reason = candidates[0].reason if candidates else None
-    filed = session.execute(
-        select(Assignment, Property).join(Property, Property.id == Assignment.property_id)
-        .where(Assignment.document_id == document_id).order_by(Assignment.id)).all()
-    assignment = filed[0][0] if filed else None
+    assignment = session.scalar(select(Assignment).where(Assignment.document_id == document_id)
+                                .order_by(Assignment.id).limit(1))
     waiting = session.scalar(select(SpotCheck.id).where(SpotCheck.document_id == document_id,
                                                         SpotCheck.was_right.is_(None)))
     audit = session.scalars(select(AuditLog).where(AuditLog.document_id == document_id).order_by(AuditLog.id)).all()
     engine_decision = next((a for a in reversed(audit) if a.model_version), None)
+    filed_out = filed_under(session, [document_id]).get(document_id, [])
     return DocumentDetail(
-        document=to_row(doc, source.name, top_code, top_reason), rel_path=doc.rel_path, page_count=doc.page_count,
+        document=to_row(doc, source.name, top, top_reason, filed_out), rel_path=doc.rel_path, page_count=doc.page_count,
         text_excerpt=doc.text_excerpt[:TEXT_VIEW_CHARS], ocr_confidence=doc.ocr_confidence, candidates=candidates,
         assignment=AssignmentOut.model_validate(assignment) if assignment else None,
-        filed_under=[FiledUnder(property_id=p.id, property_code=p.property_code, address=p.full_address)
-                     for _, p in filed],
+        filed_under=filed_out,
         is_spot_check=waiting is not None and doc.status == DocStatus.AUTO_ACCEPTED,
         audit=[AuditOut.model_validate(a) for a in audit],
         lineage=Lineage(source=source.name, source_kind=source.kind, sha256=doc.sha256,

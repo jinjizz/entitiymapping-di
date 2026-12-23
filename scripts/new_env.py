@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RANDOM = ("PDR_SECRET_KEY", "PDR_POSTGRES_PASSWORD", "PDR_S3_SECRET_KEY", "PDR_SERVICE_TOKEN")
+RANDOM = ("PDR_SECRET_KEY", "PDR_POSTGRES_PASSWORD", "PDR_S3_SECRET_KEY", "PDR_SERVICE_TOKEN", "PDR_AIRFLOW_PASSWORD")
 
 
 def render(template: str, console_url: str) -> str:

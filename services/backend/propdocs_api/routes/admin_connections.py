@@ -178,9 +178,9 @@ def discover(body: DiscoverIn, _: str = Depends(connection_actor)) -> dict:
 
 
 @ROUTER.post("/sync")
-def sync(_: str = Depends(connection_actor)) -> dict:
+def sync(actor: str = Depends(connection_actor)) -> dict:
     """Read every enabled source now (the engine also syncs on its schedule)."""
-    return {"job_id": enqueue_job(JobKind.PIPELINE)}
+    return {"job_id": enqueue_job(JobKind.PIPELINE, started_by=actor)}
 
 
 @ROUTER.get("/calls")

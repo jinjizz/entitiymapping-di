@@ -1,5 +1,8 @@
 """Thin client the DAGs use to run one PropDocs stage: queue a job on the internal API, wait for its outcome.
 
+Every job says which run it is a step of, so the console can show Airflow's run as one thing. A retried task that
+finds its job still going joins it instead of starting the work twice.
+
 Kept free of PropDocs imports on purpose: the Airflow image only needs ``httpx``, and the engine can change
 freely behind the job contract (kind in, status and structured result out).
 """
@@ -9,6 +12,7 @@ import os
 import time
 
 import httpx
+from airflow.sdk import get_current_context
 
 API_URL = os.environ.get("PROPDOCS_API_URL", "http://backend:8000")
 SERVICE_TOKEN = os.environ.get("PROPDOCS_SERVICE_TOKEN", "")
@@ -27,10 +31,17 @@ def _client() -> httpx.Client:
     return httpx.Client(base_url=API_URL, timeout=30, headers={"Authorization": f"Bearer {SERVICE_TOKEN}"})
 
 
+def _this_run() -> dict:
+    """What the console needs to know about the DAG run this task belongs to."""
+    dag_run = get_current_context()["dag_run"]
+    run_type = getattr(dag_run.run_type, "value", dag_run.run_type)
+    return {"dag_id": dag_run.dag_id, "run_id": dag_run.run_id, "scheduled": run_type == "scheduled"}
+
+
 def run_stage(kind: str) -> dict:
     """Queue ``kind``, block until the engine finishes it, and return the job (pushed to XCom by Airflow)."""
     with _client() as client:
-        response = client.post(f"/internal/jobs/{kind}")
+        response = client.post(f"/internal/jobs/{kind}", json=_this_run())
         response.raise_for_status()
         job = response.json()
         LOG.info("queued %s as job %s", kind, job["id"])

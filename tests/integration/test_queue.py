@@ -80,7 +80,7 @@ def test_parts_cover_every_document_once(monkeypatch: pytest.MonkeyPatch) -> Non
 
     monkeypatch.setattr(SETTINGS, "JOB_PART_SIZE", 40)
     with session_scope() as session:
-        seen = sync_sources(session)
+        seen = sync_sources(session).seen
         ids = new_document_ids(session)
         job = Job(kind=JobKind.INGEST, status=JobStatus.RUNNING)
         session.add(job)

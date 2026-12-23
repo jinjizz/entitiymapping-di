@@ -18,7 +18,7 @@ from pathlib import Path
 from sqlalchemy import select
 
 from propdocs_core.config import SETTINGS
-from propdocs_core.constants import JobKind, JobStatus
+from propdocs_core.constants import JobKind, JobStatus, RunTrigger
 from propdocs_core.db import init_db, session_scope
 from propdocs_core.jobs import enqueue_job
 from propdocs_core.models import EngineHeartbeat, Job
@@ -68,7 +68,7 @@ class EngineWorker:
         with session_scope() as session:
             busy = session.scalar(select(Job.id).where(Job.status.in_(ACTIVE_STATUSES)).limit(1))
         if busy is None:
-            LOG.info("scheduled sync: queued job %s", enqueue_job(JobKind.PIPELINE))
+            LOG.info("scheduled sync: queued job %s", enqueue_job(JobKind.PIPELINE, RunTrigger.SCHEDULE))
 
     def work(self) -> bool:
         """Do one piece of work: a part of a job already running first, so runs finish, else a new job."""

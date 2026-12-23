@@ -68,10 +68,13 @@ jobs:
   containers:
     name: Whole stack in Docker
     runs-on: ubuntu-latest
+    env:  # Airflow with a password, as in production
+      PDR_AIRFLOW_OPEN: "False"
+      PDR_AIRFLOW_PASSWORD: checks-only-password
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
-      - run: docker compose up -d --build --wait --wait-timeout 600 website admin engine
+      - run: docker compose up -d --build --wait --wait-timeout 600 website admin engine airflow
       - name: The console, the website and OCR work
         run: |
           set -e
@@ -81,5 +84,34 @@ jobs:
           python3 -c "import json; m = json.load(open('metrics.json')); assert m['by_status']['AUTO_ACCEPTED'] > 100 and m['published_without_approval'] == 0, m"
           docker compose exec -T postgres psql -U propdocs -Atc 'select count(*) from "DOCUMENTS" where ocr_confidence > 80' | tee ocr
           [ "$(cat ocr)" -gt 5 ]
+      - name: Airflow runs the pipeline, and the console can see and start runs through its password
+        run: |
+          python3 - <<'PY'
+          import http.cookiejar, json, time, urllib.request
+
+          web = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+          def call(path, method="GET"):
+              request = urllib.request.Request("http://localhost:8081" + path, method=method, data=b"{}" if method == "POST" else None,
+                                               headers={"Content-Type": "application/json"})
+              return json.load(web.open(request, timeout=20))
+
+          def until(what, check, seconds=300):
+              deadline = time.time() + seconds
+              while time.time() < deadline:
+                  if found := check():
+                      return found
+                  time.sleep(3)
+              raise SystemExit(f"timed out waiting for {what}: {json.dumps(call('/api/admin/runs/schedule'))}")
+
+          call("/api/auth/demo/ADMIN", "POST")
+          plan = until("Airflow to load the pipelines", lambda: (s := call("/api/admin/runs/schedule"))["problem"] is None and s)
+          assert plan["pipelines"][0]["schedule"] == "every 15 minutes", plan
+          until("no run in progress", lambda: all(r["state"] != "running" for r in call("/api/admin/runs")["items"]))
+          assert call("/api/admin/runs/documents", "POST")["by"] == "airflow"
+          run = until("the run to finish", lambda: (r := call("/api/admin/runs")["items"][0])["state"] != "running" and r)
+          print(json.dumps(run, indent=1))
+          assert run["state"] == "succeeded" and [s["state"] for s in run["steps"]] == ["done"] * 4, run
+          PY
       - if: failure()
         run: docker compose logs --no-color --tail 200

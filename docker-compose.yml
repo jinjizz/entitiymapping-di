@@ -28,6 +28,7 @@ x-python-env: &python-env
   PDR_SESSION_COOKIE_SECURE: ${PDR_SESSION_COOKIE_SECURE:-false}
   # Encrypts stored SSO / connector secrets and signs sessions. Set a random value in .env for real use.
   PDR_SECRET_KEY: ${PDR_SECRET_KEY:-dev-only-propdocs-demo-secret-change-me}
+  PDR_ORGANISATION: ${PDR_ORGANISATION:-Northgate Industrial}
   PDR_ADMIN_PUBLIC_URL: ${PDR_ADMIN_PUBLIC_URL:-http://localhost:8081}
   # One-click sign-in as each demo role on the console's sign-in page. Local demos only: set it to false
   # (or leave it out) anywhere real data or a shared network is involved.
@@ -40,6 +41,8 @@ x-python-env: &python-env
   # Airflow owns the schedule and calls the internal API with this token; the engine executes.
   PDR_SCHEDULER: airflow
   PDR_AIRFLOW_URL: http://airflow:8080
+  PDR_AIRFLOW_PASSWORD: ${PDR_AIRFLOW_PASSWORD:-}
+  PDR_AIRFLOW_PUBLIC_URL: ${PDR_AIRFLOW_PUBLIC_URL:-http://localhost:8090}
   PDR_SYNC_INTERVAL_SECONDS: "900"  # expected cadence, used by the source-freshness check
   PDR_SERVICE_TOKEN: ${PDR_SERVICE_TOKEN:-dev-only-orchestrator-token-change-me}
   # Data catalogue: metadata proposals are always written to this file (load it with `datahub ingest`), and
@@ -262,15 +265,15 @@ services:
     image: propdocs-orchestrator:1.0.0
     # Single-node Airflow (scheduler, DAG processor, triggerer and UI in one container). For larger estates run
     # the same image as separate components, e.g. with the official Helm chart and the Celery or K8s executor.
-    command: ["standalone"]
     environment:
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://propdocs:${PDR_POSTGRES_PASSWORD:-propdocs}@postgres:5432/airflow
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__CORE__LOAD_EXAMPLES: "False"
       AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "False"
-      # Local demo only: every visitor is an admin. PDR_AIRFLOW_OPEN=False asks for a password (printed in the
-      # container log at first start); use an SSO auth manager in a shared deployment.
+      # Local demo only: every visitor is an admin. PDR_AIRFLOW_OPEN=False asks for PDR_AIRFLOW_PASSWORD (user
+      # admin), which the console signs in with too. Use an SSO auth manager in a shared deployment.
       AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: ${PDR_AIRFLOW_OPEN:-True}
+      PROPDOCS_AIRFLOW_PASSWORD: ${PDR_AIRFLOW_PASSWORD:-}
       PROPDOCS_API_URL: http://backend:8000
       PROPDOCS_SERVICE_TOKEN: ${PDR_SERVICE_TOKEN:-dev-only-orchestrator-token-change-me}
     ports:

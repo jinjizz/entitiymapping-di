@@ -11,11 +11,13 @@ caller is a machine. With no token configured these routes are switched off.
 import secrets
 
 from fastapi import APIRouter, Depends, Header, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from propdocs_api.schemas.dto import JobOut
+from propdocs_api.services.runs import DAGS
 from propdocs_core.config import SETTINGS
-from propdocs_core.constants import JobKind
+from propdocs_core.constants import JobKind, RunTrigger
 from propdocs_core.db import get_session
 from propdocs_core.jobs import enqueue_job
 from propdocs_core.models import Job
@@ -34,14 +36,27 @@ def require_service_token(authorization: str = Header(default="")) -> None:
 ROUTER = APIRouter(prefix="/internal", tags=["internal"], dependencies=[Depends(require_service_token)])
 
 
+class StepIn(BaseModel):
+    """Which run of which DAG the job is a step of. Optional: an older DAG that sends nothing still works."""
+
+    dag_id: str = Field(default="", max_length=100)
+    run_id: str = Field(default="", max_length=190)
+    scheduled: bool = True
+
+
 @ROUTER.post("/jobs/{kind}", response_model=JobOut, status_code=201)
-def queue_job(kind: str, session: Session = Depends(get_session)) -> JobOut:
-    """Queue one stage (INGEST, RESOLVE, PIPELINE, TRAIN or QUALITY) for the engine workers."""
+def queue_job(kind: str, step: StepIn | None = None, session: Session = Depends(get_session)) -> JobOut:
+    """Queue one stage (INGEST, RESOLVE, PIPELINE, TRAIN, QUALITY or CATALOG) for the engine workers.
+
+    Safe to repeat for the same run: while that step is still going, the same job comes back."""
     try:
         job_kind = JobKind(kind.upper())
     except ValueError as exc:
         raise HTTPException(400, f"unknown job kind {kind}") from exc
-    return JobOut.model_validate(session.get(Job, enqueue_job(job_kind)))
+    trigger = RunTrigger.PERSON if step and not step.scheduled else RunTrigger.SCHEDULE
+    pipeline = next((p for p, dag in DAGS.items() if step and dag == step.dag_id), None)
+    key = f"{step.dag_id}/{step.run_id}" if pipeline and step.run_id else None
+    return JobOut.model_validate(session.get(Job, enqueue_job(job_kind, trigger, run_key=key, pipeline=pipeline)))
 
 
 @ROUTER.get("/jobs/{job_id}", response_model=JobOut)

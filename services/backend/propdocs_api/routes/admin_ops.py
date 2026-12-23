@@ -8,9 +8,10 @@ from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session
 
 from propdocs_api.identity.roles import area_guard
+from propdocs_api.identity.session import console_actor
 from propdocs_api.schemas.common import Page, PageParams
 from propdocs_api.schemas.dto import AuditOut, JobOut, PropertyOut
-from propdocs_api.services import evaluation, executive, metrics, property_list
+from propdocs_api.services import airflow, evaluation, executive, metrics, property_list
 from propdocs_api.services.queries import paginate
 from propdocs_core import search as search_client
 from propdocs_core.config import SETTINGS
@@ -104,7 +105,15 @@ def list_audit(
     if document_id:
         stmt = stmt.where(AuditLog.document_id == document_id)
     rows, total = paginate(session, stmt, params)
-    return Page(items=[AuditOut.model_validate(r[0]) for r in rows], total=total,
+    entries = [AuditOut.model_validate(r[0]) for r in rows]
+    names = dict(session.execute(select(Document.id, Document.file_name)
+                                 .where(Document.id.in_({e.document_id for e in entries}))).all())
+    involved = {e.to_property_id or e.from_property_id for e in entries} - {None}
+    addresses = {p.id: p.full_address for p in session.scalars(select(Property).where(Property.id.in_(involved)))}
+    for e in entries:
+        e.document_name = names.get(e.document_id)
+        e.property_address = addresses.get(e.to_property_id or e.from_property_id)
+    return Page(items=entries, total=total,
                 page=params.page, page_size=params.page_size)
 
 
@@ -123,13 +132,13 @@ def list_jobs(kind: str | None = None, status: str | None = None, params: PagePa
 
 
 @ROUTER.post("/jobs/{kind}", response_model=JobOut)
-def start_job(kind: str, session: Session = Depends(get_session)) -> JobOut:
+def start_job(kind: str, session: Session = Depends(get_session), actor: str = Depends(console_actor)) -> JobOut:
     """Queue a job on the shared queue. The engine service claims and runs it; the API never does."""
     try:
         job_kind = JobKind(kind.upper())
     except ValueError as exc:
         raise HTTPException(400, f"unknown job kind {kind}") from exc
-    job_id = enqueue_job(job_kind)
+    job_id = enqueue_job(job_kind, started_by=actor)
     return JobOut.model_validate(session.get(Job, job_id))
 
 
@@ -140,15 +149,16 @@ def _storage_health() -> dict:
 
 def _orchestrator_health() -> dict:
     """Who schedules the pipeline, and when it is Airflow, whether its scheduler is alive."""
-    if SETTINGS.SCHEDULER != "airflow" or not SETTINGS.AIRFLOW_URL:
+    if not airflow.is_scheduler():
         return {"scheduler": SETTINGS.SCHEDULER, "healthy": True, "detail": "engine schedules its own syncs"}
     try:
         body = httpx.get(f"{SETTINGS.AIRFLOW_URL}/api/v2/monitor/health", timeout=3).json()
         healthy = body.get("scheduler", {}).get("status") == "healthy"
-        return {"scheduler": "airflow", "healthy": healthy, "detail": "scheduler healthy" if healthy
-                else "scheduler not healthy"}
-    except (httpx.HTTPError, ValueError) as exc:
-        return {"scheduler": "airflow", "healthy": False, "detail": str(exc)[:200]}
+        return {"scheduler": "airflow", "healthy": healthy, "url": SETTINGS.AIRFLOW_PUBLIC_URL,
+                "detail": "scheduler healthy" if healthy else "scheduler not healthy"}
+    except (httpx.HTTPError, ValueError):
+        return {"scheduler": "airflow", "healthy": False, "url": SETTINGS.AIRFLOW_PUBLIC_URL,
+                "detail": f"No answer from {SETTINGS.AIRFLOW_URL}"}
 
 
 @ROUTER.get("/system", dependencies=[Depends(ADMIN_ONLY)])

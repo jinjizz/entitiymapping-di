@@ -38,9 +38,24 @@ def _allow_several_properties_per_document(conn: Connection) -> None:
     conn.execute(text('CREATE INDEX IF NOT EXISTS "ix_ASSIGNMENTS_document_id" ON "ASSIGNMENTS" (document_id)'))
 
 
+def _group_jobs_into_runs(conn: Connection) -> None:
+    """Older jobs become runs of their own, so the history is still there after the upgrade."""
+    if conn.dialect.name != "postgresql":
+        return  # a SQLite development database is rebuilt by seeding again
+    conn.execute(text('ALTER TABLE "JOBS" ADD COLUMN IF NOT EXISTS "run_id" INTEGER REFERENCES "RUNS" (id)'))
+    conn.execute(text('CREATE INDEX IF NOT EXISTS "ix_JOBS_run_id" ON "JOBS" (run_id)'))
+    conn.execute(text('''
+        INSERT INTO "RUNS" (pipeline, key, trigger, created_at)
+        SELECT CASE kind WHEN 'TRAIN' THEN 'learning' ELSE 'documents' END, 'job/' || id, 'PERSON', created_at
+        FROM "JOBS" WHERE run_id IS NULL AND kind IN ('PIPELINE', 'INGEST', 'RESOLVE', 'TRAIN')
+        ORDER BY id'''))
+    conn.execute(text('''UPDATE "JOBS" SET run_id = "RUNS".id FROM "RUNS" WHERE "RUNS".key = 'job/' || "JOBS".id'''))
+
+
 MIGRATIONS: tuple[tuple[int, str, Callable[[Connection], None]], ...] = (
     (1, "widen master list columns", _widen_master_list),
     (2, "allow several properties per document", _allow_several_properties_per_document),
+    (3, "group jobs into runs", _group_jobs_into_runs),
 )
 
 

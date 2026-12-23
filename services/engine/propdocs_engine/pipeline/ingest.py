@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Callable, Iterator, Sequence
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -20,6 +21,7 @@ from propdocs_engine.pdf.extractor import ERROR_NO_TEXT_LAYER
 LOG = logging.getLogger(__name__)
 ERROR_SOURCE_UNAVAILABLE = "SOURCE_UNAVAILABLE"
 BATCH_SIZE = 200
+SUDDENLY_EMPTY = 10  # a source that had this many files and now lists none is treated as down, not as emptied
 Progress = Callable[[int, int], None]
 
 
@@ -34,46 +36,86 @@ def _chunks(ids: Sequence[int]) -> Iterator[Sequence[int]]:
         yield ids[start:start + BATCH_SIZE]
 
 
-def sync_sources(session: Session) -> int:
-    """Discover files; insert new ones, re-process changed ones (sha256 differs) and revoke documents
-    whose source file disappeared, so the listings site never serves a stale document. Returns files seen.
+@dataclass
+class Synced:
+    """What a look at every source found. ``failed`` maps a source that could not be read to the reason."""
+
+    seen: int = 0
+    failed: dict[str, str] = field(default_factory=dict)
+
+
+class SourceLooksDownError(RuntimeError):
+    """The source answered, but with nothing where there was plenty."""
+
+
+class NoSourceReachableError(RuntimeError):
+    """Not one source could be read."""
+
+
+def sync_sources(session: Session) -> Synced:
+    """Look for new, changed and removed files in every source.
+
+    A source that is down does not hold up the others: its changes are rolled back, it is reported, and it is
+    read again on the next run. Only when none can be read does the run fail."""
+    found = Synced()
+    managed = dict(session.execute(select(Connection.source_id, Connection.enabled)).all())
+    sources = [s for s in session.scalars(select(Source)).all()
+               # not one switched off in the console, or only reachable through the connectors service
+               if s.id not in managed or (managed[s.id] and SETTINGS.CONNECTORS_MCP_URL)]
+    for source in sources:
+        try:
+            with session.begin_nested():
+                found.seen += _sync_source(session, source)
+        except Exception as exc:  # noqa: BLE001  (every connector fails in its own way)
+            LOG.warning("source %s could not be read: %s", source.name, exc, exc_info=True)
+            found.failed[source.name] = str(exc)[:200]
+    session.commit()
+    if found.failed and len(found.failed) == len(sources):
+        name, reason = next(iter(found.failed.items()))
+        raise NoSourceReachableError(f"No source could be read. {name}: {reason}")
+    refresh_publication(session)
+    return found
+
+
+def _sync_source(session: Session, source: Source) -> int:
+    """Insert new files, re-process changed ones (sha256 differs) and revoke documents whose source file
+    disappeared, so the listings site never serves a stale document. Returns files seen.
 
     Only the few columns needed for the comparison are held in memory, so a library of millions of files does
     not have to fit there with its text."""
     seen = 0
-    managed = dict(session.execute(select(Connection.source_id, Connection.enabled)).all())
-    for source in session.scalars(select(Source)).all():
-        if source.id in managed and (not managed[source.id] or not SETTINGS.CONNECTORS_MCP_URL):
-            continue  # switched off in the console, or only reachable through the connectors service
-        connector = build_connector(source)
-        known = {path: (doc_id, sha, status) for doc_id, path, sha, status in session.execute(
-            select(Document.id, Document.rel_path, Document.sha256, Document.status)
-            .where(Document.source_id == source.id))}
-        present: set[str] = set()
-        for item in connector.list_files():
-            seen += 1
-            present.add(item.rel_path)
-            before = known.get(item.rel_path)
-            if before is None:
-                session.add(Document(source_id=source.id, rel_path=item.rel_path, folder=item.folder,
-                                     file_name=item.file_name, sha256=item.sha256, size_bytes=item.size_bytes))
-            elif before[1] != item.sha256 or before[2] == DocStatus.SOURCE_REMOVED:
-                doc = session.get(Document, before[0])
-                _audit(session, doc, AuditAction.SOURCE_CHANGED, DocStatus.NEW, "new version in source")
-                doc.sha256, doc.size_bytes, doc.status = item.sha256, item.size_bytes, DocStatus.NEW
-            if seen % BATCH_SIZE == 0:
-                session.flush()
-                session.expunge_all()
-        gone = [doc_id for path, (doc_id, _, status) in known.items()
-                if path not in present and status != DocStatus.SOURCE_REMOVED]
-        for ids in _chunks(gone):
-            for doc in session.scalars(select(Document).where(Document.id.in_(ids))):
-                _audit(session, doc, AuditAction.SOURCE_REMOVED, DocStatus.SOURCE_REMOVED, "deleted or moved in source")
-                doc.status = DocStatus.SOURCE_REMOVED
+    connector = build_connector(source)
+    known = {path: (doc_id, sha, status) for doc_id, path, sha, status in session.execute(
+        select(Document.id, Document.rel_path, Document.sha256, Document.status)
+        .where(Document.source_id == source.id))}
+    present: set[str] = set()
+    for item in connector.list_files():
+        seen += 1
+        present.add(item.rel_path)
+        before = known.get(item.rel_path)
+        if before is None:
+            session.add(Document(source_id=source.id, rel_path=item.rel_path, folder=item.folder,
+                                 file_name=item.file_name, sha256=item.sha256, size_bytes=item.size_bytes))
+        elif before[1] != item.sha256 or before[2] == DocStatus.SOURCE_REMOVED:
+            doc = session.get(Document, before[0])
+            _audit(session, doc, AuditAction.SOURCE_CHANGED, DocStatus.NEW, "new version in source")
+            doc.sha256, doc.size_bytes, doc.status = item.sha256, item.size_bytes, DocStatus.NEW
+        if seen % BATCH_SIZE == 0:
             session.flush()
-        session.execute(update(Source).where(Source.id == source.id).values(last_synced_at=datetime.now(UTC)))
-    session.commit()
-    refresh_publication(session)
+            session.expunge_all()
+    had = sum(status != DocStatus.SOURCE_REMOVED for _, _, status in known.values())
+    if not seen and had >= SUDDENLY_EMPTY:
+        # An unmounted share looks exactly like an empty folder. Taking it at its word would pull every one of
+        # its documents off the website.
+        raise SourceLooksDownError(f"it listed no files, and had {had} before")
+    gone = [doc_id for path, (doc_id, _, status) in known.items()
+            if path not in present and status != DocStatus.SOURCE_REMOVED]
+    for ids in _chunks(gone):
+        for doc in session.scalars(select(Document).where(Document.id.in_(ids))):
+            _audit(session, doc, AuditAction.SOURCE_REMOVED, DocStatus.SOURCE_REMOVED, "deleted or moved in source")
+            doc.status = DocStatus.SOURCE_REMOVED
+        session.flush()
+    session.execute(update(Source).where(Source.id == source.id).values(last_synced_at=datetime.now(UTC)))
     return seen
 
 

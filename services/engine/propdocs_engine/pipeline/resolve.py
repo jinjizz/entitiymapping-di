@@ -32,6 +32,9 @@ LOG = logging.getLogger(__name__)
 DUPLICATE_SCORE = 0.97
 # Second pass re-scores everything still undecided, so new aliases and verified duplicates clear the queue.
 OPEN_STATUSES = (DocStatus.EXTRACTED, DocStatus.NEEDS_REVIEW, DocStatus.REJECTED)
+# Where a document went this time, as the run history counts it.
+OUTCOME_COUNT = {DocStatus.AUTO_ACCEPTED: "filed", DocStatus.NEEDS_REVIEW: "for_people",
+                 DocStatus.REJECTED: "no_match"}
 ROUTE_AUDIT = {
     DocStatus.AUTO_ACCEPTED: AuditAction.AUTO_ACCEPT,
     DocStatus.NEEDS_REVIEW: AuditAction.ROUTE_REVIEW,
@@ -204,7 +207,7 @@ def resolve_batch(session: Session, ids: Sequence[int], job_id: int | None = Non
 
     A document decided by a person since the job was planned is left alone."""
     matcher = load_matcher(session, job_id)
-    counts = {"resolved": 0, "cleared_from_queue": 0}
+    counts = {"resolved": 0, "cleared_from_queue": 0, "filed": 0, "for_people": 0, "no_match": 0}
     for start in range(0, len(ids), BATCH_SIZE):
         chunk = ids[start:start + BATCH_SIZE]
         for doc in session.scalars(select(Document).where(Document.id.in_(chunk), Document.status.in_(OPEN_STATUSES))):
@@ -213,6 +216,8 @@ def resolve_batch(session: Session, ids: Sequence[int], job_id: int | None = Non
             counts["resolved"] += 1
             counts["cleared_from_queue"] += (before == DocStatus.NEEDS_REVIEW
                                              and doc.status == DocStatus.AUTO_ACCEPTED)
+            if doc.status != before and doc.status in OUTCOME_COUNT:
+                counts[OUTCOME_COUNT[doc.status]] += 1
         session.flush()
     return counts
 

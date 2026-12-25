@@ -99,8 +99,14 @@ decisions, history.
 
 ## Release a version
 
+1. Put the new version in `Chart.yaml` (twice) and in the image names of `docker-compose.yml`, and push to `main`.
+2. Rehearse: GitHub → Actions → Release → *Run workflow*. It builds all seven images for Intel and ARM and scans them, without
+   publishing anything.
+3. When that is green:
+
 ```bash
-git tag v2.0.0 && git push origin v2.0.0
+git tag -a v2.0.0 -m "PropDocs 2.0.0" && git push origin v2.0.0
 ```
 
-The tag must match `Chart.yaml` and the image names in `docker-compose.yml`. GitHub then builds, scans and publishes.
+Images and chart are published only when all seven pass. A serious weakness that has a fix stops the release: usually the base
+image has a newer version, or something in it is not needed and can be removed in the Dockerfile. Do not add an exception for it.

@@ -13,7 +13,8 @@ COPY constraints.txt /src/
 COPY libs/core /src/libs/core
 RUN pip install -c /src/constraints.txt /src/libs/core
 COPY services/search /src/services/search
-RUN pip install -c /src/constraints.txt /src/services/search && rm -rf /src
+# setuptools and wheel only build packages; what is not in the image cannot have a weakness.
+RUN pip install -c /src/constraints.txt /src/services/search && rm -rf /src && pip uninstall -y setuptools wheel
 
 USER 10001
 # Processes in this container. On Kubernetes set 1 and let the autoscaler add pods. Several processes add up their

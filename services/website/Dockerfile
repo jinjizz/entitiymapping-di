@@ -1,7 +1,8 @@
 # PropDocs public listings site: React SPA built with Vite, served by nginx.
 # Build context is the repository root (needs the npm workspace lockfile and packages/shared):
 #   docker build -f services/website/Dockerfile .
-FROM node:26-alpine AS build
+# The result is plain files, so it is built once, on whatever processor builds, for every processor.
+FROM --platform=$BUILDPLATFORM node:26-alpine AS build
 WORKDIR /repo
 
 COPY package.json package-lock.json ./
@@ -20,7 +21,8 @@ RUN npm run build -w @propdocs/website
 # server is read at start, which makes the same image work in Compose and in Kubernetes.
 FROM nginxinc/nginx-unprivileged:1.31-alpine
 USER root
-RUN rm /etc/nginx/conf.d/default.conf
+# The base image is rebuilt less often than Alpine fixes weaknesses.
+RUN apk upgrade --no-cache && rm /etc/nginx/conf.d/default.conf
 USER 101
 ENV API_UPSTREAM=backend:8000 NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 NGINX_ENVSUBST_FILTER=^(API_UPSTREAM|NGINX_LOCAL_RESOLVERS)$
 COPY deploy/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf

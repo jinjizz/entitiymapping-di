@@ -17,7 +17,8 @@ COPY constraints.txt /src/
 COPY libs/core /src/libs/core
 RUN pip install -c /src/constraints.txt /src/libs/core
 COPY services/engine /src/services/engine
-RUN pip install -c /src/constraints.txt /src/services/engine && rm -rf /src
+# setuptools and wheel only build packages; what is not in the image cannot have a weakness.
+RUN pip install -c /src/constraints.txt /src/services/engine && rm -rf /src && pip uninstall -y setuptools wheel
 
 RUN mkdir -p /data && chown propdocs:propdocs /data
 USER 10001

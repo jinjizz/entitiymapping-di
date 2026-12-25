@@ -113,7 +113,7 @@ services:
     restart: unless-stopped
 
   cache:
-    image: valkey/valkey:8-alpine
+    image: valkey/valkey:9-alpine
     # Nothing here is worth keeping: no disk, and the least used entries go first when it is full.
     command: ["valkey-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
     healthcheck:

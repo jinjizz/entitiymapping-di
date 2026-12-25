@@ -223,7 +223,7 @@ export interface EngineWorker {
 }
 
 export interface SystemStatus {
-  api: { healthy: boolean; version: string }
+  api: { healthy: boolean; version: string; /** The API reference is closed in production. */ reference: boolean }
   database: { healthy: boolean; dialect: string; detail?: string }
   engine: {
     mode: 'INLINE' | 'WORKER'
@@ -233,6 +233,8 @@ export interface SystemStatus {
     sync_interval_seconds: number
   }
   search: { backend: string; healthy: boolean; detail: string }
+  cache: { configured: boolean; healthy: boolean; detail: string }
+  row_security: { active: boolean; detail: string }
   storage?: { kind: string; ok: boolean; location: string; error?: string }
   orchestrator?: { scheduler: string; healthy: boolean; detail: string; url?: string }
   checked_at: string

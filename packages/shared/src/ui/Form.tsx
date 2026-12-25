@@ -1,5 +1,5 @@
 import { Search, X } from 'lucide-react'
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
+import type { InputHTMLAttributes, ReactNode, Ref, SelectHTMLAttributes } from 'react'
 
 import { cx } from '../lib/format'
 
@@ -9,7 +9,7 @@ const FIELD =
   'focus:shadow-[inset_0_0_0_1px_var(--color-primary),0_0_0_3px_color-mix(in_srgb,var(--color-primary)_14%,transparent)] ' +
   'focus:outline-none disabled:bg-canvas'
 
-export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
+export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
   return <input {...rest} className={cx(FIELD, className)} />
 }
 

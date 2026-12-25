@@ -1,9 +1,9 @@
 import { CheckCircle2, Clock, Mail, MapPin, Phone, Send } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
-import { postJson } from '@propdocs/shared/api/client'
+import { newRequestKey, postOnce } from '@propdocs/shared/api/client'
 import { Button } from '@propdocs/shared/ui/Button'
 import { Input, Select } from '@propdocs/shared/ui/Form'
 
@@ -38,6 +38,8 @@ export function ContactPage() {
   const [property, setProperty] = useState(params.get('property') ?? '')
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle')
   const [error, setError] = useState<string | null>(null)
+  // One key per message, so pressing Send again after a bad connection never files it twice.
+  const sent = useRef({ message: '', key: '' })
   const set = (key: keyof typeof EMPTY) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }))
 
   const submit = async (event: FormEvent) => {
@@ -46,7 +48,10 @@ export function ContactPage() {
     if (form.message.trim().length < 10) return setError('Please tell us a little more (at least 10 characters).')
     setState('sending')
     try {
-      await postJson('/api/listings/enquiries', { ...form, topic, property_code: property || null })
+      const message = { ...form, topic, property_code: property || null }
+      const text = JSON.stringify(message)
+      if (sent.current.message !== text) sent.current = { message: text, key: newRequestKey() }
+      await postOnce('/api/listings/enquiries', message, sent.current.key)
       setState('sent')
     } catch (e) {
       setState('idle')

@@ -51,3 +51,27 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
 
 export const postJson = <T>(path: string, body: unknown): Promise<T> =>
   apiFetch<T>(path, { method: 'POST', body: JSON.stringify(body) })
+
+/** A name for one intention: keep it while someone presses the same button again after an error. */
+export const newRequestKey = (): string =>
+  [...crypto.getRandomValues(new Uint8Array(16))].map((n) => n.toString(16).padStart(2, '0')).join('')
+
+const RETRY_AFTER_MS = [500, 2_000]
+// 409 is "the first one is still being worked on"; the others come from a server that is restarting.
+const WORTH_REPEATING = [409, 502, 503, 504]
+
+/**
+ * A POST that creates something, safe to repeat. A lost connection leaves the browser not knowing whether it worked,
+ * so it asks again with the same key, and the server gives the first answer instead of creating a second one.
+ */
+export async function postOnce<T>(path: string, body: unknown, key: string = newRequestKey()): Promise<T> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await apiFetch<T>(path, { method: 'POST', body: JSON.stringify(body), headers: { 'Idempotency-Key': key } })
+    } catch (error) {
+      const again = !(error instanceof ApiError) || WORTH_REPEATING.includes(error.status)
+      if (!again || attempt >= RETRY_AFTER_MS.length) throw error
+      await new Promise((resolve) => window.setTimeout(resolve, RETRY_AFTER_MS[attempt]))
+    }
+  }
+}

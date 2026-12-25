@@ -85,7 +85,7 @@ spec:
       enableServiceLinks: false # OpenSearch reads OPENSEARCH_* variables as its own settings
       containers:
         - name: opensearch
-          image: opensearchproject/opensearch:2.19.1
+          image: opensearchproject/opensearch:2.19.9
           env:
             - { name: discovery.type, value: single-node }
             - { name: DISABLE_SECURITY_PLUGIN, value: "true" }

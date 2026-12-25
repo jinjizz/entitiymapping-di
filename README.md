@@ -237,7 +237,7 @@ bytes in MinIO, from which the backend streams PDFs.
 | `postgres` | `postgres:16-alpine` | System of record and the job queue (Airflow keeps its metadata in a separate database on the same server). |
 | `minio` | MinIO (S3 API) | Original document bytes, stored once per sha256. The API streams PDFs from it. |
 | `cache` | `valkey/valkey:8-alpine` | Optional: website answers and request limits, shared by every backend. Without it everything still works. |
-| `opensearch` | `opensearchproject/opensearch:2.19.1` | Typo-tolerant listing index (a rebuildable projection of Postgres). |
+| `opensearch` | `opensearchproject/opensearch:2.19.9` | Typo-tolerant listing index (a rebuildable projection of Postgres). |
 
 ## The console
 

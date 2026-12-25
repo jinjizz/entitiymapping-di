@@ -9,7 +9,7 @@ version=$(sed -n 's/^version: //p' ../helm/propdocs/Chart.yaml)
 kind get clusters 2>/dev/null | grep -qx propdocs || kind create cluster --name propdocs --config cluster.yaml --wait 90s
 k() { kubectl --context kind-propdocs -n propdocs "$@"; }
 
-images=(postgres:16-alpine valkey/valkey:8-alpine opensearchproject/opensearch:2.19.1 traefik:v3.5
+images=(postgres:16-alpine valkey/valkey:8-alpine opensearchproject/opensearch:2.19.9 traefik:v3.5
   pgsty/minio:RELEASE.2026-08-04T00-00-00Z)
 for image in "${images[@]}"; do docker image inspect "$image" > /dev/null 2>&1 || docker pull -q "$image"; done
 for name in backend engine search connectors website admin; do images+=("propdocs-$name:$version"); done

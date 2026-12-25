@@ -1,0 +1,57 @@
+{{- $name := include "propdocs.name" . }}
+{{- $labels := include "propdocs.labels" (dict "root" . "component" "routes") }}
+{{- $machine := list "/platform/mcp" "/scim/v2" }}
+{{- if .Values.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $name }}
+  labels: {{ $labels | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations: {{ toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- if .Values.ingress.tls.enabled }}
+  tls:
+    - hosts: [{{ .Values.hosts.website }}, {{ .Values.hosts.console }}, {{ .Values.hosts.api }}]
+      secretName: {{ .Values.ingress.tls.secretName }}
+  {{- end }}
+  rules:
+    {{- range list "website" "console" }}
+    - host: {{ index $.Values.hosts . }}
+      http:
+        paths:
+          - { path: /, pathType: Prefix, backend: { service: { name: {{ $name }}-{{ . }}, port: { name: http } } } }
+    {{- end }}
+    - host: {{ .Values.hosts.api }}
+      http:
+        paths:
+          {{- range $machine }}
+          - { path: {{ . }}, pathType: Prefix, backend: { service: { name: {{ $name }}-backend, port: { name: http } } } }
+          {{- end }}
+{{- end }}
+{{- if .Values.gateway.enabled }}
+{{- $parents := required "gateway.parentRefs: name the Gateway to attach to" .Values.gateway.parentRefs }}
+{{- range $component := list "website" "console" "api" }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ $name }}-{{ $component }}
+  labels: {{ $labels | nindent 4 }}
+spec:
+  parentRefs: {{ toYaml $parents | nindent 4 }}
+  hostnames: [{{ index $.Values.hosts $component }}]
+  rules:
+    - backendRefs: [{ name: {{ $name }}-{{ eq $component "api" | ternary "backend" $component }}, port: {{ eq $component "api" | ternary 8000 80 }} }]
+      {{- if eq $component "api" }}
+      matches:
+        {{- range $machine }}
+        - path: { type: PathPrefix, value: {{ . }} }
+        {{- end }}
+      {{- end }}
+{{- end }}
+{{- end }}

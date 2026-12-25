@@ -1,0 +1,47 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $name := include "propdocs.name" . }}
+{{- $from := .Values.networkPolicy.ingressFrom }}
+{{- $metrics := .Values.networkPolicy.metricsFrom }}
+{{- $callers := dict
+  "backend" (list "website" "console")
+  "search" (list "backend" "engine" "bootstrap")
+  "connectors" (list "backend" "engine" "bootstrap")
+  "engine" list "website" list "console" list }}
+{{- $ports := dict "backend" 8000 "search" 8100 "connectors" 8200 "engine" 9100 "website" 8080 "console" 8080 }}
+{{- /* A pod named in no rule is refused: these policies list every allowed caller of each service. */}}
+{{- range $component, $allowed := $callers }}
+{{- $ctx := dict "root" $ "component" $component }}
+{{- $web := has $component (list "website" "console") }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-{{ $component }}
+  labels: {{ include "propdocs.labels" $ctx | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{ include "propdocs.selector" $ctx | nindent 6 }}
+  policyTypes: {{ $web | ternary "[Ingress, Egress]" "[Ingress]" }}
+  ingress:
+    {{- range $allowed }}
+    - from: [{ podSelector: { matchLabels: { app.kubernetes.io/instance: {{ $.Release.Name }}, app.kubernetes.io/component: {{ . }} } } }]
+      ports: [{ port: {{ get $ports $component }} }]
+    {{- end }}
+    {{- if and $from (or $web (eq $component "backend")) }}
+    - from: {{ toYaml $from | nindent 8 }}
+      ports: [{ port: {{ get $ports $component }} }]
+    {{- end }}
+    {{- if and $metrics (not $web) }}
+    - from: {{ toYaml $metrics | nindent 8 }}
+      ports: [{ port: {{ get $ports $component }} }]
+    {{- end }}
+  {{- if $web }}
+  # What faces the internet can reach the backend and nothing else.
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/instance: {{ $.Release.Name }}, app.kubernetes.io/component: backend } } }]
+      ports: [{ port: 8000 }]
+    - to: [{ namespaceSelector: {} }]
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+  {{- end }}
+{{- end }}
+{{- end }}

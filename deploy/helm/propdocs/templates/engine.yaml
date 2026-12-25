@@ -1,0 +1,38 @@
+{{- $ctx := dict "root" . "component" "engine" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "propdocs.name" . }}-engine
+  labels: {{ include "propdocs.labels" $ctx | nindent 4 }}
+spec:
+  {{- if eq .Values.engine.autoscaling.mode "none" }}
+  replicas: {{ .Values.engine.replicas }}
+  {{- end }}
+  strategy: { type: RollingUpdate, rollingUpdate: { maxSurge: 1, maxUnavailable: 0 } }
+  selector:
+    matchLabels: {{ include "propdocs.selector" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels: {{ include "propdocs.labels" $ctx | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "propdocs.name" . }}
+      {{- include "propdocs.podSecurity" $ctx | nindent 6 }}
+      {{- include "propdocs.spread" $ctx | nindent 6 }}
+      terminationGracePeriodSeconds: {{ .Values.engine.terminationGracePeriodSeconds }}
+      containers:
+        - name: engine
+          image: {{ include "propdocs.image" $ctx }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- include "propdocs.containerSecurity" $ctx | nindent 10 }}
+          ports:
+            - { name: http, containerPort: 9100 }
+          env: {{ include "propdocs.env" (merge (dict "extra" (merge (dict "PDR_METRICS_PORT" "9100") .Values.engine.config)) $ctx) | nindent 12 }}
+          startupProbe: { httpGet: { path: /health/live, port: http }, periodSeconds: 3, failureThreshold: 60 }
+          livenessProbe: { httpGet: { path: /health/live, port: http }, periodSeconds: 20, timeoutSeconds: 5, failureThreshold: 6 }
+          resources: {{ toYaml .Values.engine.resources | nindent 12 }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: work, mountPath: /data }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+        - { name: work, emptyDir: { sizeLimit: 10Gi } } # files on their way from a source to the object store

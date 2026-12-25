@@ -1,0 +1,16 @@
+PropDocs {{ .Chart.AppVersion }} is starting.
+
+  Console   https://{{ .Values.hosts.console }}
+  Website   https://{{ .Values.hosts.website }}
+
+First sign-in (works once, for half an hour):
+
+  kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "propdocs.name" . }}-backend -- python -m propdocs_api.cli.setup_link
+
+Then connect your directory under Settings, Sign-in.
+{{- if not .Values.networkPolicy.ingressFrom }}
+{{- if .Values.networkPolicy.enabled }}
+
+networkPolicy.ingressFrom is empty: nothing outside PropDocs may reach it yet, your ingress controller included.
+{{- end }}
+{{- end }}

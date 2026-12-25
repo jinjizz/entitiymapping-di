@@ -1,0 +1,73 @@
+{{- $name := include "propdocs.name" . }}
+{{- range $component := list "backend" "search" "connectors" "website" "console" "engine" }}
+{{- $settings := index $.Values $component }}
+{{- $scale := $settings.autoscaling }}
+{{- $isEngine := eq $component "engine" }}
+{{- $ctx := dict "root" $ "component" $component }}
+{{- $byCpu := $isEngine | ternary (eq ($scale.mode | default "") "cpu") ($scale.enabled | default false) }}
+{{- if $byCpu }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $name }}-{{ $component }}
+  labels: {{ include "propdocs.labels" $ctx | nindent 4 }}
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: {{ $name }}-{{ $component }} }
+  minReplicas: {{ $scale.min }}
+  maxReplicas: {{ $scale.max }}
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: {{ $scale.cpu }} } }
+  behavior:
+    scaleUp: { stabilizationWindowSeconds: 0, policies: [{ type: Percent, value: 100, periodSeconds: 30 }, { type: Pods, value: 2, periodSeconds: 30 }] }
+    scaleDown: { stabilizationWindowSeconds: 300, policies: [{ type: Percent, value: 25, periodSeconds: 60 }] }
+{{- end }}
+{{- if and $.Values.podDisruptionBudget (not $isEngine) }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}-{{ $component }}
+  labels: {{ include "propdocs.labels" $ctx | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels: {{ include "propdocs.selector" $ctx | nindent 6 }}
+{{- end }}
+{{- if $.Values.verticalPodAutoscaler.enabled }}
+---
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: {{ $name }}-{{ $component }}
+  labels: {{ include "propdocs.labels" $ctx | nindent 4 }}
+spec:
+  targetRef: { apiVersion: apps/v1, kind: Deployment, name: {{ $name }}-{{ $component }} }
+  updatePolicy: { updateMode: {{ $.Values.verticalPodAutoscaler.updateMode | quote }} }
+{{- end }}
+{{- end }}
+{{- if eq .Values.engine.autoscaling.mode "keda" }}
+---
+# Workers follow the work, not the CPU: the backend says how many pieces wait or run (services/backend, routes/health).
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ $name }}-engine
+  labels: {{ include "propdocs.labels" (dict "root" . "component" "engine") | nindent 4 }}
+spec:
+  scaleTargetRef: { name: {{ $name }}-engine }
+  minReplicaCount: {{ .Values.engine.autoscaling.min }}
+  maxReplicaCount: {{ .Values.engine.autoscaling.max }}
+  pollingInterval: 15
+  cooldownPeriod: 300
+  fallback: { failureThreshold: 4, replicas: {{ .Values.engine.autoscaling.min }} }
+  triggers:
+    - type: metrics-api
+      metadata:
+        url: "http://{{ include "propdocs.host" (dict "root" . "component" "backend") }}:8000/metrics"
+        format: prometheus
+        valueLocation: propdocs_engine_work
+        targetValue: {{ .Values.engine.autoscaling.workPerReplica | quote }}
+{{- end }}

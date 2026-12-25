@@ -1,0 +1,162 @@
+# PropDocs on Kubernetes. What every setting is for: docs/KUBERNETES.md.
+#
+# The chart runs PropDocs only. Postgres, the object store, OpenSearch and the cache are yours to choose: managed ones
+# in a cloud, or operators in the cluster. Nothing here holds a password; they are read from one Secret you create.
+
+image:
+  registry: ghcr.io/jinjizz
+  tag: "" # empty = the chart's appVersion
+  pullPolicy: IfNotPresent
+  pullSecrets: [] # - name: my-registry
+
+# The Secret with these keys (docs/KUBERNETES.md has the command that makes it):
+#   database-url          postgresql+psycopg://propdocs_service:…@host:5432/propdocs?sslmode=verify-full
+#   owner-database-url    the login that owns the tables; used by the schema job and the backup only
+#   secret-key            encrypts stored credentials; keep a copy outside the cluster
+#   service-token         between the services
+#   s3-access-key, s3-secret-key
+#   secret-key-previous, cache-url, opensearch-password     optional
+existingSecret: ""
+
+# production refuses to start with demo passwords and always requires sign-in.
+environment: production
+
+hosts:
+  website: www.example.com
+  console: console.example.com
+  api: api.example.com # AI tools and the company directory; only /platform/mcp and /scim/v2 are routed
+
+# Any PDR_ setting of libs/core/propdocs_core/config.py, for every service. Settings people change in the console win.
+config:
+  PDR_ORGANISATION: Example Estates
+  PDR_SECOND_FACTOR: ADMINS
+  PDR_OBJECT_STORE: s3
+  PDR_S3_ENDPOINT: s3.eu-central-1.amazonaws.com
+  PDR_S3_REGION: eu-central-1
+  PDR_S3_BUCKET: propdocs-documents
+  PDR_S3_SECURE: "true"
+  PDR_OPENSEARCH_URL: https://opensearch.example.internal:9200
+  PDR_SYNC_INTERVAL_SECONDS: "900"
+  # Proxies that say who the visitor is, our own nginx included: 2 = one load balancer or ingress in front, 3 = two.
+  PDR_TRUSTED_PROXY_HOPS: "2"
+
+# A volume with shared folders to read documents from (SMB or NFS through its CSI driver). Mounted read-only in the
+# connectors at /data/shared_drives; each folder at its top can be one source. Empty = none; SharePoint, Google Drive and
+# MCP servers need no volume.
+folders:
+  existingClaim: ""
+
+backend:
+  replicas: 2
+  # Connections per pod: pool + overflow. Pods x this must stay under Postgres' max_connections, for every service.
+  config: { PDR_DB_POOL_SIZE: "5", PDR_DB_MAX_OVERFLOW: "10", PDR_DB_STATEMENT_TIMEOUT_MS: "30000" }
+  resources:
+    requests: { cpu: 250m, memory: 320Mi }
+    limits: { memory: 768Mi }
+  autoscaling: { enabled: true, min: 2, max: 10, cpu: 65 }
+
+search:
+  replicas: 2
+  config: { PDR_DB_POOL_SIZE: "2", PDR_DB_MAX_OVERFLOW: "3", PDR_OPENSEARCH_REPLICAS: "1" }
+  resources:
+    requests: { cpu: 100m, memory: 200Mi }
+    limits: { memory: 512Mi }
+  autoscaling: { enabled: true, min: 2, max: 6, cpu: 70 }
+
+connectors:
+  replicas: 2
+  config: { PDR_DB_POOL_SIZE: "2", PDR_DB_MAX_OVERFLOW: "3", PDR_EGRESS_REQUIRE_HTTPS: "true" }
+  resources:
+    requests: { cpu: 100m, memory: 200Mi }
+    limits: { memory: 1Gi } # a file of 64 MB is held while it is passed on
+  autoscaling: { enabled: true, min: 2, max: 6, cpu: 70 }
+
+engine:
+  replicas: 1
+  config: { PDR_DB_POOL_SIZE: "3", PDR_DB_MAX_OVERFLOW: "3" }
+  resources:
+    requests: { cpu: 500m, memory: 768Mi }
+    limits: { memory: 3Gi } # reading scans
+  # A worker asked to stop finishes the documents in hand and gives the rest back.
+  terminationGracePeriodSeconds: 600
+  autoscaling:
+    # keda: one worker per `workPerReplica` pieces of waiting work (needs KEDA in the cluster). cpu: an ordinary HPA.
+    # none: always `replicas`.
+    mode: none
+    min: 1
+    max: 8
+    workPerReplica: 2
+    cpu: 70
+
+website:
+  replicas: 2
+  resources:
+    requests: { cpu: 25m, memory: 32Mi }
+    limits: { memory: 128Mi }
+  autoscaling: { enabled: true, min: 2, max: 6, cpu: 70 }
+
+console:
+  replicas: 2
+  resources:
+    requests: { cpu: 25m, memory: 32Mi }
+    limits: { memory: 128Mi }
+  autoscaling: { enabled: false, min: 2, max: 4, cpu: 70 }
+
+# Pod disruption budgets keep a node drain from stopping every copy at once.
+podDisruptionBudget: true
+
+# Vertical Pod Autoscaler objects (needs it in the cluster). "Off" only recommends; read them with
+# `kubectl describe vpa`. Do not let it act on services that also scale on CPU: the two would fight.
+verticalPodAutoscaler:
+  enabled: false
+  updateMode: "Off"
+
+# How the internet reaches PropDocs: an Ingress, the Gateway API, or neither.
+ingress:
+  enabled: true
+  className: ""
+  annotations: {} # cert-manager.io/cluster-issuer: letsencrypt
+  tls:
+    enabled: true
+    secretName: propdocs-tls
+gateway:
+  enabled: false
+  parentRefs: [] # - { name: public, namespace: gateways }
+
+# Who may call whom, enforced by the cluster's network plugin.
+networkPolicy:
+  enabled: true
+  # Namespaces that may reach the website, the console and the API: where your ingress or gateway runs.
+  ingressFrom: [] # - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress } }
+  # Namespaces that may read /metrics: Prometheus, KEDA.
+  metricsFrom: []
+
+schema:
+  # Upgrades the database before the new version starts. Off only when you run it yourself.
+  job: true
+
+bootstrap:
+  # Loads your master list (a ConfigMap with buildings.csv) after an install or upgrade, or the demo.
+  enabled: false
+  masterListConfigMap: ""
+  demoData: false
+
+backup:
+  # A daily dump of the database into the object store, beside whatever your database provider does.
+  enabled: true
+  schedule: "17 2 * * *"
+  bucket: propdocs-backups
+  keepDays: 30
+  image: postgres:16-alpine # the same major version as your server, or newer
+
+monitoring:
+  # Needs the Prometheus Operator's custom resources.
+  serviceMonitor: false
+  rules: false
+  labels: {} # release: kube-prometheus-stack
+
+serviceAccount:
+  annotations: {}
+nodeSelector: {}
+tolerations: []
+clusterDomain: cluster.local

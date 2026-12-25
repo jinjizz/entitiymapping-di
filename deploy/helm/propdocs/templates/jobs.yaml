@@ -1,0 +1,132 @@
+{{- $name := include "propdocs.name" . }}
+{{- if .Values.schema.job }}
+{{- $ctx := dict "root" . "component" "engine" }}
+{{- $labels := dict "root" . "component" "schema" }}
+# Runs before anything of the new version starts. The old version keeps working meanwhile: schema changes only add.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}-schema
+  labels: {{ include "propdocs.labels" $labels | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 4
+  activeDeadlineSeconds: 1800
+  template:
+    metadata:
+      labels: {{ include "propdocs.labels" $labels | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      {{- include "propdocs.podSecurity" $ctx | nindent 6 }}
+      containers:
+        - name: schema
+          image: {{ include "propdocs.image" $ctx }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [python, -m, propdocs_engine.cli.migrate]
+          {{- include "propdocs.containerSecurity" $ctx | nindent 10 }}
+          env: {{ include "propdocs.env" (merge (dict "databaseKey" "owner-database-url") $ctx) | nindent 12 }}
+          resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 1Gi } }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+{{- end }}
+{{- if .Values.bootstrap.enabled }}
+{{- $ctx := dict "root" . "component" "engine" }}
+{{- $labels := dict "root" . "component" "bootstrap" }}
+{{- $demoFiles := and .Values.bootstrap.demoData .Values.folders.existingClaim }}
+{{- $extra := dict "PDR_DEMO_DATA" (.Values.bootstrap.demoData | toString) "PDR_MASTER_LIST_PATH" "/import/buildings.csv" }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}-bootstrap
+  labels: {{ include "propdocs.labels" $labels | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 6
+  activeDeadlineSeconds: 3600
+  template:
+    metadata:
+      labels: {{ include "propdocs.labels" $labels | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      {{- include "propdocs.podSecurity" $ctx | nindent 6 }}
+      containers:
+        - name: bootstrap
+          image: {{ include "propdocs.image" $ctx }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [python, -m, propdocs_engine.cli.bootstrap]
+          {{- include "propdocs.containerSecurity" $ctx | nindent 10 }}
+          env: {{ include "propdocs.env" (merge (dict "extra" $extra) $ctx) | nindent 12 }}
+          resources: {{ toYaml .Values.engine.resources | nindent 12 }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: work, mountPath: /data }
+            {{- if $demoFiles }}
+            - { name: folders, mountPath: /data/shared_drives }
+            {{- end }}
+            {{- with .Values.bootstrap.masterListConfigMap }}
+            - { name: list, mountPath: /import, readOnly: true }
+            {{- end }}
+      volumes:
+        - { name: tmp, emptyDir: {} }
+        - { name: work, emptyDir: {} }
+        {{- if $demoFiles }}
+        - { name: folders, persistentVolumeClaim: { claimName: {{ .Values.folders.existingClaim }} } } # it writes the demo's documents
+        {{- end }}
+        {{- with .Values.bootstrap.masterListConfigMap }}
+        - { name: list, configMap: { name: {{ . }} } }
+        {{- end }}
+{{- end }}
+{{- if .Values.backup.enabled }}
+{{- $ctx := dict "root" . "component" "engine" }}
+{{- $labels := dict "root" . "component" "backup" }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $name }}-backup
+  labels: {{ include "propdocs.labels" $labels | nindent 4 }}
+spec:
+  schedule: {{ .Values.backup.schedule | quote }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 7200
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 14400
+      template:
+        metadata:
+          labels: {{ include "propdocs.labels" $labels | nindent 12 }}
+        spec:
+          restartPolicy: Never
+          {{- include "propdocs.podSecurity" $ctx | nindent 10 }}
+          initContainers:
+            - name: dump
+              image: {{ .Values.backup.image }}
+              {{- include "propdocs.containerSecurity" $ctx | nindent 14 }}
+              command:
+                - sh
+                - -euc
+                - |
+                  url=$(echo "$OWNER_URL" | sed 's/^postgresql+psycopg:/postgresql:/')
+                  pg_dump -Fc -f /backup/database.dump -d "$url"
+                  pg_restore --list /backup/database.dump > /dev/null
+              env:
+                {{- include "propdocs.secretEnv" (dict "root" . "name" "OWNER_URL" "key" "owner-database-url") | nindent 16 }}
+              volumeMounts: [{ name: backup, mountPath: /backup }, { name: tmp, mountPath: /tmp }]
+          containers:
+            - name: upload
+              image: {{ include "propdocs.image" $ctx }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              {{- include "propdocs.containerSecurity" $ctx | nindent 14 }}
+              command: [python, -m, propdocs_engine.cli.backups, upload, /backup/database.dump, --keep-days, {{ .Values.backup.keepDays | quote }}]
+              env: {{ include "propdocs.env" (merge (dict "extra" (dict "PDR_BACKUP_BUCKET" .Values.backup.bucket)) $ctx) | nindent 16 }}
+              resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
+              volumeMounts: [{ name: backup, mountPath: /backup }, { name: tmp, mountPath: /tmp }]
+          volumes: [{ name: backup, emptyDir: {} }, { name: tmp, emptyDir: {} }]
+{{- end }}

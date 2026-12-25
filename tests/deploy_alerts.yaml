@@ -1,0 +1,53 @@
+# promtool test rules tests/deploy_alerts.yaml
+rule_files: [../deploy/helm/propdocs/files/alerts.yaml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - { series: 'propdocs_published_without_approval{pod="a"}', values: "0 0 0 1 1 1" }
+      - { series: 'propdocs_engine_workers{pod="a"}', values: "1 1 1 1 0x20" }
+      - { series: 'propdocs_database_up{pod="a"}', values: "1x40" }
+      - { series: 'propdocs_source_age_seconds{pod="a", source="Leases"}', values: "90000x40" }
+      - { series: 'propdocs_jobs_total{kind="RUN", status="FAILED"}', values: "0 0 1 2 3x40" }
+    alert_rule_test:
+      - { eval_time: 2m, alertname: PropDocsPublishedWithoutApproval, exp_alerts: [] }
+      - eval_time: 3m
+        alertname: PropDocsPublishedWithoutApproval
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations: { summary: 1 documents are public without a confident match or a person's approval }
+      - { eval_time: 6m, alertname: PropDocsNoWorker, exp_alerts: [] }
+      - eval_time: 10m
+        alertname: PropDocsNoWorker
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations: { summary: "No engine worker is running, so new documents are not filed" }
+      - { eval_time: 10m, alertname: PropDocsDatabaseDown, exp_alerts: [] }
+      - eval_time: 16m
+        alertname: PropDocsSourceNotRead
+        exp_alerts:
+          - exp_labels: { severity: warning, source: Leases }
+            exp_annotations: { summary: Leases was last read 1d 1h 0m 0s ago }
+  - interval: 1m # a slow and failing backend
+    input_series:
+      - { series: 'propdocs_http_requests_total{service="backend", status="200"}', values: "0+90x30" }
+      - { series: 'propdocs_http_requests_total{service="backend", status="500"}', values: "0+10x30" }
+      - { series: 'propdocs_http_request_seconds_bucket{service="backend", route="/api/listings/properties", le="1"}', values: "0+50x30" }
+      - { series: 'propdocs_http_request_seconds_bucket{service="backend", route="/api/listings/properties", le="2"}', values: "0+100x30" }
+      - { series: 'propdocs_http_request_seconds_bucket{service="backend", route="/api/listings/properties", le="+Inf"}', values: "0+100x30" }
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: PropDocsErrors
+        exp_alerts:
+          - exp_labels: { severity: warning, service: backend }
+            exp_annotations: { summary: backend fails 10% of its requests }
+      - eval_time: 20m
+        alertname: PropDocsSlow
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations: { summary: One in twenty website requests takes over 1.9s }
+      - eval_time: 20m # nothing reports: the whole backend is away
+        alertname: PropDocsDatabaseDown
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations: { summary: "The database, or the whole backend, is not answering" }

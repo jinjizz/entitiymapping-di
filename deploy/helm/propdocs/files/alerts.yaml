@@ -1,0 +1,60 @@
+# Used by the chart (monitoring.rules) and by any Prometheus as a rule file. What to do for each: docs/OPERATIONS.md.
+# `max` because every backend pod reports the same figures from the database.
+groups:
+  - name: propdocs
+    rules:
+      - alert: PropDocsPublishedWithoutApproval
+        expr: max(propdocs_published_without_approval) > 0
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $value }} documents are public without a confident match or a person's approval"
+      - alert: PropDocsDatabaseDown
+        expr: min(propdocs_database_up) == 0 or absent(propdocs_database_up)
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: The database, or the whole backend, is not answering
+      - alert: PropDocsNoWorker
+        expr: max(propdocs_engine_workers) == 0
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: No engine worker is running, so new documents are not filed
+      - alert: PropDocsQueueStuck
+        expr: max(propdocs_oldest_queued_seconds) > 1800
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: The first job in line has waited {{ $value | humanizeDuration }}
+      - alert: PropDocsJobsFailing
+        expr: sum by (kind) (increase(propdocs_jobs_total{status="FAILED"}[1h])) > 1
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.kind }} jobs failed {{ $value | humanize }} times in an hour"
+      - alert: PropDocsErrors
+        expr: |
+          sum by (service) (rate(propdocs_http_requests_total{status=~"5.."}[5m]))
+            / sum by (service) (rate(propdocs_http_requests_total[5m])) > 0.02
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.service }} fails {{ $value | humanizePercentage }} of its requests"
+      - alert: PropDocsSlow
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(propdocs_http_request_seconds_bucket{service="backend", route=~"/api/listings.*"}[10m]))) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: One in twenty website requests takes over {{ $value | humanizeDuration }}
+      - alert: PropDocsSourceNotRead
+        expr: max by (source) (propdocs_source_age_seconds) > 86400
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.source }} was last read {{ $value | humanizeDuration }} ago"
+      - alert: PropDocsCacheDown
+        expr: min(propdocs_cache_up) == 0
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: The shared cache is not answering; the website is slower and request limits count per server

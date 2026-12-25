@@ -1,0 +1,18 @@
+# What differs on a laptop: images built here, small dependencies in the cluster, the demo data.
+image: { registry: "", pullPolicy: IfNotPresent }
+existingSecret: propdocs
+hosts: { website: www.propdocs.localhost, console: console.propdocs.localhost, api: api.propdocs.localhost }
+config:
+  PDR_ORGANISATION: Kind Estates
+  PDR_S3_ENDPOINT: minio:9000
+  PDR_S3_REGION: us-east-1
+  PDR_S3_SECURE: "false"
+  PDR_OPENSEARCH_URL: http://opensearch:9200
+folders: { existingClaim: folders }
+bootstrap: { enabled: true, demoData: true }
+search: { config: { PDR_OPENSEARCH_REPLICAS: "0" } }
+engine: { resources: { requests: { cpu: 200m } } }
+backend: { autoscaling: { max: 4 } }
+ingress: { className: traefik, tls: { secretName: propdocs-tls } }
+networkPolicy:
+  ingressFrom: [{ podSelector: { matchLabels: { app: traefik } } }]

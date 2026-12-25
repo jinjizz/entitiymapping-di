@@ -10,14 +10,17 @@ the application is still serving (widen before you write, stop reading before yo
 
 import json
 import logging
+import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection, Engine, text
+from sqlalchemy.exc import DBAPIError
 
 LOG = logging.getLogger(__name__)
 # Every service calls init_db at start-up; this key makes them take turns.
 ADVISORY_LOCK_KEY = 7_233_045
+WAIT_SECONDS = 180.0
 
 
 def _widen_master_list(conn: Connection) -> None:
@@ -68,11 +71,26 @@ def _move_schedule_to_environment(conn: Connection) -> None:
                  {"value": json.dumps(moved), "now": datetime.now(UTC)})
 
 
+def _room_for_whole_addresses(conn: Connection) -> None:
+    """Who did something is an email address, up to 200 characters. The columns held 80 or 120, so a decision by a
+    person with a long address failed. The rest of this version is new tables and nullable columns, which are added by
+    themselves; this number is also what services that do not manage the schema wait for."""
+    if conn.dialect.name != "postgresql":
+        return  # SQLite does not enforce lengths
+    for table, column in (("AUDIT_LOG", "actor"), ("PLATFORM_EVENTS", "actor"), ("SITE_REVISIONS", "actor"),
+                          ("SPOT_CHECKS", "checked_by"), ("MATCH_MODELS", "trained_by"), ("JOBS", "started_by"),
+                          ("IDENTITY_PROVIDERS", "updated_by"), ("APP_SETTINGS", "updated_by"),
+                          ("CONNECTIONS", "created_by"), ("SITE_CONTENT", "updated_by"), ("API_TOKENS", "created_by"),
+                          ("ENQUIRIES", "handled_by")):
+        conn.execute(text(f'ALTER TABLE "{table}" ALTER COLUMN "{column}" TYPE VARCHAR(200)'))
+
+
 MIGRATIONS: tuple[tuple[int, str, Callable[[Connection], None]], ...] = (
     (1, "widen master list columns", _widen_master_list),
     (2, "allow several properties per document", _allow_several_properties_per_document),
     (3, "group jobs into runs", _group_jobs_into_runs),
     (4, "move the schedule to the configuration", _move_schedule_to_environment),
+    (5, "sessions, second factor, provisioning, idempotency", _room_for_whole_addresses),
 )
 
 
@@ -80,6 +98,24 @@ def take_turn(conn: Connection) -> None:
     """Wait for any other service that is upgrading the schema right now."""
     if conn.dialect.name == "postgresql":
         conn.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": ADVISORY_LOCK_KEY})
+
+
+def wait_until_current(engine: Engine, seconds: float = WAIT_SECONDS) -> None:
+    """Block until the deploy job has brought the schema to this version of the code. Raises when it does not."""
+    newest, deadline = MIGRATIONS[-1][0], time.monotonic() + seconds
+    while True:
+        try:
+            with engine.connect() as conn:
+                found = conn.execute(text('SELECT max(version) FROM "SCHEMA_MIGRATIONS"')).scalar() or 0
+        except DBAPIError:  # the database is starting, or the first deploy has not created the table yet
+            found = 0
+        if found >= newest:
+            return
+        if time.monotonic() > deadline:
+            raise RuntimeError(f"the database schema is at step {found}, this version needs {newest}: run the "
+                               "schema job (python -m propdocs_engine.cli.migrate) with the owner's login")
+        LOG.info("waiting for the schema: at step %s, need %s", found, newest)
+        time.sleep(2)
 
 
 def run(conn: Connection, fresh: bool) -> list[str]:

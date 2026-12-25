@@ -12,6 +12,7 @@ from collections.abc import Iterable
 import httpx
 
 from propdocs_core.config import SETTINGS
+from propdocs_core.observability import outgoing_headers
 from propdocs_core.search.contract import ListingQuery, SearchHits
 
 LOG = logging.getLogger(__name__)
@@ -38,7 +39,7 @@ def search_listings(query: ListingQuery) -> SearchHits:
     if not is_configured():
         raise SearchUnavailableError("search service not configured")
     try:
-        response = httpx.post(_url("/v1/listings/search"), json=query.to_payload(),
+        response = httpx.post(_url("/v1/listings/search"), json=query.to_payload(), headers=outgoing_headers(),
                               timeout=SETTINGS.SEARCH_TIMEOUT_SECONDS)
         response.raise_for_status()
     except httpx.HTTPError as exc:
@@ -58,7 +59,8 @@ def request_reindex(property_ids: Iterable[int] | None = None) -> bool:
     ids = None if property_ids is None else sorted(set(property_ids))
     path, body = ("/v1/index/rebuild", {}) if ids is None else ("/v1/index/properties", {"property_ids": ids})
     try:
-        httpx.post(_url(path), json=body, timeout=max(SETTINGS.SEARCH_TIMEOUT_SECONDS, 30.0)).raise_for_status()
+        httpx.post(_url(path), json=body, headers=outgoing_headers(),
+                   timeout=max(SETTINGS.SEARCH_TIMEOUT_SECONDS, 30.0)).raise_for_status()
         return True
     except httpx.HTTPError as exc:
         LOG.warning("search reindex request failed: %s", exc)

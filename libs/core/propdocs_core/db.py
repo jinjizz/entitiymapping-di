@@ -1,5 +1,6 @@
 """Database engine, session helpers and schema bootstrap."""
 
+import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -8,6 +9,8 @@ from sqlalchemy import Engine, create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from propdocs_core.config import SETTINGS
+
+DB_ROLE = "db_role"  # Session.info key: the role this session's transactions run as
 
 
 class Base(DeclarativeBase):
@@ -18,8 +21,7 @@ def _make_engine(url: str) -> Engine:
     is_sqlite = url.startswith("sqlite")
     if is_sqlite:
         Path(url.removeprefix("sqlite:///")).parent.mkdir(parents=True, exist_ok=True)
-    engine = create_engine(url, connect_args={"check_same_thread": False} if is_sqlite else {})
-    if is_sqlite:
+        engine = create_engine(url, connect_args={"check_same_thread": False})
 
         @event.listens_for(engine, "connect")
         def _set_pragmas(dbapi_conn, _record) -> None:  # noqa: ANN001
@@ -28,16 +30,44 @@ def _make_engine(url: str) -> Engine:
             cursor.execute("PRAGMA foreign_keys=ON")
             cursor.close()
 
-    return engine
+        return engine
+    connect_args: dict[str, object] = {"application_name": f"propdocs-{os.environ.get('PDR_SERVICE', 'app')}",
+                                       "connect_timeout": 10}
+    if SETTINGS.DB_STATEMENT_TIMEOUT_MS:
+        connect_args["options"] = f"-c statement_timeout={SETTINGS.DB_STATEMENT_TIMEOUT_MS}"
+    if not SETTINGS.DB_PREPARED_STATEMENTS:
+        connect_args["prepare_threshold"] = None
+    # pre_ping: after a database failover the first request gets a fresh connection, not an error.
+    return create_engine(url, connect_args=connect_args, pool_pre_ping=True, pool_size=SETTINGS.DB_POOL_SIZE,
+                         max_overflow=SETTINGS.DB_MAX_OVERFLOW, pool_timeout=SETTINGS.DB_POOL_TIMEOUT_SECONDS,
+                         pool_recycle=SETTINGS.DB_POOL_RECYCLE_SECONDS)
 
 
 ENGINE = _make_engine(SETTINGS.DATABASE_URL)
 SESSION_FACTORY = sessionmaker(bind=ENGINE, expire_on_commit=False)
 
 
+@event.listens_for(Session, "after_begin")
+def _run_as_role(session: Session, _transaction, connection) -> None:  # noqa: ANN001
+    """LOCAL: the role ends with the transaction, so a pooled connection never carries it to somebody else."""
+    role = session.info.get(DB_ROLE)
+    if role:
+        connection.exec_driver_sql(f'SET LOCAL ROLE "{role}"')
+
+
 def get_session() -> Iterator[Session]:
     """FastAPI dependency: one session per request."""
     with SESSION_FACTORY() as session:
+        yield session
+
+
+def get_public_session() -> Iterator[Session]:
+    """FastAPI dependency for the public website: the database itself hides what is not published."""
+    from propdocs_core import security
+
+    with SESSION_FACTORY() as session:
+        if security.public_role_ready():
+            session.info[DB_ROLE] = SETTINGS.DB_PUBLIC_ROLE
         yield session
 
 
@@ -54,10 +84,15 @@ def session_scope() -> Iterator[Session]:
 
 
 def init_db(drop: bool = False) -> None:
-    """Create or upgrade the schema. Safe to call from every service at the same time: they take turns."""
-    import propdocs_core.models  # noqa: F401  (registers tables)
-    from propdocs_core import migrations
+    """Create or upgrade the schema. Safe to call from every service at the same time: they take turns.
 
+    With MANAGE_SCHEMA off, a deploy job does this with the owner's login and services only wait until it has."""
+    import propdocs_core.models  # noqa: F401  (registers tables)
+    from propdocs_core import migrations, security
+
+    if not SETTINGS.MANAGE_SCHEMA:
+        migrations.wait_until_current(ENGINE)
+        return
     with ENGINE.begin() as conn:
         migrations.take_turn(conn)
         if drop:
@@ -66,6 +101,7 @@ def init_db(drop: bool = False) -> None:
         Base.metadata.create_all(conn)
         migrations.run(conn, fresh)
     add_missing_columns()
+    security.apply(ENGINE)
     retire_old_roles()
 
 

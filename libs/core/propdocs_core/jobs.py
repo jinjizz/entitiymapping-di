@@ -4,7 +4,10 @@ The queue is the JOBS table. Producers only ever insert QUEUED rows, so the API 
 engine code, and any number of engine workers can consume the same queue.
 """
 
-from sqlalchemy import select
+from collections.abc import Callable
+
+from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from propdocs_core.constants import JobKind, JobStatus, Pipeline, RunTrigger
@@ -12,6 +15,7 @@ from propdocs_core.db import session_scope
 from propdocs_core.models import Job, Run
 
 ACTIVE = (JobStatus.QUEUED, JobStatus.RUNNING)
+START_LOCK_KEY = 7_233_047
 
 
 def pipeline_of(kind: JobKind) -> Pipeline:
@@ -21,13 +25,38 @@ def pipeline_of(kind: JobKind) -> Pipeline:
 
 def open_run(session: Session, pipeline: Pipeline, trigger: RunTrigger, key: str | None = None,
              started_by: str | None = None) -> Run:
-    """The run with this key, or a new one. Every step of an Airflow run passes the same key."""
-    run = session.scalar(select(Run).where(Run.key == key)) if key else None
-    if run is None:
-        run = Run(pipeline=pipeline, key=key, trigger=trigger, started_by=started_by or None)
-        session.add(run)
-        session.flush()
+    """The run with this key, or a new one. Every step of an Airflow run passes the same key.
+
+    The row stays locked until the caller commits, so two requests for the same step are answered one by one."""
+    same = select(Run).where(Run.key == key).with_for_update()
+    run = session.scalar(same) if key else None
+    if run is not None:
+        return run
+    run = Run(pipeline=pipeline, key=key, trigger=trigger, started_by=started_by or None)
+    try:
+        with session.begin_nested():
+            session.add(run)
+    except IntegrityError:  # another request made it between our look and our insert
+        return session.scalars(same).one()
     return run
+
+
+def start_if_idle(kind: JobKind, pipeline: Pipeline, trigger: RunTrigger, started_by: str | None = None,
+                  still_wanted: Callable[[Session], bool] = lambda _: True) -> int | None:
+    """Queue a whole run unless one of this pipeline is going. Returns its job id, or None.
+
+    Whoever asks at the same moment (ten workers, two people) waits for the first to be done looking and starting."""
+    with session_scope() as session:
+        if session.get_bind().dialect.name == "postgresql":
+            session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": START_LOCK_KEY})
+        going = session.scalar(select(Job.id).join(Run, Run.id == Job.run_id).where(
+            Run.pipeline == pipeline, Job.status.in_(ACTIVE)).limit(1))
+        if going is not None or not still_wanted(session):
+            return None
+        job = Job(kind=kind, status=JobStatus.QUEUED, run_id=open_run(session, pipeline, trigger, None, started_by).id)
+        session.add(job)
+        session.flush()
+        return job.id
 
 
 def enqueue_job(kind: JobKind, trigger: RunTrigger = RunTrigger.PERSON, started_by: str | None = None,

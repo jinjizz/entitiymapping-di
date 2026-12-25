@@ -63,6 +63,8 @@ TUNABLES: tuple[Tunable, ...] = (
             "float", 0.5, 30, 0.5, "seconds"),
     Tunable("SESSION_HOURS", "Sign-in", "Stay signed in for",
             "After this long people sign in again. Applies to new sign-ins.", "int", 1, 168, 1, "hours"),
+    Tunable("SESSION_IDLE_MINUTES", "Sign-in", "Sign out when idle for",
+            "Nobody used the console in this browser for this long.", "int", 5, 1440, 5, "minutes_idle"),
 )
 TUNABLE_BY_KEY = {t.key: t for t in TUNABLES}
 

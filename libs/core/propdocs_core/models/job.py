@@ -21,7 +21,7 @@ class Run(Base):
     # The scheduler's own name for the run ("<dag>/<run id>"), so a later step or a retry finds this row.
     key: Mapped[str | None] = mapped_column(String(300), unique=True, nullable=True)
     trigger: Mapped[str] = mapped_column(String(12))
-    started_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    started_by: Mapped[str | None] = mapped_column(String(200), nullable=True)
     quiet: Mapped[bool | None] = mapped_column(nullable=True)  # it finished and found nothing to do
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -46,6 +46,7 @@ class Job(Base):
     worker_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     attempts: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    handed_back: Mapped[int | None] = mapped_column(Integer, nullable=True)  # attempts ended by a planned stop
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 

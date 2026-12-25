@@ -20,6 +20,19 @@ class Settings(BaseSettings):
 
     # Storage
     DATABASE_URL: str = f"sqlite:///{(VAR_DIR / 'propdocs.db').as_posix()}"
+    # Connections per process. Replicas x processes x (size + overflow) must stay below Postgres' max_connections,
+    # or put PgBouncer in between (then DB_PREPARED_STATEMENTS=false and DB_STATEMENT_TIMEOUT_MS=0; set it on the role).
+    DB_POOL_SIZE: int = 10
+    DB_MAX_OVERFLOW: int = 10
+    DB_POOL_TIMEOUT_SECONDS: float = 10.0
+    DB_POOL_RECYCLE_SECONDS: int = 1800  # shorter than the idle timeout of cloud load balancers
+    DB_STATEMENT_TIMEOUT_MS: int = 0  # 0 = none. The API sets one; the engine's set-based steps may run long
+    DB_PREPARED_STATEMENTS: bool = True
+    # Database roles the schema step creates (see security.py). Public requests run as the first, which row-level
+    # security limits to what is published. The second is for services that connect without owning the tables.
+    DB_PUBLIC_ROLE: str = "propdocs_public"
+    DB_APP_ROLE: str = "propdocs_app"
+    MANAGE_SCHEMA: bool = True  # false: a deploy job upgrades the schema and services only wait for it
     SHARED_DRIVES_ROOT: Path = VAR_DIR / "shared_drives"
     GROUND_TRUTH_PATH: Path = VAR_DIR / "hidden" / "ground_truth.csv"
     DEMO_STATE_PATH: Path = VAR_DIR / "demo_state.json"
@@ -73,10 +86,15 @@ class Settings(BaseSettings):
     # Platform security. SECRET_KEY encrypts stored credentials (SSO, connectors) and signs sessions:
     # set a long random value in every real deployment (python -c "import secrets;print(secrets.token_urlsafe(48))").
     SECRET_KEY: str = "dev-only-change-me-dev-only-change-me-dev-only"
+    SECRET_KEY_PREVIOUS: str = ""  # while changing SECRET_KEY: the old one, until cli.rotate_secrets has run
     ADMIN_PUBLIC_URL: str = "http://localhost:8081"  # SSO redirect URIs are built from this
     WEBSITE_PUBLIC_URL: str = "http://localhost:8080"
     API_PUBLIC_URL: str = "http://localhost:8000"
     SESSION_HOURS: int = 10
+    SESSION_IDLE_MINUTES: int = 120
+    SECOND_FACTOR: str = "OFF"  # OFF | ADMINS | EVERYONE (constants.SecondFactorPolicy); new installations: ADMINS
+    TRUSTED_PROXY_HOPS: int = 1  # proxies in front of the backend that append to X-Forwarded-For (our nginx is one)
+    MCP_ALLOWED_HOSTS: list[str] = []  # extra Host values for the platform MCP; API_PUBLIC_URL is always allowed
     SESSION_COOKIE_SECURE: bool = False  # True behind HTTPS
     # One-click sign-in as a demo user of each role, for local demos only. Anyone who can reach the console gets
     # in, so it must stay off wherever real data or a public network is involved.
@@ -110,6 +128,19 @@ class Settings(BaseSettings):
     DATAHUB_GMS_URL: str = ""
     DATAHUB_TOKEN: str = ""
     CATALOG_FILE: str = ""
+
+    # Shared cache and rate limits (Valkey or Redis). Empty = none: every read goes to the database and rate limits
+    # count per process. Losing it costs speed, never correctness.
+    CACHE_URL: str = ""
+    CACHE_TTL_SECONDS: int = 60
+    PUBLIC_REQUESTS_PER_MINUTE: int = 600  # per visitor address on the public API; 0 = no limit
+
+    # Housekeeping: how long operational records are kept. 0 = for ever. The audit log is never touched.
+    KEEP_CONNECTOR_CALLS_DAYS: int = 90
+    KEEP_RUNS_DAYS: int = 365
+    KEEP_CLOSED_ENQUIRIES_DAYS: int = 0  # personal data: set it to what your privacy notice promises
+
+    METRICS_PORT: int = 0  # the engine's own /metrics and health port; 0 = off
 
     # Search service. Empty URL = no search service; the API answers listing searches from SQL.
     SEARCH_SERVICE_URL: str = ""

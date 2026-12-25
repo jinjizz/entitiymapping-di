@@ -64,6 +64,23 @@ class SourceKind(StrEnum):
 class IdentityProviderId(StrEnum):
     ENTRA = "ENTRA"
     GOOGLE = "GOOGLE"
+    OIDC = "OIDC"  # any other OpenID Connect directory: Okta, Auth0, Ping, Keycloak
+    SAML = "SAML"  # any SAML 2.0 directory
+
+
+class SecondFactorPolicy(StrEnum):
+    """Who must prove a second factor, in the directory or with a code here."""
+
+    OFF = "OFF"
+    ADMINS = "ADMINS"
+    EVERYONE = "EVERYONE"
+
+
+class TokenScope(StrEnum):
+    """What a machine's token opens. One token never opens both."""
+
+    MCP = "MCP"
+    SCIM = "SCIM"
 
 
 class PlatformAction(StrEnum):
@@ -86,6 +103,9 @@ class PlatformAction(StrEnum):
     MODEL_TRAINING_STARTED = "MODEL_TRAINING_STARTED"
     MATCHER_CHANGED = "MATCHER_CHANGED"
     SIGN_OUT = "SIGN_OUT"
+    SESSIONS_ENDED = "SESSIONS_ENDED"
+    SECOND_FACTOR = "SECOND_FACTOR"
+    USER_PROVISIONED = "USER_PROVISIONED"
     ENQUIRY_UPDATED = "ENQUIRY_UPDATED"
     PROPERTY_ADDED = "PROPERTY_ADDED"
     PROPERTY_CHANGED = "PROPERTY_CHANGED"

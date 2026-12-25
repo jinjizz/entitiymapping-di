@@ -49,7 +49,7 @@ class AuditLog(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     document_id: Mapped[int] = mapped_column(ForeignKey("DOCUMENTS.id", ondelete="CASCADE"), index=True)
     action: Mapped[str] = mapped_column(String(24), index=True)
-    actor: Mapped[str] = mapped_column(String(80))
+    actor: Mapped[str] = mapped_column(String(200))
     method: Mapped[str] = mapped_column(String(8))
     from_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
     to_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
@@ -77,7 +77,7 @@ class SpotCheck(Base):
     model_version: Mapped[str] = mapped_column(String(40))
     score: Mapped[float] = mapped_column(Float)
     was_right: Mapped[bool | None] = mapped_column(Boolean, nullable=True, index=True)  # null until checked
-    checked_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    checked_by: Mapped[str | None] = mapped_column(String(200), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 

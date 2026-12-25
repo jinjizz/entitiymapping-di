@@ -63,7 +63,7 @@ GROUPS: tuple[Group, ...] = (
             ("300", "Every 5 minutes"), ("900", "Every 15 minutes"), ("1800", "Every 30 minutes"),
             ("3600", "Every hour"), ("21600", "Every 6 hours"), ("86400", "Every night"),
             ("0", "Only when someone presses Run now"))),
-        Variable("LEARNING_SCHEDULE", "Learn from decisions", "Needs Airflow.", "choice", (
+        Variable("LEARNING_SCHEDULE", "Learn from decisions", "", "choice", (
             ("daily", "Every night"), ("weekly", "Every week"), ("monthly", "Every month"),
             ("off", "Only when someone presses Learn now"))),
         Variable("SCHEDULER", "Who keeps the time", "Without Airflow the engine does it by itself.", "choice", (
@@ -104,6 +104,12 @@ GROUPS: tuple[Group, ...] = (
         Variable("DATAHUB_GMS_URL", "DataHub address", "", "url", optional=True, placeholder="http://datahub-gms:8080"),
         Variable("DATAHUB_TOKEN", "Access token", "", "secret", optional=True),
     ), testable=True),
+    Group("security", "Second step at sign-in", "A code from an authenticator app, asked for when the company "
+          "directory did not check one itself.", (
+              Variable("SECOND_FACTOR", "Who needs it", "People set it up at their next sign-in. For a lost "
+                       "phone: recovery codes, or an administrator resets it under Sign-in, People.", "choice", (
+                           ("OFF", "Nobody"), ("ADMINS", "Administrators"), ("EVERYONE", "Everyone"))),
+          )),
     Group("demo", "Demo sign-in", "One-click accounts without a password. For trying PropDocs out, never for real "
           "documents.", (
               Variable("DEMO_LOGIN", "Offer demo accounts", "Company sign-in must work before you switch this off.",

@@ -1,0 +1,35 @@
+# HTTPS for a single server: certificates are fetched and renewed by itself, and only this service faces the network.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d
+#
+# Set the three PDR_*_PUBLIC_URL addresses in .env first (python scripts/new_env.py asks for them) and point their
+# names at this server, with ports 80 and 443 open. For names only your own network knows, set
+# PROPDOCS_TLS=internal: Caddy then signs with its own authority (docs/OPERATIONS.md).
+
+services:
+  edge:
+    image: caddy:2-alpine
+    environment:
+      CONSOLE: ${PDR_ADMIN_PUBLIC_URL:?set it to https://…}
+      WEBSITE: ${PDR_WEBSITE_PUBLIC_URL:?set it to https://…}
+      API: ${PDR_API_PUBLIC_URL:?set it to https://…}
+      TLS_WITH: ${PROPDOCS_TLS:-}
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile"]
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    depends_on:
+      website: { condition: service_started }
+      admin: { condition: service_started }
+    restart: unless-stopped
+
+  backend:
+    environment:
+      PDR_TRUSTED_PROXY_HOPS: "2" # the edge, then nginx
+
+volumes:
+  certificates:

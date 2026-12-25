@@ -10,6 +10,9 @@
 #   minio     http://localhost:9001        object store console (document bytes, keyed by sha256)
 #   airflow   http://localhost:8090        orchestrator: pipeline, learning, run history (set up from the console)
 #
+# On a server with its own names and HTTPS: docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d
+# On Kubernetes: deploy/helm/propdocs. See docs/OPERATIONS.md for both.
+#
 # Services talk over the internal network by name; only the ports above are published, on 127.0.0.1.
 # Reset the demo data: docker compose run --rm -e PDR_FORCE_RESEED=1 bootstrap
 # Scale the engine:    docker compose up -d --scale engine=3   (jobs are claimed with SKIP LOCKED)
@@ -32,6 +35,13 @@ x-python-env: &python-env
   PDR_ORGANISATION: ${PDR_ORGANISATION:-Northgate Industrial}
   PDR_WEBSITE_PUBLIC_URL: ${PDR_WEBSITE_PUBLIC_URL:-http://localhost:8080}
   PDR_ADMIN_PUBLIC_URL: ${PDR_ADMIN_PUBLIC_URL:-http://localhost:8081}
+  PDR_API_PUBLIC_URL: ${PDR_API_PUBLIC_URL:-http://localhost:8000}
+  # Who needs a code from an authenticator app when the directory did not check one: OFF, ADMINS or EVERYONE.
+  PDR_SECOND_FACTOR: ${PDR_SECOND_FACTOR:-OFF}
+  # Proxies in front of the backend that say who the visitor is: our nginx, plus the TLS edge when there is one.
+  PDR_TRUSTED_PROXY_HOPS: ${PDR_TRUSTED_PROXY_HOPS:-1}
+  # Answers for the website and request counts, shared by every backend. Losing it costs speed, nothing else.
+  PDR_CACHE_URL: redis://cache:6379/0
   # One-click sign-in as each demo role on the console's sign-in page. Local demos only: set it to false
   # (or leave it out) anywhere real data or a shared network is involved.
   PDR_DEMO_LOGIN: ${PDR_DEMO_LOGIN:-true}
@@ -61,13 +71,25 @@ x-engine-env: &engine-env
   PDR_DEMO_DATA: ${PDR_DEMO_DATA:-true}
   PDR_MASTER_LIST_PATH: ${PDR_MASTER_LIST_PATH:-/import/buildings.csv}
 
+# Our own services need no privileges and write nothing but /tmp and their volume.
+x-hardened: &hardened
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  tmpfs: [/tmp]
+
+x-nginx: &nginx
+  <<: *hardened
+  tmpfs: [/tmp, "/etc/nginx/conf.d:uid=101,gid=101"]
+
 x-engine: &engine
+  <<: *hardened
   build:
     context: .
     dockerfile: services/engine/Dockerfile
     args:
       OCR_PACKAGES: ${OCR_PACKAGES:-tesseract-ocr}
-  image: propdocs-engine:1.0.0
+  image: propdocs-engine:2.0.0
   environment: *engine-env
   volumes:
     - corpus:/data
@@ -85,6 +107,17 @@ services:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U propdocs -d propdocs"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  cache:
+    image: valkey/valkey:8-alpine
+    # Nothing here is worth keeping: no disk, and the least used entries go first when it is full.
+    command: ["valkey-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -127,13 +160,16 @@ services:
 
   # ---- search service: owns the OpenSearch index ------------------------------------------------
   search:
+    <<: *hardened
     build:
       context: .
       dockerfile: services/search/Dockerfile
-    image: propdocs-search:1.0.0
+    image: propdocs-search:2.0.0
     environment:
       PDR_DATABASE_URL: postgresql+psycopg://propdocs:${PDR_POSTGRES_PASSWORD:-propdocs}@postgres:5432/propdocs
       PDR_OPENSEARCH_URL: http://opensearch:9200
+      PDR_ENVIRONMENT: ${PDR_ENVIRONMENT:-demo}
+      PDR_SERVICE_TOKEN: ${PDR_SERVICE_TOKEN:-dev-only-orchestrator-token-change-me}
     ports:
       - "127.0.0.1:8100:8100"
     depends_on:
@@ -143,12 +179,15 @@ services:
 
   # ---- connectors: repositories as MCP tools (the only service with source access) -----------------
   connectors:
+    <<: *hardened
     build:
       context: .
       dockerfile: services/connectors/Dockerfile
-    image: propdocs-connectors:1.0.0
+    image: propdocs-connectors:2.0.0
     environment:
       PDR_CONNECTOR_ROOT: /data/shared_drives
+      PDR_ENVIRONMENT: ${PDR_ENVIRONMENT:-demo}
+      PDR_SERVICE_TOKEN: ${PDR_SERVICE_TOKEN:-dev-only-orchestrator-token-change-me}
       # Reads console connections (CONNECTIONS) and writes the call log; the only service that decrypts
       # repository credentials.
       PDR_DATABASE_URL: postgresql+psycopg://propdocs:${PDR_POSTGRES_PASSWORD:-propdocs}@postgres:5432/propdocs
@@ -167,7 +206,7 @@ services:
   # "Any MCP server". Credentials come from .env (see each provider's README) and never reach the database.
   sharepoint-mcp:
     profiles: ["cloud"]
-    image: propdocs-connectors:1.0.0
+    image: propdocs-connectors:2.0.0
     command: ["python", "-m", "propdocs_connectors.providers.sharepoint"]
     env_file: [{path: .env, required: false}]
     environment:
@@ -179,7 +218,7 @@ services:
 
   gdrive-mcp:
     profiles: ["cloud"]
-    image: propdocs-connectors:1.0.0
+    image: propdocs-connectors:2.0.0
     command: ["python", "-m", "propdocs_connectors.providers.google_drive"]
     env_file: [{path: .env, required: false}]
     environment:
@@ -202,44 +241,51 @@ services:
   # ---- entity-resolution engine: claims jobs from the queue ------------------------------------
   engine:
     <<: *engine
+    # A run in progress is handed to another worker, or picked up again after the restart; this is how long that may take.
+    stop_grace_period: 60s
     depends_on:
       bootstrap: { condition: service_completed_successfully }
     restart: unless-stopped
 
   # ---- backend API ------------------------------------------------------------------------------
   backend:
+    <<: *hardened
     build:
       context: .
       dockerfile: services/backend/Dockerfile
-    image: propdocs-backend:1.0.0
+    image: propdocs-backend:2.0.0
     environment: *python-env
     volumes:
       - corpus:/data:ro
     ports:
       - "127.0.0.1:8000:8000"
+    stop_grace_period: 30s
     depends_on:
+      cache: { condition: service_healthy }
       bootstrap: { condition: service_completed_successfully }
     restart: unless-stopped
 
   # ---- frontends ---------------------------------------------------------------------------------
   website:
+    <<: *nginx
     build:
       context: .
       dockerfile: services/website/Dockerfile
-    image: propdocs-website:1.0.0
+    image: propdocs-website:2.0.0
     ports:
-      - "127.0.0.1:8080:80"
+      - "127.0.0.1:8080:8080"
     depends_on:
       backend: { condition: service_healthy }
     restart: unless-stopped
 
   admin:
+    <<: *nginx
     build:
       context: .
       dockerfile: services/admin/Dockerfile
-    image: propdocs-admin:1.0.0
+    image: propdocs-admin:2.0.0
     ports:
-      - "127.0.0.1:8081:80"
+      - "127.0.0.1:8081:8080"
     depends_on:
       backend: { condition: service_healthy }
     restart: unless-stopped
@@ -262,7 +308,7 @@ services:
     build:
       context: .
       dockerfile: services/orchestrator/Dockerfile
-    image: propdocs-orchestrator:1.0.0
+    image: propdocs-orchestrator:2.0.0
     # Single-node Airflow (scheduler, DAG processor, triggerer and UI in one container). For larger estates run
     # the same image as separate components, e.g. with the official Helm chart and the Celery or K8s executor.
     environment:

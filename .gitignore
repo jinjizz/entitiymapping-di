@@ -25,3 +25,6 @@ dist/
 Thumbs.db
 .vscode/
 .idea/
+
+# scripts/backup.sh
+backups/

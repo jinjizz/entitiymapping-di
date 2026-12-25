@@ -1,0 +1,32 @@
+# The TLS edge for a single server. Caddy redirects http to https, renews certificates, and replaces any
+# X-Forwarded-For a visitor made up. The addresses come from .env (docker-compose.tls.yml).
+
+(common) {
+	tls {$TLS_WITH}
+	encode zstd gzip
+	header -Server
+}
+
+{$WEBSITE} {
+	import common
+	reverse_proxy website:8080
+}
+
+{$CONSOLE} {
+	import common
+	reverse_proxy admin:8080
+}
+
+# Machines only: AI tools and the company directory, each with their own kind of token. The rest of the API is reached
+# through the console's own address.
+{$API} {
+	import common
+	@machines path /platform/mcp /platform/mcp/* /scim/v2 /scim/v2/*
+	handle @machines {
+		# Streamed answers must not wait in a buffer.
+		reverse_proxy backend:8000 {
+			flush_interval -1
+		}
+	}
+	respond 404
+}

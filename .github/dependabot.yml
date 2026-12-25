@@ -13,6 +13,11 @@ updates:
   - package-ecosystem: docker-compose
     directory: /
     schedule: { interval: weekly }
+    # A new major version of a data store does not simply open the old one's files. Those are planned, with a backup.
+    ignore:
+      - { dependency-name: "postgres", update-types: ["version-update:semver-major"] }
+      - { dependency-name: "opensearchproject/opensearch", update-types: ["version-update:semver-major"] }
+      - { dependency-name: "valkey/valkey", update-types: ["version-update:semver-major"] }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }

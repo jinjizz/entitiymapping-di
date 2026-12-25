@@ -40,10 +40,12 @@ Bold rows are new in 2.0.0. The full before-and-after: [ENTERPRISE_READINESS.md]
 | Microsoft, Google, Okta, SCIM | no directory here; tested against one made for the tests | Settings → Sign-in, one afternoon each |
 | Storage on AWS S3 | tested on MinIO | Settings → Configuration → Document storage |
 | Cloud load balancer, KEDA, vertical autoscaler | not available where this was built | a staging cluster |
-| The new GitHub workflows (security, release) and the restore step in the Docker check | they run on `main`; this work is on a branch | item 1 below |
+| The release workflow | it runs on a version tag, and there is none yet | item 1 below |
 
 ### Stopped, on purpose
 
+- **New major versions of Postgres, OpenSearch and Valkey.** Postgres 19 does not open the files of 16: dump, start the new
+  version empty, restore. Dependabot no longer proposes them; close the ones it opened on the first day.
 - **The database-only website is slow at volume** (about 1 second at 200,000 documents when both search and cache are away). It
   answers, so it was left there. The next step would be a trigram index on the address columns.
 - **`EXISTS` and column rights:** the website's database role may read only some columns. A query that selects `*` for it fails
@@ -149,8 +151,8 @@ works.
 
 **Now**
 
-1. **Merge the branch and watch the first checks on `main`.** The security scan, the chart check and the restore step run there
-   for the first time. Then tag `v2.0.0`, which publishes the images the chart points to.
+1. **Read the CodeQL findings** (GitHub → Security → Code scanning): the check is green even when it has some. Then tag `v2.0.0`,
+   which publishes the images the chart points to. Everything else on `main` was green on December 25, 2026, the restore test included.
 2. **Run it on 200 real documents** and compare the spot checks with the benchmark. Nothing else tells you as much.
 3. **Connect the real directory** and set the second factor to at least *administrators*.
 

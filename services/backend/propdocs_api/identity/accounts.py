@@ -5,13 +5,12 @@ from datetime import UTC, datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from propdocs_api.identity.setup_link import PROVIDER as SETUP
 from propdocs_api.identity.store import record
-from propdocs_core.constants import PlatformAction, Role
+from propdocs_core.constants import DEMO_PROVIDER as DEMO
+from propdocs_core.constants import SETUP_PROVIDER, PlatformAction, Role
 from propdocs_core.models import User
 
-DEMO = "DEMO"
-NOT_REAL_PEOPLE = (SETUP, DEMO)
+NOT_REAL_PEOPLE = (SETUP_PROVIDER, DEMO)
 
 
 class RefusedError(ValueError):

@@ -18,10 +18,9 @@ from cryptography.hazmat.primitives.twofactor import InvalidToken
 from cryptography.hazmat.primitives.twofactor.totp import TOTP
 from sqlalchemy.orm import Session
 
-from propdocs_api.identity.setup_link import PROVIDER as SETUP
 from propdocs_core import cache
 from propdocs_core.config import SETTINGS
-from propdocs_core.constants import Role, SecondFactorPolicy
+from propdocs_core.constants import SETUP_PROVIDER, Role, SecondFactorPolicy
 from propdocs_core.crypto import decrypt_secret, encrypt_secret, hash_token, token_hashes
 from propdocs_core.models import User, UserSession
 
@@ -57,7 +56,7 @@ def proof_in_contexts(contexts: list[str]) -> str | None:
 
 def missing_step(user: User, row: UserSession) -> str | None:
     """What this session still owes before it counts as signed in: SET_UP, ENTER_CODE or nothing."""
-    if row.second_factor or row.provider == SETUP:  # the setup link needs a shell on the server: factor enough
+    if row.second_factor or row.provider == SETUP_PROVIDER:  # the setup link needs a shell on the server: factor enough
         return None
     if user.totp_confirmed_at is not None:
         return ENTER_CODE  # someone who chose to have one is always asked

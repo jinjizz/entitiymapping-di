@@ -68,6 +68,10 @@ class IdentityProviderId(StrEnum):
     SAML = "SAML"  # any SAML 2.0 directory
 
 
+# The other ways in, neither of them a directory: the installer's one-time link, and the demo accounts.
+SETUP_PROVIDER, DEMO_PROVIDER = "SETUP", "DEMO"
+
+
 class SecondFactorPolicy(StrEnum):
     """Who must prove a second factor, in the directory or with a code here."""
 

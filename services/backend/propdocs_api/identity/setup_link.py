@@ -10,9 +10,10 @@ from sqlalchemy.orm import Session
 
 from propdocs_api.identity import session as sessions
 from propdocs_core.config import SETTINGS
+from propdocs_core.constants import SETUP_PROVIDER
 from propdocs_core.models import AppSetting
 
-PROVIDER, EMAIL = "SETUP", "setup@localhost"
+PROVIDER, EMAIL = SETUP_PROVIDER, "setup@localhost"
 TTL_MINUTES = 30
 _KEY, _PURPOSE = "SETUP_LINK", "setup"
 

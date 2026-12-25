@@ -98,7 +98,7 @@ x-engine: &engine
 services:
   # ---- infrastructure -------------------------------------------------------------------------
   postgres:
-    image: postgres:16-alpine
+    image: postgres:19-alpine
     environment:
       POSTGRES_DB: propdocs
       POSTGRES_USER: propdocs
@@ -292,7 +292,7 @@ services:
 
   # ---- orchestrator: Apache Airflow schedules the stages; engine workers run them -------------------
   airflow-db:
-    image: postgres:16-alpine
+    image: postgres:19-alpine
     # Airflow keeps its metadata in its own database on the same Postgres server.
     command: ["sh", "-c", "psql -tc \"SELECT 1 FROM pg_database WHERE datname='airflow'\" | grep -q 1 || psql -c 'CREATE DATABASE airflow'"]
     environment:

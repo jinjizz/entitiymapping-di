@@ -34,12 +34,14 @@ If a column was missed, name it: `--map property_code=AssetRef --map address="Ad
 ## 2. Start it
 
 ```bash
-python scripts/new_env.py https://console.example.com   # writes .env with random secrets
+python scripts/new_env.py https://console.example.com --website https://www.example.com --api https://api.example.com
 cp buildings.csv import/buildings.csv
-docker compose up -d --build
+docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d --build
 ```
 
-Put your HTTPS proxy in front of port 8081 (console) and 8080 (website). In production mode the platform refuses to
+The first line writes `.env` with random secrets; keep a copy in your password store. The second file adds HTTPS with
+certificates that renew themselves. With your own proxy instead, leave it out and point the proxy at port 8081 (console) and 8080
+(website). For Kubernetes see [KUBERNETES.md](KUBERNETES.md). In production mode the platform refuses to
 start with any demo password, and the console is closed until someone signs in.
 
 ## 3. Let the first person in
@@ -48,9 +50,10 @@ start with any demo password, and the console is closed until someone signs in.
 docker compose exec backend python -m propdocs_api.cli.setup_link
 ```
 
-Open the link once, within half an hour. Under **Settings → Sign-in** connect Microsoft Entra ID or Google
-Workspace, sign out, and sign in with your own account: the first person to arrive through the directory becomes the
-administrator.
+Open the link once, within half an hour. Under **Settings → Sign-in** connect Microsoft Entra ID, Google Workspace, or any
+other directory with OpenID Connect or SAML, sign out, and sign in with your own account: the first person to arrive through the directory becomes the
+administrator. Administrators are asked for a code from an authenticator app, unless the directory already checked one
+(**Settings → Configuration → Security**).
 
 Then open **Settings → Configuration**:
 
@@ -69,6 +72,8 @@ Scans are read with Tesseract. For other languages, install them once (this line
 ```bash
 OCR_PACKAGES="tesseract-ocr tesseract-ocr-hin tesseract-ocr-mar"
 ```
+
+**Before anyone relies on it:** run `bash scripts/backup.sh` every night and [try a restore](OPERATIONS.md#back-up-and-restore) once.
 
 ## 5. The first two weeks
 

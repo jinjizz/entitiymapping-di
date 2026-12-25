@@ -15,6 +15,10 @@ person in the loop for anything uncertain, and a full audit trail. Then it publi
 [Architecture](docs/ARCHITECTURE.md) ·
 [Design decisions](docs/DECISIONS.md) ·
 [Handoff](docs/HANDOFF.md) ·
+[Security](docs/SECURITY.md) ·
+[Operations](docs/OPERATIONS.md) ·
+[Kubernetes](docs/KUBERNETES.md) ·
+[Enterprise readiness](docs/ENTERPRISE_READINESS.md) ·
 [MCP guide](docs/MCP_GUIDE.md) ·
 [Swap guide](docs/SWAP_GUIDE.md)
 
@@ -198,7 +202,7 @@ minutes, from a fresh reset). In short:
 
 The full design, with diagrams, the matching maths and the trade-offs, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-Ten long-running containers, seven of them our own services, plus one-shot `bootstrap` and `airflow-db` steps. Two
+Eleven long-running containers, seven of them our own services, plus one-shot `bootstrap` and `airflow-db` steps. Two
 optional MCP servers (SharePoint, Google Drive) start with `--profile cloud`. Each service is its own folder under
 `services/` with its own Dockerfile, package and README. The Python services share one library, `libs/core`, which holds the domain model
 and the contracts between them. Airflow (not drawn) queues stages through the backend; the engine stores document
@@ -232,6 +236,7 @@ bytes in MinIO, from which the backend streams PDFs.
 | `orchestrator` | `services/orchestrator` | Apache Airflow 3 with two DAGs: the pipeline every 15 minutes (sync and read, match, quality gate) and weekly retraining. Each task queues an engine job on the backend's internal API and waits for it. |
 | `postgres` | `postgres:16-alpine` | System of record and the job queue (Airflow keeps its metadata in a separate database on the same server). |
 | `minio` | MinIO (S3 API) | Original document bytes, stored once per sha256. The API streams PDFs from it. |
+| `cache` | `valkey/valkey:8-alpine` | Optional: website answers and request limits, shared by every backend. Without it everything still works. |
 | `opensearch` | `opensearchproject/opensearch:2.19.1` | Typo-tolerant listing index (a rebuildable projection of Postgres). |
 
 ## The console
@@ -254,11 +259,16 @@ menu folds to icons (Ctrl+B), and Ctrl/⌘ K jumps anywhere.
 
 ## Platform features
 
-- **Single sign-on, no broker:** Microsoft Entra ID and Google Workspace over OpenID Connect (authorization code +
-  PKCE, nonce, id_token verified against the directory's JWKS, tenant / hosted-domain check). Paste the app
+- **Single sign-on, no broker:** Microsoft Entra ID, Google Workspace and any other directory over OpenID Connect (code +
+  PKCE, nonce, id_token verified against the directory's JWKS, tenant / hosted-domain check) or SAML 2.0. Paste the app
   registration, press *Test connection* (proves the client ID and secret without signing anyone in), then turn it on.
   *Access & people* switches the console to "sign-in required"; the first person to sign in becomes admin.
   Secrets are Fernet-encrypted with `PDR_SECRET_KEY` and never returned to the browser.
+- **Second step at sign-in:** an authenticator app with recovery codes, for nobody, administrators or everyone; skipped when
+  the directory already checked one. **Sessions** live in the database, so signing out, a new role or a deactivated
+  account works at once. **SCIM** lets the directory add and remove people.
+- **Made to run in numbers:** a Helm chart with autoscaling, a shared cache, requests that are safe to repeat, metrics and
+  alerts, and backups with a tested restore ([Kubernetes](docs/KUBERNETES.md), [operations](docs/OPERATIONS.md)).
 - **Plug-and-play connectors:** SharePoint (Graph, app-only), Google Drive (service account), a mounted network
   share, or **any MCP server**: *Discover tools* lists what it offers and, when it does not speak
   `list_files` / `fetch_file`, pre-fills an editable tool mapping. Server URLs pass an outbound guard (no cloud
@@ -292,6 +302,8 @@ menu folds to icons (Ctrl+B), and Ctrl/⌘ K jumps anywhere.
 - **Publishing is a hard rule.** Only a calibrated match or a person's approval publishes, and only public document
   types (brochures, flyers, plans, photos). Monitored as a hard zero on Home and in the quality gate.
 - **Roles on the server.** Every console router has an area guard; hiding a page is a convenience, not the control.
+- **The database is a second barrier.** Row-level security hides everything unpublished from the website's own login, and the
+  history can only be added to. More in [docs/SECURITY.md](docs/SECURITY.md).
 - **Sources are read-only and isolated.** Only `connectors` holds repository credentials; both MCP servers expose
   read-only tools only, enforced by contract tests. Remote MCP URLs pass an egress guard.
 - **Secrets** are encrypted at rest (`propdocs_core.crypto`) and never returned to the browser. Changing the address a
@@ -365,6 +377,7 @@ Passwords and tokens are stored encrypted and never shown again.
 | Reading scans | On or off, and the languages |
 | Website search | OpenSearch, or the database |
 | Data catalogue | DataHub's address and token |
+| Security | Whether a second step is asked at sign-in, and of whom |
 | Demo sign-in | Off as soon as a real administrator can sign in; the console refuses to lock everyone out |
 
 What is needed before the console can open stays in `.env` (`python scripts/new_env.py` writes one with random secrets):
@@ -429,7 +442,16 @@ packages/shared              design tokens, UI primitives, API client and types 
 examples/buildings.csv       the smallest useful master list
 templates/mcp                copy-ready starting points for a platform tool, a provider and a source server
 tests/integration            cross-service tests (seed -> pipeline -> review -> publish through the API)
-deploy/nginx                 shared nginx security headers
+deploy/helm/propdocs         the Kubernetes chart, with its alerts
+deploy/kind                  the chart on a small cluster on your computer
+deploy/caddy, deploy/nginx   HTTPS for Docker; security headers
+deploy/postgres              the two database logins of a production installation
+scripts/                     new_env (first .env), backup, restore, lock (Python versions), load/ (load test)
+constraints.txt              every Python package at the version the tests ran with
+docs/SECURITY.md             what protects what, for a security review
+docs/OPERATIONS.md           HTTPS, alerts, backup and restore, upgrades, keys, more load
+docs/KUBERNETES.md           install, scale, restore, and what was tried on a real cluster
+docs/ENTERPRISE_READINESS.md what an enterprise review found missing, what was built, measured numbers
 docs/YOUR_DATA.md            from a CSV of your buildings to your first matched documents
 docs/HANDOFF.md              state of play, running it, what to watch, when things go wrong, what is next
 docs/DECISIONS.md            why it is built this way, with sources
@@ -451,15 +473,18 @@ AGENTS.md                    working rules for anyone (person or agent) changing
   Unchanged files are not downloaded again, but very large libraries need delta queries.
 - OCR handles printed text. Handwriting, stamps over text and complex tables need a stronger reader.
 - Address roles know English labels. Other languages work through learning, or by adding words to one file.
-- Airflow runs as one container.
+- Airflow runs as one container, and is optional: the engine keeps the schedule by itself.
+- Company sign-in, SCIM and the chart were tested against stand-ins, not a live directory or a real cloud
+  ([what was never tried](docs/HANDOFF.md#built-but-never-tried-for-real)).
 
 ## Path to production
 
 [docs/YOUR_DATA.md](docs/YOUR_DATA.md) covers the setup and [docs/HANDOFF.md](docs/HANDOFF.md) the running. What is left
 for your platform team:
 
-- **HTTPS** in front of the console and the website, **backups** of Postgres and `PDR_SECRET_KEY`, and **alerts** on the
-  numbers in the handoff.
+- **Your names, your directory, your cluster:** HTTPS, backups and alerts are ready ([docs/OPERATIONS.md](docs/OPERATIONS.md));
+  they need your addresses and someone who reads the alerts.
+- **A penetration test** by someone else.
 - **Delta sync** for libraries with hundreds of thousands of files.
 - **Four-eyes approval** for sensitive document types, if your auditors ask.
 

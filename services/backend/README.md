@@ -16,13 +16,16 @@ jobs for the engine and calls the search service. It never runs pipeline code.
 - `routes/admin_platform.py`: company sign-in, people, access keys for AI tools, history of changes
 - `routes/enquiries.py`: website enquiries (public submit, staff workflow)
 - `routes/internal.py`: the service-token API: Airflow queues engine jobs and fetches its password and schedules
-- `routes/auth.py` and `identity/`: OIDC sign-in with Entra ID or Google (PKCE, JWKS-verified id_token), sessions
+- `routes/auth.py` and `identity/`: sign-in with OpenID Connect or SAML, the second factor, sessions in the database
+- `routes/scim.py`: the company directory adds and deactivates people
+- `routes/health.py`: alive, ready, and `/metrics` for Prometheus
 - `routes/site_content.py` and `site/`: the website editor (draft, publish, history, restore)
 - `platform_mcp/`: the read-only platform MCP server at `/platform/mcp` (see `docs/MCP_GUIDE.md`)
 - `search/`: listing search through the search service, with SQL fallback (`X-Search-Backend` header says which)
 - `services/`: queries, review decisions, metrics, the Overview KPIs (`executive.py`), evaluation
 - `identity/setup_link.py`, `cli/setup_link.py`: the one-time administrator link for a new installation
 - `identity/roles.py`: the three roles and the area guard every console router is mounted with
+- `cli/rotate_secrets.py`: stores every secret again under a new `PDR_SECRET_KEY`
 - `cli/evaluate.py`: offline evaluation against the hidden ground truth
 
 Run locally: `uvicorn propdocs_api.main:APP --port 8000` (from the repo root). Container: `services/backend/Dockerfile`.

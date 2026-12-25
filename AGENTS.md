@@ -25,6 +25,9 @@ tried, what is next. `README.md` says what the system does; open the other docum
 - **Numbers shown to people are counts, not estimates.** KPIs come from recorded rows (`services/executive.py`);
   the demo corpus is synthetic, so say "calibration, not a result".
 
+- **The website's database role is a control too.** Public routes use `get_public_session`; name the columns you read, never `*`.
+- **Requests that create something accept an `Idempotency-Key`**, and the shared client sends one (`postOnce`).
+
 ## Code style
 
 - Files stay under **500 lines**. Split by responsibility before a file gets there.
@@ -54,6 +57,10 @@ tried, what is next. `README.md` says what the system does; open the other docum
 | New question for Claude | `services/backend/propdocs_api/platform_mcp/tools/` (copy `templates/mcp/platform_tool.py`) |
 | Database change | a numbered step appended to `libs/core/propdocs_core/migrations.py`; nullable columns need none |
 | A new way documents mislead the matcher | a family in `services/engine/propdocs_engine/benchmark/documents.py`, first |
+| A rule the database enforces (row-level security, append-only) | `libs/core/propdocs_core/security.py`, tested on Postgres in `tests/integration/test_data_tier.py`. A column the website may read is added to its grants there |
+| Anything about Kubernetes | `deploy/helm/propdocs`; try it with `deploy/kind/up.sh`. Compose and the chart must keep offering the same settings |
+| A new alert | `deploy/helm/propdocs/files/alerts.yaml`, a case in `tests/deploy_alerts.yaml`, a row in `docs/OPERATIONS.md` |
+| Another Python package or version | the service's `pyproject.toml`, then `python scripts/lock.py` |
 | New infrastructure setting | `libs/core/propdocs_core/config.py`, overridable as `PDR_<NAME>` |
 | New setting people may change at run time | `TUNABLES` in `libs/core/propdocs_core/runtime.py` (range, group, plain-words help); it appears in Matching → Settings |
 | New address, password or schedule an administrator sets | `GROUPS` in `libs/core/propdocs_core/environment.py`, a check in `services/environment_checks.py`; it appears in Settings → Configuration. Read it from `SETTINGS` when it is used, never at import |
@@ -72,7 +79,7 @@ npm run typecheck
 
 All three must pass. For a UI change, look at it: `bash scripts/dev.sh` runs the demo without Docker (console on :5174),
 or rebuild the container (`docker compose build admin; docker compose up -d --force-recreate admin`). When a page, role or flow changes, update `README.md`,
-`docs/USER_JOURNEY.md`, `docs/HANDOFF.md` and the page guide in the same change, so nothing goes stale.
+`docs/USER_JOURNEY.md`, `docs/HANDOFF.md`, `docs/OPERATIONS.md` when running it changes, and the page guide in the same change, so nothing goes stale.
 
 After a change to matching, also run `python -m propdocs_engine.benchmark.run --write docs` and commit the report with it.
 GitHub runs every check on each push, on SQLite and on Postgres, and starts the whole stack in Docker.

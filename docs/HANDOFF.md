@@ -8,21 +8,50 @@ PropDocs finds which building each document in a company's SharePoint, Google Dr
 files the ones it is sure about, asks a person about the rest, and publishes only approved public types to a website.
 It learns from every decision, and it measures its own mistakes.
 
-## State of play
+## Where it stands (December 25, 2026, version 2.0.0)
 
-| Area | State | Proof |
+In one line: **the platform is built and tested; it has not yet met a real document, a real directory or a real cloud.**
+
+### Done
+
+| Area | What there is | Proof |
 |---|---|---|
-| Matching | Live. Files nothing on an address it cannot explain | [BENCHMARK.md](BENCHMARK.md), run on every push |
-| Scans | Live, Tesseract, gated on its own confidence | `services/engine/tests/test_ocr.py` |
-| Learning | Live. Weekly, promoted only when better | `tests/integration/test_learning.py` |
-| Measuring real accuracy | Live. Needs people to do the spot checks | `tests/integration/test_spot_checks.py` |
-| Scaling out | Live. Large runs are shared; a killed worker is replaced | `tests/integration/test_queue.py`, on Postgres |
-| Runs and Airflow | Live. Same page with Airflow, without it, or while it is down | `tests/integration/test_runs.py`; real Airflow in the Docker check |
-| Configuration | Live. Airflow, schedules, storage, search, DataHub and scan languages from the console; copying to a new store not yet tried on a live S3 account | `tests/integration/test_environment.py`; the Airflow password in the Docker check |
-| Your own data | Live. CSV in, no code changes | [YOUR_DATA.md](YOUR_DATA.md) |
-| Production mode | Live. Refuses demo secrets, console closed by default | `tests/integration/test_production_mode.py` |
-| SharePoint and Google Drive | Built, tested on recorded responses, **not yet on a live tenant** | `services/connectors/tests/` |
-| Real documents | **Never run on any.** Everything so far is synthetic | the first job for whoever picks this up |
+| Matching | Files nothing on an address it cannot explain | [BENCHMARK.md](BENCHMARK.md), the gate on every push |
+| Scans | Tesseract, gated on its own confidence | `services/engine/tests/test_ocr.py` |
+| Learning and measuring | Weekly, promoted only when better; one filing in twenty checked by a person | `test_learning.py`, `test_spot_checks.py` |
+| Runs and Airflow | Same page with Airflow, without it, or while it is down | `test_runs.py`; real Airflow in the Docker check |
+| Configuration, your own data | From the console, from a CSV | `test_environment.py`; [YOUR_DATA.md](YOUR_DATA.md) |
+| **Sign-in** | Microsoft, Google, any OpenID Connect, SAML; second factor; sessions that end at once; SCIM; keys that expire | `test_sessions.py`, `test_saml.py` |
+| **Data protection** | Row-level security for the website, append-only history, services that own nothing, key rotation | `test_data_tier.py` on Postgres |
+| **Network** | HTTPS edge, service token, security headers, hardened containers, network policies | [SECURITY.md](SECURITY.md) |
+| **Scale** | Shared cache, idempotent requests, one schedule for many workers, search rebuilt without a gap; measured on 200,000 documents | [Numbers](ENTERPRISE_READINESS.md#numbers) |
+| **Kubernetes** | Helm chart: autoscaling, disruption budgets, policies, backup job. An upgrade under traffic lost no request | [What was tried](KUBERNETES.md#what-was-tried) |
+| **Operations** | Metrics, nine alerts, backup and restore proven by destroying everything, request ids | [OPERATIONS.md](OPERATIONS.md) |
+| **Supply chain** | Locked versions, weekly scans, signed releases | `.github/workflows/` |
+
+Bold rows are new in 2.0.0. The full before-and-after: [ENTERPRISE_READINESS.md](ENTERPRISE_READINESS.md).
+
+### Built, but never tried for real
+
+| What | Why not | How to find out |
+|---|---|---|
+| Real documents | everything so far is synthetic | item 2 below |
+| SharePoint, Google Drive | no tenant here; tested on recorded answers | connect one, press **Test** |
+| Microsoft, Google, Okta, SCIM | no directory here; tested against one made for the tests | Settings → Sign-in, one afternoon each |
+| Storage on AWS S3 | tested on MinIO | Settings → Configuration → Document storage |
+| Cloud load balancer, KEDA, vertical autoscaler | not available where this was built | a staging cluster |
+| The new GitHub workflows (security, release) and the restore step in the Docker check | they run on `main`; this work is on a branch | item 1 below |
+
+### Stopped, on purpose
+
+- **The database-only website is slow at volume** (about 1 second at 200,000 documents when both search and cache are away). It
+  answers, so it was left there. The next step would be a trigram index on the address columns.
+- **`EXISTS` and column rights:** the website's database role may read only some columns. A query that selects `*` for it fails
+  with *permission denied*; name the columns. `test_public_edge.py` asks every kind of listing question on Postgres.
+- **Service names and versions in Compose are written out** (`propdocs-backend:2.0.0`). A release needs them changed in
+  `docker-compose.yml` and `Chart.yaml` together; the release workflow refuses when they differ.
+- **Pillow has one published weakness without a fix**, in a function PropDocs does not use. The exception is in
+  `security.yml`; remove it when there is a version newer than 13.0.0.
 
 ## Run it
 
@@ -30,7 +59,9 @@ It learns from every decision, and it measures its own mistakes.
 |---|---|
 | See the demo | `docker compose up -d --build`, then http://localhost:8081 |
 | Reset the demo | `docker compose run --rm -e PDR_FORCE_RESEED=1 bootstrap` |
-| Go live | [YOUR_DATA.md](YOUR_DATA.md) |
+| Go live | [YOUR_DATA.md](YOUR_DATA.md), then [OPERATIONS.md](OPERATIONS.md) for HTTPS and backups |
+| Run on Kubernetes | [KUBERNETES.md](KUBERNETES.md); to try it here: `docker compose build && bash deploy/kind/up.sh` |
+| Measure it | `python scripts/load/run.py http://localhost:8080` |
 | Work faster through a backlog | `docker compose up -d --scale engine=4` |
 | See the demo without Docker | `bash scripts/dev.sh`, then http://localhost:5174 (Windows: `scripts\run_demo.ps1 -Local`) |
 | Continue in Claude Code | Open this repository in a cloud session. It installs itself and reads `AGENTS.md` |
@@ -38,6 +69,8 @@ It learns from every decision, and it measures its own mistakes.
 | Check matching is still safe | `python -m propdocs_engine.benchmark.run --gate` |
 
 ## What to watch
+
+Machines watch the rest: [alerts](OPERATIONS.md#alerts).
 
 | Number | Where | Worry when |
 |---|---|---|
@@ -72,11 +105,20 @@ that had files and suddenly shows none counts as down. If someone really emptied
 **Everyone is locked out.** `docker compose exec backend python -m propdocs_api.cli.setup_link` prints a one-time
 administrator link.
 
-**Restore from backup.** Postgres is the system of record: back it up. MinIO can be refilled from the sources, search
-from Postgres. Keep `PDR_SECRET_KEY` with the backup, or stored credentials cannot be read.
+**Restore from backup.** `bash scripts/restore.sh backups/<name> --replace-everything`; on Kubernetes, [these
+steps](KUBERNETES.md#restore). `PDR_SECRET_KEY` is not in the backup: without it stored passwords cannot be read.
 
-**Upgrading a production installation from before December 23, 2026.** Nothing to prepare: the database
-upgrades itself, and Airflow gets a random password if it has none. Values already in `.env` keep working until someone
+**Someone lost their phone.** A recovery code signs them in. Without one, an administrator resets their second factor under
+**Settings → People**.
+
+**An account looks misused.** Settings → People → sign out everywhere, then deactivate. Both work at once.
+
+**The website is slow.** System health: is search up, is the cache up? Without them every visit asks the database.
+
+**Upgrading a production installation to 2.0.0.** Back up first. The database upgrades itself. Everyone signs in once more, because
+sessions moved into the database. `.env` needs a `PDR_SERVICE_TOKEN` if it has none. The backend's own port
+is no longer meant for browsers: put HTTPS in front with `docker-compose.tls.yml` or your own proxy, and set
+`PDR_TRUSTED_PROXY_HOPS`. Airflow gets a random password if it has none. Values already in `.env` keep working until someone
 changes them in the console.
 
 **A configuration change went wrong.** Settings → Configuration → open the part → *Back to the installed values*. If the console
@@ -94,6 +136,9 @@ changed what: Settings → History.
 | Another document source | copy `services/connectors/propdocs_connectors/providers/_template` |
 | A database change | append a step to `libs/core/propdocs_core/migrations.py`; never edit an old one |
 | What a run says on screen | `services/backend/propdocs_api/services/runs.py` |
+| A rule the database enforces | `libs/core/propdocs_core/security.py`; its test on Postgres in `test_data_tier.py` |
+| Another way to sign in | `services/backend/propdocs_api/identity/`; anything that speaks OpenID Connect or SAML needs no code |
+| How it is deployed | `deploy/helm/propdocs`, then `deploy/kind/up.sh` to try it |
 | A matching setting people can edit | `TUNABLES` in `libs/core/propdocs_core/runtime.py` |
 | Something an administrator sets up (an address, a password) | `GROUPS` in `libs/core/propdocs_core/environment.py`; its test in `services/backend/propdocs_api/services/environment_checks.py` |
 
@@ -102,7 +147,21 @@ works.
 
 ## Next, in order
 
-1. **Run it on 200 real documents** and compare the spot checks with the benchmark. Nothing else tells you as much.
-2. **Connect a live SharePoint or Drive**, then read only what changed (delta queries).
-3. **Backups and alerts** for your hosting: Postgres dumps, and an alert on the first two rows of *What to watch*.
-4. **Four-eyes approval** for leases and title reports, if your auditors ask.
+**Now**
+
+1. **Merge the branch and watch the first checks on `main`.** The security scan, the chart check and the restore step run there
+   for the first time. Then tag `v2.0.0`, which publishes the images the chart points to.
+2. **Run it on 200 real documents** and compare the spot checks with the benchmark. Nothing else tells you as much.
+3. **Connect the real directory** and set the second factor to at least *administrators*.
+
+**Before many people depend on it**
+
+4. **Connect a live SharePoint or Drive**, then read only what changed (delta queries).
+5. **A staging cluster**: your ingress, your network plugin, KEDA, and a restore done by someone who has not done it before.
+6. **An outside penetration test.** [SECURITY.md](SECURITY.md) is what to hand the testers.
+
+**Later, if someone asks**
+
+7. **Four-eyes approval** for leases and title reports.
+8. **Several organisations in one installation**, or several regions. Neither is small: [why](DECISIONS.md#12-one-organisation-per-installation).
+9. **Near-duplicates and "ask the documents"** with pgvector, in the same Postgres.

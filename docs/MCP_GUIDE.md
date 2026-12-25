@@ -71,7 +71,7 @@ services/backend/propdocs_api/platform_mcp/
     tools/properties.py    search_properties, property_documents
     tools/review.py        review_queue, explain_document
     tools/_shared.py       conventions: row caps, not-found answers, address formatting
-    auth.py                Bearer-token gate (hashed, revocable, last-used recorded)
+    auth.py                Bearer-token gate (hashed, revocable, with an end date)
     app.py                 ASGI wiring mounted by main.py
 
 services/connectors/propdocs_connectors/
@@ -151,7 +151,8 @@ foreign server (`search_documents` / `download_document`) end to end.
 | Rule | Where it is enforced |
 |---|---|
 | MCP never changes a document | Every tool registered with `read_only_hint`; no write paths in `tools/`; contract tests |
-| Platform access needs a live token | `platform_mcp/auth.py`; tokens hashed (`hash_token`), revocable, last use recorded |
+| Platform access needs a live token | `platform_mcp/auth.py`; tokens hashed (`hash_token`), revocable, last use recorded; each ends after 90 days unless you choose otherwise, a year at most |
+| The connectors answer only our own services | a service token on every call (`propdocs_core/service_auth.py`), and a network policy on Kubernetes |
 | Repository secrets are decrypted in one process | `connectors/sources.py` only; Fernet with `PDR_SECRET_KEY` |
 | Nothing is read without a trace | `connectors/call_log.py`: log line + `CONNECTOR_CALLS` row, shown in the console |
 | A connector is live only after it passed a test | `routes/admin_connections.py` refuses to enable an untested connection |

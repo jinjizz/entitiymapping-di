@@ -52,7 +52,11 @@ flowchart LR
   API --> SRCH --> OS
   ADM --> API
   WEB -- /api/listings only --> API
+  API -. may disappear .- CACHE[(Valkey<br/>answers, request limits)]
 ```
+
+Between people and this picture sits an HTTPS edge: Caddy with Docker, your ingress on Kubernetes
+([OPERATIONS.md](OPERATIONS.md), [KUBERNETES.md](KUBERNETES.md)).
 
 | Service | Runs as | Owns |
 |---|---|---|
@@ -63,6 +67,7 @@ flowchart LR
 | `postgres` | Postgres 16 | Every record and every decision; the job queue; Airflow's metadata (separate database). |
 | `minio` | MinIO (S3 API) | Original document bytes, stored once per content hash. |
 | `search` + `opensearch` | FastAPI + OpenSearch | A typo-tolerant listing index, rebuilt from Postgres at any time. |
+| `cache` | Valkey, optional | Answers of the public website, request limits, and sign-in steps under way, shared by every backend. Nothing that cannot be worked out again. |
 | `admin`, `website` | nginx + React | The role-based staff console; the public website (search, markets, building pages, about, contact). |
 
 ## The life of one document
@@ -480,6 +485,12 @@ The website asks the backend which console may show it in a frame, so the editor
 
 ## Security
 
+The full picture, with what to hand a tester, is in [SECURITY.md](SECURITY.md).
+
+- **The database is a second barrier:** requests of the public website run as a Postgres role that row-level security limits to
+  what is published; the history can only be added to; services can run with a login that owns nothing
+  (`propdocs_core/security.py`).
+- **Services prove who they are** to each other with a shared token (`propdocs_core/service_auth.py`).
 - **Production mode** (`PDR_ENVIRONMENT=production`) refuses to start with demo secrets, demo sign-in or insecure cookies
   (`propdocs_core/preflight.py`), and the console needs a session whatever its switches say. The first administrator
   gets in through a one-time link made on the server (`propdocs_api/identity/setup_link.py`).
@@ -491,9 +502,10 @@ The website asks the backend which console may show it in a frame, so the editor
   again (`SECRET_FOR`): otherwise anyone with the console could have a stored password sent to a server of their own.
 - **Nobody can lock everyone out:** demo sign-in goes off only when company sign-in is on and a real administrator exists.
 - **The public origin cannot reach admin routes:** the website's nginx forwards `/api/listings/*` only.
-- **Machine access** uses separate credentials: hashed, revocable tokens for the platform MCP, and a service
-  token for Airflow on `/internal/*` (off when unset).
-- **Sign-in** through Microsoft Entra ID or Google (OIDC), with roles; every configuration change is in
+- **Machine access** uses separate credentials: hashed tokens with one purpose and an end date for the platform MCP and
+  the company directory (SCIM), and a service token for Airflow on `/internal/*` (off when unset).
+- **Sign-in** through Microsoft, Google, any OpenID Connect directory or SAML, with a second factor and sessions that can
+  be ended at once; every configuration change is in
   `PLATFORM_EVENTS`, every document decision in `AUDIT_LOG`.
 - **Roles are checked on the server.** Each console router is mounted with an area guard
   (`propdocs_api/identity/roles.py`): GET needs read access to the area, any other method needs change access.
@@ -519,19 +531,26 @@ The website asks the backend which console may show it in a frame, so the editor
 
 ## Scale
 
+Measured on 200,000 documents: [the numbers](ENTERPRISE_READINESS.md#numbers).
+
 | Concern | How it scales today | Next step at much larger volume |
 |---|---|---|
 | Matching cost | indexed blocking: a few milliseconds per document at 100,000 properties, one core | load only the blocks a part needs instead of the whole list per worker |
 | Re-processing | sha256-incremental: unchanged files are never re-read | Graph delta queries and the Drive changes API instead of full listings |
 | Throughput | runs are cut into parts that every worker shares; a lost worker is replaced | parallel listing per source; OCR on its own worker pool |
 | Storage | content-addressed object store, deduplicated across sources | lifecycle rules and a cold tier; nothing in the key scheme changes |
-| Search | rebuildable projection | index sharding; incremental refresh already exists per property |
+| Website traffic | stateless backends behind a load balancer, a shared cache with ETags; the figures behind a page are counted for that page only | a read replica for the public role |
+| Doing things twice | idempotency keys in Postgres for everything that creates something | |
+| Schedules | one lock in Postgres decides which worker starts a run | |
+| Search | rebuildable projection, built beside the live one | index sharding; incremental refresh already exists per property |
 | Training | about 8 seconds on a thousand labelled documents; pure Python | sample pairs per block, or move fitting to Spark or DuckDB (the model is just m, u and λ) |
 | Orchestration | single-node Airflow | Airflow's Helm chart with the Kubernetes executor; the DAGs do not change |
 
 ## Observability
 
-- JSON logs from every Python service, one line per event; one line per connector call.
+- JSON logs from every Python service, one line per event; one line per connector call. A `request_id` follows a request from
+  nginx through every service.
+- `/metrics` for Prometheus on every service, and [nine alerts](OPERATIONS.md#alerts).
 - Engine heartbeats in `ENGINE_HEARTBEATS`, shown on the console's System health page, next to the
   live health of every service the platform runs on.
 - Job progress and structured results in `JOBS`; Airflow's run history and task logs on top.
@@ -545,6 +564,7 @@ The website asks the backend which console may show it in a frame, so the editor
 - SharePoint and Google Drive have been tested on recorded responses, not on a live tenant.
 - Airflow runs as one container here, with one shared password in production. Use its SSO auth manager and Helm chart for
   a larger team.
+- One organisation per installation, one region.
 - Accepted documents are not reopened when better evidence arrives; only the open queue is re-scored.
 
 ## Roadmap

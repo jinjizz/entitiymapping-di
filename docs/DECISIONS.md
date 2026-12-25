@@ -1,6 +1,6 @@
 # Design decisions
 
-Why the system is built this way, what the alternatives were, and what would change our mind. Newest first.
+Why the system is built this way, what the alternatives were, and what would change our mind.
 
 ## 1. An unexplained second property always goes to a person
 
@@ -103,3 +103,45 @@ the control, and stored secrets are never sent to a new address.
 | Reading only changes from SharePoint and Drive | [Delta queries](https://learn.microsoft.com/onedrive/developer/rest-api/concepts/scan-guidance) are the right way to scan large libraries. It needs a live tenant to test against. Until then every sync lists all files (unchanged ones are not downloaded). |
 | Re-opening past decisions when new evidence arrives | Mature engines call this [sequence neutrality](https://senzing.com/how-entity-resolution-works-with-senzing/). Today accepted documents stay put, on purpose, and only the open queue is re-scored. |
 | Weighing common street names less | [Term frequency adjustment](https://moj-analytical-services.github.io/splink/index.html). House numbers do most of that work here. |
+
+## 12. One organisation per installation
+
+Row-level security usually means a tenant column on every row. PropDocs belongs to one company, and its documents are
+the kind nobody wants next to another company's. Two installations are two databases, two keys and two backups, and no
+bug can cross them. So row-level security guards the border that exists: between what is published and what is not.
+
+**Would change our mind:** offering PropDocs as a service to many small companies.
+
+## 13. Sessions in the database, not in the token
+
+A signed cookie needs no lookup, and nobody can take it back: a person dismissed at ten was signed in until evening. Now
+the cookie is a random value and the session is a row. It costs one indexed read per request.
+
+## 14. The directory may answer for the second factor
+
+Asking twice teaches people to approve without looking. If the directory says it checked (`amr`, `acr`, or SAML's
+context class), PropDocs believes it. **The price:** a directory that says so wrongly is believed.
+
+SCIM creates and deactivates people and never gives a role. A wrong group in the directory then costs someone their
+access, not the company its data.
+
+## 15. A cache that may disappear
+
+The cache (Valkey) holds only what can be worked out again. When it is down, each server remembers for itself and the website
+is slower. A new decision raises one number that is part of every key, so everything old is out of date at once and nothing has
+to be hunted down. Idempotency keys are **not** there but in Postgres: forgetting one would do something twice.
+
+## 16. SAML by a library
+
+Checking XML signatures is where SAML implementations fail. We use python3-saml in strict mode and add what it leaves
+to us: only answers to our own questions, each once.
+
+## 17. The chart brings no database
+
+Charts that install Postgres beside the application are pleasant for a day and a liability at the first upgrade. The chart
+asks for addresses and one Secret. `deploy/kind` has throw-away stand-ins to try it.
+
+## 18. Workers follow the work
+
+A worker reading scans keeps a processor busy whether one document waits or a hundred thousand. So the engine scales on
+the number of waiting pieces, which the backend publishes, and only the services that answer people scale on processor use.

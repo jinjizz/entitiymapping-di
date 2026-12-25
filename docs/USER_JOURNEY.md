@@ -122,7 +122,12 @@ Sign out and sign in as **Administrator**. **Expect:** everything, plus Activity
 3. **Settings → Configuration:** open **Runs and Airflow**, choose *Every 30 minutes*, press **Test and save**. **Expect:** the
    test passes, and Runs says "every 30 minutes" within a few minutes. Then try a wrong Airflow address: nothing is saved, and
    it says why.
-4. **Settings → Sign-in:** paste a Microsoft or Google app registration, **Test connection**, switch it on.
+4. **Settings → Sign-in:** choose Microsoft, Google, OpenID Connect or SAML, paste what your directory gives you, **Test
+   connection**, switch it on. SAML shows the two addresses the directory asks for.
+   **Settings → Configuration → Security:** ask for a second step from nobody, administrators or everyone. With *everyone*, sign
+   out and in again: **Expect** a code to scan with an authenticator app, then ten recovery codes, shown once.
+   **Settings → People:** find a person, change their role, reset their second step or sign them out everywhere. **Expect:** their
+   other browser is signed out at its next click.
 5. **Matching → Learn now:** the matcher learns from the decisions made so far and goes live only if it beats the
    current one on documents it has never seen. **Expect:** Review drops sharply (to about 20 in our runs)
    while Home still says nothing is on the website without a confident match or approval.
@@ -136,6 +141,14 @@ python -m pytest -q        # pipeline, scans, learning, queue, publishing rule, 
 ruff check .
 npm run typecheck
 ```
+
+The database keeps the rules too. On the demo, ask it for documents as the website does:
+
+```powershell
+docker compose exec postgres psql -U propdocs -c "set role propdocs_public" -c 'select count(*) from "DOCUMENTS"' -c 'select text_excerpt from "DOCUMENTS"'
+```
+
+**Expect:** only the published ones are counted, and the text is refused with *permission denied*.
 
 Or ask an AI assistant: create an access key in **Settings → AI tools** and connect any MCP client
 to `http://localhost:8000/platform/mcp`. Every tool is read-only: it can look and explain, never approve or publish.

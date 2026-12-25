@@ -55,7 +55,7 @@ def area_guard(area: str) -> Callable[..., None]:
     read, write = AREAS[area]
 
     def guard(request: Request, session: Session = Depends(get_session)) -> None:
-        signed_in = current_session(request)
+        signed_in = current_session(request, session)
         if signed_in is None:
             if sign_in_required(session):
                 raise HTTPException(401, "sign in required")

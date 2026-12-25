@@ -13,6 +13,7 @@ from propdocs_api.schemas.common import Page, PageParams
 from propdocs_api.schemas.dto import AuditOut, JobOut, PropertyOut
 from propdocs_api.services import airflow, evaluation, executive, metrics, property_list
 from propdocs_api.services.queries import paginate
+from propdocs_core import cache, security
 from propdocs_core import search as search_client
 from propdocs_core.config import SETTINGS
 from propdocs_core.constants import DocStatus, JobKind
@@ -180,11 +181,13 @@ def system_status(session: Session = Depends(get_session)) -> dict:
     queued = session.scalar(select(func.count()).where(Job.status == "QUEUED")) or 0
     engine_healthy = any(w["alive"] for w in workers)
     return {
-        "api": {"healthy": True, "version": "1.0.0"},
+        "api": {"healthy": True, "version": "2.0.0"},
         "database": database,
         "engine": {"mode": "WORKER", "healthy": engine_healthy, "workers": workers, "queued_jobs": queued,
                    "sync_interval_seconds": SETTINGS.SYNC_INTERVAL_SECONDS},
         "search": search_client.health(),
+        "cache": cache.status(),
+        "row_security": security.status(ENGINE),
         "storage": _storage_health(),
         "orchestrator": _orchestrator_health(),
         "checked_at": now,

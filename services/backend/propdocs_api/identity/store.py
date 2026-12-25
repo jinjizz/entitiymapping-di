@@ -1,5 +1,7 @@
 """Stored identity configuration, platform switches and the platform event log."""
 
+import logging
+
 from sqlalchemy.orm import Session
 
 from propdocs_core.config import SETTINGS
@@ -7,6 +9,7 @@ from propdocs_core.constants import PlatformAction
 from propdocs_core.crypto import decrypt_secret
 from propdocs_core.models import AppSetting, IdentityProvider, PlatformEvent
 
+LOG = logging.getLogger("security")
 REQUIRE_SIGN_IN = "REQUIRE_SIGN_IN"
 
 
@@ -38,7 +41,11 @@ def set_flag(session: Session, key: str, enabled: bool, actor: str) -> None:
 
 def record(session: Session, action: PlatformAction, actor: str, target: str | None = None,
            detail: str | None = None) -> None:
-    session.add(PlatformEvent(action=action, actor=actor[:120], target=target, detail=(detail or "")[:400] or None))
+    """Write one line of history, and the same line to the log for a security team's own tools (SIEM)."""
+    LOG.info("platform event", extra={"fields": {"event": str(action), "actor": actor, "target": target,
+                                                 "detail": detail}})
+    session.add(PlatformEvent(action=action, actor=actor[:120], target=target and target[:120],
+                              detail=(detail or "")[:400] or None))
 
 
 def sign_in_required(session: Session) -> bool:

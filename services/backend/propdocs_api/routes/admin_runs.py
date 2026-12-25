@@ -6,25 +6,28 @@ it is down or paused, "Run now" hands a whole run straight to the engine, so doc
 
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from propdocs_api.identity.session import console_actor
 from propdocs_api.identity.store import record
 from propdocs_api.schemas.common import PageParams
 from propdocs_api.services import airflow, runs
+from propdocs_api.services.answers import IdempotencyKey, answer_once
 from propdocs_core.config import SETTINGS
 from propdocs_core.constants import JobKind, JobStatus, Pipeline, PlatformAction, RunTrigger
 from propdocs_core.db import get_session
-from propdocs_core.jobs import ACTIVE, enqueue_job, open_run
+from propdocs_core.jobs import ACTIVE, open_run, start_if_idle
 from propdocs_core.models import EngineHeartbeat, Job, Run
 
 ROUTER = APIRouter(prefix="/api/admin/runs", tags=["admin-runs"])
 
 LABELS = {Pipeline.DOCUMENTS: "Documents", Pipeline.LEARNING: "Learning"}
 WHOLE_JOB = {Pipeline.DOCUMENTS: JobKind.PIPELINE, Pipeline.LEARNING: JobKind.TRAIN}
+LEARNING_TIMES = {"daily": (86_400, "every night"), "weekly": (7 * 86_400, "every week"),
+                  "monthly": (30 * 86_400, "every month")}
 # Cron as people say it; anything unlisted is shown as written.
 SCHEDULE_WORDS = {
     "*/5 * * * *": "every 5 minutes", "*/10 * * * *": "every 10 minutes", "*/15 * * * *": "every 15 minutes",
@@ -33,6 +36,9 @@ SCHEDULE_WORDS = {
     "0 0 1 * *": "on the first of every month", "@hourly": "every hour", "@daily": "every night at midnight",
     "@weekly": "every Sunday at midnight", "@monthly": "on the first of every month",
 }
+
+
+BUSY = "A run is already going. It will pick up everything that is new."
 
 
 class PauseIn(BaseModel):
@@ -52,19 +58,22 @@ def _every(seconds: int) -> str:
 
 def _workers_online(session: Session) -> int:
     alive_since = datetime.now(UTC) - timedelta(seconds=SETTINGS.ENGINE_HEARTBEAT_STALE_SECONDS)
-    seen = session.scalars(select(EngineHeartbeat.last_seen_at)).all()
-    return sum((s if s.tzinfo else s.replace(tzinfo=UTC)) > alive_since for s in seen)
+    return session.scalar(select(func.count()).where(EngineHeartbeat.last_seen_at > alive_since)) or 0
 
 
 def _engine_schedule(session: Session) -> dict:
-    """The engine's own timer: documents on an interval, learning only when someone asks."""
-    interval = SETTINGS.SYNC_INTERVAL_SECONDS
-    last = session.scalar(select(Run.created_at).where(Run.pipeline == Pipeline.DOCUMENTS,
-                                                       Run.trigger == RunTrigger.SCHEDULE).order_by(Run.id.desc()))
-    due = (last if last.tzinfo else last.replace(tzinfo=UTC)) + timedelta(seconds=interval) if last else None
-    return {Pipeline.DOCUMENTS: {"schedule": _every(interval) if interval > 0 else None, "paused": None,
-                                 "next_run": due if due and interval > 0 and due > datetime.now(UTC) else None},
-            Pipeline.LEARNING: {"schedule": None, "paused": None, "next_run": None}}
+    """The engine's own timer: documents on an interval, learning as often as the console says."""
+    learning = SETTINGS.LEARNING_SCHEDULE
+    timetable = {Pipeline.DOCUMENTS: (SETTINGS.SYNC_INTERVAL_SECONDS, _every(SETTINGS.SYNC_INTERVAL_SECONDS)),
+                 Pipeline.LEARNING: LEARNING_TIMES.get(learning, (0, None))}
+    planned = {}
+    for pipeline, (interval, words) in timetable.items():
+        last = session.scalar(select(func.max(Run.created_at)).where(Run.pipeline == pipeline,
+                                                                     Run.trigger == RunTrigger.SCHEDULE))
+        due = (last if last.tzinfo else last.replace(tzinfo=UTC)) + timedelta(seconds=interval) if last else None
+        planned[pipeline] = {"schedule": words if interval > 0 else None, "paused": None,
+                             "next_run": due if due and interval > 0 and due > datetime.now(UTC) else None}
+    return planned
 
 
 def _airflow_schedule(session: Session) -> tuple[dict, str | None]:
@@ -150,16 +159,22 @@ def _start_in_airflow(session: Session, pipeline: Pipeline, actor: str) -> bool:
 
 
 @ROUTER.post("/{pipeline}", status_code=202)
-def run_now(pipeline: Pipeline, session: Session = Depends(get_session),
-            actor: str = Depends(console_actor)) -> dict:
-    """Start a run now. Refused while one is going, because it would find the same files."""
+def run_now(pipeline: Pipeline, response: Response, idempotency_key: IdempotencyKey = None,
+            session: Session = Depends(get_session), actor: str = Depends(console_actor)) -> dict:
+    """Start a run now. Refused while one is going, because it would find the same files. A repeat of the request that
+    started it (same Idempotency-Key) hears that it was started, not that something is in the way."""
+    return answer_once(response, idempotency_key, f"run:{actor}", {"pipeline": pipeline},
+                       lambda: _start(pipeline, session, actor))
+
+
+def _start(pipeline: Pipeline, session: Session, actor: str) -> dict:
     going = session.scalar(select(Job.id).join(Run, Run.id == Job.run_id).where(
         Run.pipeline == pipeline, Job.status.in_(ACTIVE)).limit(1))
     if going is not None:
-        raise HTTPException(409, "A run is already going. It will pick up everything that is new.")
+        raise HTTPException(409, BUSY)
     by = "airflow" if _start_in_airflow(session, pipeline, actor) else "engine"
-    if by == "engine":
-        enqueue_job(WHOLE_JOB[pipeline], started_by=actor, pipeline=pipeline)
+    if by == "engine" and start_if_idle(WHOLE_JOB[pipeline], pipeline, RunTrigger.PERSON, actor) is None:
+        raise HTTPException(409, BUSY)
     record(session, PlatformAction.SETTINGS_UPDATED, actor, f"{LABELS[pipeline]} run", "started from the console")
     session.commit()
     airflow.forget()

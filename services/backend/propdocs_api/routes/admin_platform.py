@@ -1,6 +1,5 @@
-"""Settings: single sign-on, access control, people, platform API tokens and the configuration log."""
+"""Settings: single sign-on, access control and the configuration log. People and tokens are in ``admin_people``."""
 
-import secrets
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -21,14 +20,12 @@ from propdocs_api.identity.store import (
 )
 from propdocs_api.schemas.common import PageParams
 from propdocs_api.services.queries import paginate
-from propdocs_core.constants import PlatformAction, Role
-from propdocs_core.crypto import SecretUnreadableError, encrypt_secret, hash_token, mask, using_dev_secret
+from propdocs_core.constants import PlatformAction
+from propdocs_core.crypto import SecretUnreadableError, encrypt_secret, mask, using_dev_secret
 from propdocs_core.db import get_session
-from propdocs_core.models import ApiToken, PlatformEvent, User
+from propdocs_core.models import PlatformEvent
 
 ROUTER = APIRouter(prefix="/api/admin/platform", tags=["admin-platform"])
-ROLES = tuple(Role)
-TOKEN_PREFIX = "pdr_"
 
 
 class ProviderIn(BaseModel):
@@ -41,15 +38,6 @@ class AccessIn(BaseModel):
     require_sign_in: bool
 
 
-class UserIn(BaseModel):
-    role: str | None = None
-    active: bool | None = None
-
-
-class TokenIn(BaseModel):
-    label: str = Field(min_length=1, max_length=80)
-
-
 def _provider_view(session: Session, pid: str) -> dict:
     provider, row = PROVIDERS[pid], provider_row(session, pid)
     try:
@@ -60,7 +48,7 @@ def _provider_view(session: Session, pid: str) -> dict:
         "id": pid, "name": provider.name, "docs_url": provider.docs_url, "enabled": row.enabled,
         "redirect_uri": oidc.redirect_uri(provider), "setup_steps": list(provider.setup_steps),
         "fields": [{"key": f.key, "label": f.label, "help": f.help, "placeholder": f.placeholder,
-                    "secret": f.secret, "optional": f.optional} for f in provider.fields],
+                    "secret": f.secret, "optional": f.optional, "multiline": f.multiline} for f in provider.fields],
         "config": {f.key: row.config.get(f.key, "") for f in provider.fields if not f.secret},
         "secret_hint": secret_hint, "secret_readable": secret_ok, "last_test": row.last_test,
         "updated_by": row.updated_by, "updated_at": row.updated_at,
@@ -72,7 +60,7 @@ def identity(request: Request, session: Session = Depends(get_session), _: str =
     session.commit()  # persists rows created on first view
     return {"providers": [_provider_view(session, pid) for pid in PROVIDERS],
             "require_sign_in": sign_in_required(session), "dev_secret_key": using_dev_secret(),
-            "session": current_session(request)}
+            "session": current_session(request, session)}
 
 
 @ROUTER.put("/identity/{pid}")
@@ -130,7 +118,7 @@ def test_identity(pid: str, body: ProviderIn, session: Session = Depends(get_ses
 def update_access(body: AccessIn, request: Request, session: Session = Depends(get_session),
                   actor: str = Depends(require_admin)) -> dict:
     if body.require_sign_in:
-        signed_in = current_session(request)
+        signed_in = current_session(request, session)
         if not signed_in or signed_in.get("role") != "ADMIN":
             raise HTTPException(409, "sign in through your directory as an administrator first, so you cannot "
                                      "lock yourself out")
@@ -138,58 +126,6 @@ def update_access(body: AccessIn, request: Request, session: Session = Depends(g
     record(session, PlatformAction.ACCESS_UPDATED, actor, REQUIRE_SIGN_IN, str(body.require_sign_in))
     session.commit()
     return {"require_sign_in": body.require_sign_in}
-
-
-@ROUTER.get("/users")
-def users(session: Session = Depends(get_session), _: str = Depends(require_admin)) -> list[dict]:
-    rows = session.scalars(select(User).order_by(User.last_sign_in_at.desc().nulls_last()))
-    return [{"id": u.id, "email": u.email, "name": u.name, "provider": u.provider, "role": u.role,
-             "active": u.active, "last_sign_in_at": u.last_sign_in_at} for u in rows]
-
-
-@ROUTER.patch("/users/{user_id}")
-def update_user(user_id: int, body: UserIn, session: Session = Depends(get_session),
-                actor: str = Depends(require_admin)) -> dict:
-    user = session.get(User, user_id)
-    if user is None:
-        raise HTTPException(404, "unknown user")
-    if body.role is not None:
-        if body.role not in ROLES:
-            raise HTTPException(422, f"role must be one of {', '.join(ROLES)}")
-        user.role = body.role
-    if body.active is not None:
-        user.active = body.active
-    record(session, PlatformAction.ACCESS_UPDATED, actor, user.email, f"role={user.role} active={user.active}")
-    session.commit()
-    return {"id": user.id, "role": user.role, "active": user.active}
-
-
-@ROUTER.get("/tokens")
-def tokens(session: Session = Depends(get_session), _: str = Depends(require_admin)) -> list[dict]:
-    rows = session.scalars(select(ApiToken).where(ApiToken.revoked.is_(False)).order_by(ApiToken.id.desc()))
-    return [{"id": t.id, "label": t.label, "prefix": t.prefix, "created_by": t.created_by,
-             "created_at": t.created_at, "last_used_at": t.last_used_at} for t in rows]
-
-
-@ROUTER.post("/tokens")
-def create_token(body: TokenIn, session: Session = Depends(get_session), actor: str = Depends(require_admin)) -> dict:
-    plain = TOKEN_PREFIX + secrets.token_urlsafe(32)
-    token = ApiToken(label=body.label.strip(), token_hash=hash_token(plain), prefix=plain[:10], created_by=actor)
-    session.add(token)
-    record(session, PlatformAction.MCP_TOKEN_CREATED, actor, body.label)
-    session.commit()
-    return {"id": token.id, "label": token.label, "token": plain}  # the only time the plain value leaves
-
-
-@ROUTER.delete("/tokens/{token_id}")
-def revoke_token(token_id: int, session: Session = Depends(get_session), actor: str = Depends(require_admin)) -> dict:
-    token = session.get(ApiToken, token_id)
-    if token is None:
-        raise HTTPException(404, "unknown token")
-    token.revoked = True
-    record(session, PlatformAction.MCP_TOKEN_REVOKED, actor, token.label)
-    session.commit()
-    return {"revoked": token_id}
 
 
 @ROUTER.get("/events")

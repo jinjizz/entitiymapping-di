@@ -1,4 +1,4 @@
-"""OpenID Connect, authorization-code flow with PKCE, against Entra ID or Google directly.
+"""OpenID Connect, authorization-code flow with PKCE, against the company directory itself.
 
 ``authorize_url`` starts sign-in; ``exchange_code`` finishes it and returns the verified claims. The id_token
 is verified here, not trusted: signature against the directory's published keys (JWKS), issuer, audience,
@@ -23,6 +23,7 @@ from propdocs_core.constants import IdentityProviderId
 HTTP_TIMEOUT_SECONDS = 8.0
 DISCOVERY_TTL_SECONDS = 3600
 CLOCK_SKEW_SECONDS = 120
+ALGORITHMS = ["RS256", "PS256", "ES256"]  # signatures only: never a shared secret, never "none"
 _CACHE: dict[str, tuple[float, dict]] = {}
 
 
@@ -38,6 +39,9 @@ class Check:
 
 
 def redirect_uri(provider: Provider) -> str:
+    """Where the directory sends people back to; an administrator registers it there."""
+    if provider.id == IdentityProviderId.SAML:
+        return f"{SETTINGS.ADMIN_PUBLIC_URL.rstrip('/')}/api/auth/saml/acs"
     return f"{SETTINGS.ADMIN_PUBLIC_URL.rstrip('/')}/api/auth/callback/{provider.id.lower()}"
 
 
@@ -102,7 +106,7 @@ def verify_id_token(provider: Provider, config: dict, id_token: str, nonce: str)
             jwk = next((k for k in keys if k.get("kid") == header.get("kid")), None)
         if jwk is None:
             raise OidcError("id_token signed with an unknown key")
-        claims = jwt.decode(id_token, jwt.PyJWK(jwk).key, algorithms=["RS256"], audience=config["client_id"],
+        claims = jwt.decode(id_token, jwt.PyJWK(jwk).key, algorithms=ALGORITHMS, audience=config["client_id"],
                             issuer=_expected_issuer(provider, config, meta), leeway=CLOCK_SKEW_SECONDS)
     except jwt.PyJWTError as exc:
         raise OidcError(f"id_token rejected: {exc}") from exc
@@ -133,6 +137,8 @@ def _probe_client(provider: Provider, config: dict, secret: str, token_endpoint:
     Entra: a client-credentials token request succeeds only with a valid secret. Google: exchanging a bogus
     code answers ``invalid_grant`` when the client authenticated and ``invalid_client`` when it did not.
     """
+    if provider.id == IdentityProviderId.OIDC:
+        return Check("client", "WARN", "The client ID and secret are proven when the first person signs in.")
     if provider.id == IdentityProviderId.ENTRA:
         form = {"grant_type": "client_credentials", "client_id": config["client_id"], "client_secret": secret,
                 "scope": "https://graph.microsoft.com/.default"}
@@ -158,6 +164,10 @@ def test_connection(provider: Provider, config: dict, secret: str) -> list[Check
     problems = provider.config_problems(config, bool(secret))
     if problems:
         return [Check("config", "FAIL", p) for p in problems]
+    if provider.id == IdentityProviderId.SAML:
+        from propdocs_api.identity import saml
+
+        return saml.checks(config)
     checks = [Check("config", "OK", "All required settings are present.")]
     try:
         _CACHE.pop(provider.discovery_url(config), None)

@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from propdocs_api import platform_mcp
+from propdocs_api.identity.client import SameSiteOnly, limit_public
 from propdocs_api.identity.roles import area_guard
 from propdocs_api.identity.session import console_actor
 from propdocs_api.routes import (
@@ -20,13 +21,17 @@ from propdocs_api.routes import (
     admin_environment,
     admin_matching,
     admin_ops,
+    admin_people,
     admin_platform,
     admin_properties,
     admin_runs,
     auth,
+    auth_directory,
     enquiries,
+    health,
     internal,
     listings,
+    scim,
     site_content,
 )
 from propdocs_core import environment, runtime
@@ -34,6 +39,7 @@ from propdocs_core.config import SETTINGS
 from propdocs_core.crypto import using_dev_secret
 from propdocs_core.db import get_session, init_db, session_scope
 from propdocs_core.logs import configure_logging
+from propdocs_core.observability import RequestTrace
 from propdocs_core.preflight import require_safe_configuration
 
 configure_logging("backend")
@@ -61,29 +67,35 @@ def create_app() -> FastAPI:
         async with platform_mcp.lifespan(mcp_app):
             yield
 
-    app = FastAPI(title="PropDocs Resolver", version="1.1.0", lifespan=lifespan,
-                  description="Connect, resolve and publish property documents with human-in-the-loop review.")
-    app.add_middleware(CORSMiddleware, allow_origins=SETTINGS.CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"],
-                       allow_credentials=True)
+    production = SETTINGS.ENVIRONMENT == "production"
+    app = FastAPI(title="PropDocs Resolver", version="2.0.0", lifespan=lifespan,
+                  description="Connect, resolve and publish property documents with human-in-the-loop review.",
+                  openapi_url=None if production else "/openapi.json")  # also switches /docs off
+    if not production:  # the browser apps reach the API through their own address; only development crosses origins
+        app.add_middleware(CORSMiddleware, allow_origins=SETTINGS.CORS_ORIGINS, allow_methods=["*"],
+                           allow_headers=["*"], allow_credentials=True)
+    app.add_middleware(SameSiteOnly)
+    app.add_middleware(RequestTrace, service="backend")  # outermost: sees every answer, refusals too
+    app.include_router(health.ROUTER)
     # Settings saved in the console reach every route, not only the console's own.
-    for router in (listings.ROUTER, site_content.PUBLIC, enquiries.PUBLIC, auth.ROUTER, internal.ROUTER):
-        app.include_router(router, dependencies=[Depends(refresh_runtime)])
+    fresh = Depends(refresh_runtime)
+    for router in (listings.ROUTER, site_content.PUBLIC, enquiries.PUBLIC):
+        app.include_router(router, dependencies=[Depends(limit_public), fresh])
+    for router in (auth.ROUTER, auth_directory.ROUTER, internal.ROUTER):
+        app.include_router(router, dependencies=[fresh])
     # Sign-in enforcement for every console route when it is switched on, and fresh console-edited settings.
     # Each console area is also gated by role (identity/roles.py): reads and changes separately.
-    gate = [Depends(console_actor), Depends(refresh_runtime)]
+    gate = [Depends(console_actor), fresh]
     areas = ((admin_documents.ROUTER, "documents"), (admin_matching.ROUTER, "matching"),
              (admin_ops.ROUTER, "operations"), (site_content.ADMIN, "website"), (enquiries.ADMIN, "enquiries"),
-             (admin_platform.ROUTER, "platform"), (admin_connections.ROUTER, "connections"),
+             (admin_platform.ROUTER, "platform"), (admin_people.ROUTER, "platform"),
+             (admin_connections.ROUTER, "connections"),
              (admin_properties.ROUTER, "properties"), (admin_runs.ROUTER, "operations"),
              (admin_environment.ROUTER, "platform"))
     for router, area in areas:
         app.include_router(router, dependencies=[*gate, Depends(area_guard(area))])
+    scim.install(app)
     app.mount(platform_mcp.MCP_PATH, gated_mcp)
-
-    @app.get("/api/health")
-    def health() -> dict:
-        return {"status": "ok"}
-
     return app
 
 

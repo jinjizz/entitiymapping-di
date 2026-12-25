@@ -33,6 +33,15 @@ def dashboard(session: Session) -> dict:
     }
 
 
+def published_without_approval(session: Session) -> int:
+    """The hard invariant: a published document must be accepted and of a public type. Must always be 0."""
+    return session.scalar(
+        select(func.count()).select_from(Assignment).join(Document, Document.id == Assignment.document_id)
+        .where(Assignment.is_published.is_(True),
+               or_(Document.status.not_in(ACCEPTED_STATUSES), Document.doc_type.not_in(PUBLIC_DOC_TYPES)))
+    ) or 0
+
+
 def monitoring(session: Session, by_status: dict[str, int]) -> dict:
     """Operational health: the numbers an on-call engineer and an auditor both watch."""
     resolved = sum(v for k, v in by_status.items() if k not in (DocStatus.NEW, DocStatus.EXTRACTED, DocStatus.ERROR))
@@ -41,16 +50,10 @@ def monitoring(session: Session, by_status: dict[str, int]) -> dict:
     )
     if oldest is not None and oldest.tzinfo is None:
         oldest = oldest.replace(tzinfo=UTC)
-    # Hard invariant: a published document must be accepted and of a public type. Must always be 0.
-    violations = session.scalar(
-        select(func.count()).select_from(Assignment).join(Document, Document.id == Assignment.document_id)
-        .where(Assignment.is_published.is_(True),
-               or_(Document.status.not_in(ACCEPTED_STATUSES), Document.doc_type.not_in(PUBLIC_DOC_TYPES)))
-    ) or 0
     return {
         "auto_match_rate": round(by_status.get(DocStatus.AUTO_ACCEPTED, 0) / resolved, 4) if resolved else 0.0,
         "review_queue_oldest_minutes": round((datetime.now(UTC) - oldest).total_seconds() / 60, 1) if oldest else 0,
-        "published_without_approval": violations,
+        "published_without_approval": published_without_approval(session),
     }
 
 

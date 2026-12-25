@@ -3,17 +3,18 @@
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from propdocs_api.identity.session import console_actor
 from propdocs_api.identity.store import record
+from propdocs_api.services.answers import public_answer
 from propdocs_api.site.definitions import PHOTO_LIBRARY, PLACEHOLDERS, ContentError, validate
 from propdocs_api.site.pages import PAGES
 from propdocs_core.config import SETTINGS
 from propdocs_core.constants import PlatformAction
-from propdocs_core.db import get_session
+from propdocs_core.db import get_public_session, get_session
 from propdocs_core.models import SiteContent, SiteRevision
 
 PUBLIC = APIRouter(prefix="/api/listings/site", tags=["site"])
@@ -40,10 +41,13 @@ def _merged(page_id: str, content: dict) -> dict:
 
 
 @PUBLIC.get("")
-def public_content(session: Session = Depends(get_session)) -> dict:
+def public_content(request: Request, session: Session = Depends(get_public_session)) -> Response:
     """Every page's live content in one response; the website caches it."""
-    rows = {r.page_id: r for r in session.scalars(select(SiteContent))}
-    return {pid: _merged(pid, rows[pid].published if pid in rows else {}) for pid in PAGES}
+    def compute() -> dict:
+        live = dict(session.execute(select(SiteContent.page_id, SiteContent.published)).all())  # never the draft
+        return {pid: _merged(pid, live.get(pid) or {}) for pid in PAGES}
+
+    return public_answer(request, "site", compute)
 
 
 @PUBLIC.get("/console")

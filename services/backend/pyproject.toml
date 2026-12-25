@@ -14,6 +14,11 @@ dependencies = [
     "uvicorn[standard]==0.48.0",
     "python-multipart==0.0.29",
     "mcp==2.3.0",
+    # SAML: signatures are checked by libxmlsec, through the library most Python products use for it.
+    "python3-saml==1.16.0",
+    "xmlsec==1.3.18",
+    "lxml==6.2.1",
+    "segno==1.6.6",
 ]
 
 [tool.setuptools.packages.find]

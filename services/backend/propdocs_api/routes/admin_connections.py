@@ -9,8 +9,7 @@ import re
 from datetime import UTC, datetime
 
 import anyio
-from fastapi import APIRouter, Depends, HTTPException
-from mcp.client.client import Client
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -18,13 +17,15 @@ from sqlalchemy.orm import Session
 from propdocs_api.identity.session import console_actor
 from propdocs_api.identity.store import record
 from propdocs_api.schemas.common import PageParams
+from propdocs_api.services.answers import IdempotencyKey, answer_once
 from propdocs_api.services.queries import paginate
 from propdocs_core.config import SETTINGS
 from propdocs_core.connectors.catalog import CATALOG, NAME_PATTERN, config_problems, secret_field
 from propdocs_core.constants import JobKind, PlatformAction
-from propdocs_core.crypto import SecretUnreadableError, decrypt_secret, encrypt_secret, mask
+from propdocs_core.crypto import SecretUnreadableError, decrypt_secret, encrypt_secret, hash_token, mask
 from propdocs_core.db import get_session
 from propdocs_core.jobs import enqueue_job
+from propdocs_core.mcp_link import connectors_client
 from propdocs_core.models import Connection, ConnectorCall, Document, Source
 
 ROUTER = APIRouter(prefix="/api/admin/connections", tags=["admin-connections"])
@@ -58,7 +59,7 @@ def _mcp(tool: str, arguments: dict) -> dict:
         raise HTTPException(503, "connectors service is not configured (PDR_CONNECTORS_MCP_URL)")
 
     async def run() -> dict:
-        async with Client(SETTINGS.CONNECTORS_MCP_URL, read_timeout_seconds=90) as client:
+        async with connectors_client(SETTINGS.CONNECTORS_MCP_URL, 90) as client:
             result = await client.call_tool(tool, arguments)
         text = "".join(getattr(block, "text", "") for block in result.content)
         if result.is_error:
@@ -108,7 +109,14 @@ def connections(session: Session = Depends(get_session), _: str = Depends(connec
 
 
 @ROUTER.post("")
-def create(body: ConnectionIn, session: Session = Depends(get_session), actor: str = Depends(connection_actor)) -> dict:
+def create(body: ConnectionIn, response: Response, idempotency_key: IdempotencyKey = None,
+           session: Session = Depends(get_session), actor: str = Depends(connection_actor)) -> dict:
+    """Adds a source, switched off until its test passes. Once per Idempotency-Key."""
+    asked = {**body.model_dump(), "secret": hash_token(body.secret or "")}
+    return answer_once(response, idempotency_key, f"connection:{actor}", asked, lambda: _create(body, session, actor))
+
+
+def _create(body: ConnectionIn, session: Session, actor: str) -> dict:
     name = body.name.strip()
     if body.kind not in CATALOG:
         raise HTTPException(422, f"unknown connector kind {body.kind}")

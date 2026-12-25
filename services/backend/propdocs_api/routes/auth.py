@@ -1,49 +1,52 @@
-"""Console sign-in through Microsoft Entra ID or Google Workspace (OpenID Connect, no broker), plus one-click
-sign-in as a demo user of each role when ``PDR_DEMO_LOGIN`` is on (local demos only)."""
+"""Console sign-in: what the sign-in page offers, who is signed in, the second step, and signing out.
 
-import secrets
-from datetime import UTC, datetime
+Signing in through the company directory is in ``auth_directory``. The one-click demo accounts work only while
+``PDR_DEMO_LOGIN`` is on, for trying PropDocs out."""
+
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
-from sqlalchemy import func, select
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from propdocs_api.identity import oidc, setup_link
+from propdocs_api.identity import accounts, second_factor, setup_link
+from propdocs_api.identity.client import limit_sign_in
 from propdocs_api.identity.providers import PROVIDERS
 from propdocs_api.identity.roles import ROLE_INFO, permissions
 from propdocs_api.identity.session import (
+    any_session,
     current_session,
     end_session,
+    end_sessions,
     issue_session,
-    pending_signin,
-    start_signin,
+    renew_token,
 )
-from propdocs_api.identity.store import provider_row, provider_secret, record, sign_in_required
+from propdocs_api.identity.store import provider_row, record, sign_in_required
 from propdocs_core.config import SETTINGS
 from propdocs_core.constants import PlatformAction, Role
+from propdocs_core.crypto import SecretUnreadableError
 from propdocs_core.db import get_session
 from propdocs_core.models import User
 
 ROUTER = APIRouter(prefix="/api/auth", tags=["auth"])
 SIGNIN_PAGE = "/signin"
-DEMO_PROVIDER = "DEMO"
 DEMO_DOMAIN = "northgate.example"
 DEMO_ROLES = tuple(Role)
 DEMO_NAMES = {Role.ADMIN: "Alex Admin", Role.DOCUMENT_MANAGER: "Dana Documents", Role.WEBSITE_EDITOR: "Wren Website"}
+
+
+class CodeIn(BaseModel):
+    code: str = Field(min_length=6, max_length=40)
 
 
 def _demo_email(role: Role) -> str:
     return f"{role.lower().replace('_', '.')}@{DEMO_DOMAIN}"
 
 
-def _console(path: str) -> str:
+def console(path: str) -> str:
+    """An address inside the console, for a browser."""
     return f"{SETTINGS.ADMIN_PUBLIC_URL.rstrip('/')}{path}"
-
-
-def _fail(reason: str) -> RedirectResponse:
-    return RedirectResponse(_console(f"{SIGNIN_PAGE}?error={quote(reason)}"), status_code=303)
 
 
 def _links() -> dict:
@@ -64,19 +67,23 @@ def providers(session: Session = Depends(get_session)) -> dict:
 
 @ROUTER.get("/me")
 def me(request: Request, session: Session = Depends(get_session)) -> dict:
-    """Who is signed in, and what their role may see and change (the console builds its menu from this)."""
-    signed_in = current_session(request)
-    role = signed_in.get("role") if signed_in else None
+    """Who is signed in, and what their role may see and change (the console builds its menu from this).
+
+    ``second_step`` is set while the person still owes a code; until then they are not signed in."""
+    found = any_session(request, session)
+    signed_in = current_session(request, session)
+    role = signed_in["role"] if signed_in else None
+    account = session.get(User, signed_in["user_id"]) if signed_in else None
     return {"organisation": SETTINGS.ORGANISATION, "links": _links(), "signed_in": bool(signed_in),
-            "sign_in_required": sign_in_required(session),
-            "user": {"email": signed_in["sub"], "name": signed_in.get("name"), "role": role,
-                     "role_label": ROLE_INFO.get(role, {}).get("label", role),
-                     "provider": signed_in.get("provider")} if signed_in else None,
+            "sign_in_required": sign_in_required(session), "second_step": found["second_step"] if found else None,
+            "user": {"email": signed_in["sub"], "name": signed_in["name"], "role": role,
+                     "role_label": ROLE_INFO.get(role, {}).get("label", role), "provider": signed_in["provider"],
+                     "second_factor": bool(account and account.totp_confirmed_at)} if signed_in else None,
             "permissions": permissions(role)}
 
 
-@ROUTER.post("/demo/{role}")
-def demo_login(role: str, session: Session = Depends(get_session)) -> JSONResponse:
+@ROUTER.post("/demo/{role}", dependencies=[Depends(limit_sign_in)])
+def demo_login(role: str, request: Request, session: Session = Depends(get_session)) -> JSONResponse:
     """Signs in as the demo user of a role. Only when PDR_DEMO_LOGIN is on; recorded like any sign-in."""
     if not SETTINGS.DEMO_LOGIN:
         raise HTTPException(404, "demo sign-in is off")
@@ -84,122 +91,91 @@ def demo_login(role: str, session: Session = Depends(get_session)) -> JSONRespon
         chosen = Role(role.upper())
     except ValueError as exc:
         raise HTTPException(404, "unknown role") from exc
-    if chosen not in DEMO_ROLES:
-        raise HTTPException(404, "unknown role")
     email = _demo_email(chosen)
-    user = session.scalar(select(User).where(User.email == email))
-    if user is None:
-        user = User(email=email, provider=DEMO_PROVIDER, subject=email, role=chosen, active=True)
-        session.add(user)
-    if not user.active:
-        record(session, PlatformAction.SIGN_IN_DENIED, email, DEMO_PROVIDER, "account deactivated in PropDocs")
-        session.commit()
-        raise HTTPException(403, "this demo account has been deactivated")
-    user.name, user.last_sign_in_at = DEMO_NAMES[chosen], datetime.now(UTC)
-    record(session, PlatformAction.SIGN_IN, email, DEMO_PROVIDER, f"role={user.role}")
-    session.commit()
+    try:
+        known = accounts.find(session, email)
+        user = accounts.admit(session, accounts.DEMO, email, DEMO_NAMES[chosen], email,
+                              role=Role(known.role) if known else chosen)
+    except accounts.RefusedError as exc:
+        raise HTTPException(403, "this demo account has been deactivated") from exc
     response = JSONResponse({"signed_in": True, "role": user.role})
-    issue_session(response, email, user.name, DEMO_PROVIDER, user.role)
+    issue_session(session, request, response, user, accounts.DEMO)
     return response
 
 
-@ROUTER.get("/setup/{token}")
-def setup(token: str, session: Session = Depends(get_session)) -> RedirectResponse:
+@ROUTER.get("/setup/{token}", dependencies=[Depends(limit_sign_in)])
+def setup(token: str, request: Request, session: Session = Depends(get_session)) -> RedirectResponse:
     """Signs in the person installing the platform, once, so they can connect the company directory.
 
     The link is made on the server (``python -m propdocs_api.cli.setup_link``): having a shell there is the proof."""
-    if not setup_link.redeem(session, token):
-        record(session, PlatformAction.SIGN_IN_DENIED, setup_link.EMAIL, setup_link.PROVIDER, "setup link not valid")
-        session.commit()
-        return _fail("this setup link was already used or has expired; create a new one on the server")
-    user = session.scalar(select(User).where(User.email == setup_link.EMAIL))
-    if user is None:
-        user = User(email=setup_link.EMAIL, provider=setup_link.PROVIDER, subject=setup_link.EMAIL, role=Role.ADMIN,
-                    active=True)
-        session.add(user)
-    user.name, user.last_sign_in_at = "Platform setup", datetime.now(UTC)
-    record(session, PlatformAction.SIGN_IN, setup_link.EMAIL, setup_link.PROVIDER, "role=ADMIN")
-    session.commit()
-    response = RedirectResponse(_console("/settings"), status_code=303)
-    issue_session(response, setup_link.EMAIL, user.name, setup_link.PROVIDER, Role.ADMIN)
+    try:
+        if not setup_link.redeem(session, token):
+            accounts.refuse(session, setup_link.PROVIDER, setup_link.EMAIL, "setup link not valid",
+                            "this setup link was already used or has expired; create a new one on the server")
+        user = accounts.admit(session, setup_link.PROVIDER, setup_link.EMAIL, "Platform setup", setup_link.EMAIL,
+                              role=Role.ADMIN)
+    except accounts.RefusedError as exc:
+        return sign_in_failed(str(exc))
+    response = RedirectResponse(console("/settings"), status_code=303)
+    issue_session(session, request, response, user, setup_link.PROVIDER)
     return response
 
 
-@ROUTER.get("/login/{provider_id}")
-def login(provider_id: str, session: Session = Depends(get_session)) -> RedirectResponse:
-    provider = PROVIDERS.get(provider_id.upper())
-    if provider is None:
-        raise HTTPException(404, "unknown identity provider")
-    row = provider_row(session, provider.id)
-    if not row.enabled:
-        return _fail(f"{provider.name} sign-in is not enabled")
-    state, nonce = secrets.token_urlsafe(24), secrets.token_urlsafe(24)
-    verifier, challenge = oidc.pkce_pair()
+def sign_in_failed(reason: str) -> RedirectResponse:
+    """Back to the sign-in page, with the reason in words."""
+    return RedirectResponse(console(f"{SIGNIN_PAGE}?error={quote(reason[:300])}"), status_code=303)
+
+
+@ROUTER.post("/second-step/begin", dependencies=[Depends(limit_sign_in)])
+def begin_second_step(request: Request, session: Session = Depends(get_session)) -> dict:
+    """Start setting up an authenticator app: the secret as a QR code and as text, for this one time."""
+    found = any_session(request, session)
+    if not found:
+        raise HTTPException(401, "sign in first")
+    user = session.get(User, found["user_id"], with_for_update=True, populate_existing=True)
     try:
-        url = oidc.authorize_url(provider, row.config, state, nonce, challenge)
-    except oidc.OidcError as exc:
-        return _fail(str(exc))
-    response = RedirectResponse(url, status_code=303)
-    start_signin(response, provider.id, state, nonce, verifier)
-    return response
-
-
-def _role_for(session: Session, email: str) -> str:
-    existing = session.scalar(select(User).where(User.email == email))
-    if existing:
-        return existing.role
-    has_admin = session.scalar(select(func.count()).select_from(User)
-                               .where(User.role == "ADMIN", User.provider.not_in((setup_link.PROVIDER, DEMO_PROVIDER))))
-    return Role.DOCUMENT_MANAGER if has_admin else Role.ADMIN  # the first person through a directory administers it
-
-
-@ROUTER.get("/callback/{provider_id}")
-def callback(provider_id: str, request: Request, code: str = "", state: str = "", error: str = "",
-             error_description: str = "", session: Session = Depends(get_session)) -> RedirectResponse:
-    provider = PROVIDERS.get(provider_id.upper())
-    pending = pending_signin(request)
-    if provider is None or pending is None or pending.get("provider") != provider.id:
-        return _fail("sign-in expired or was started elsewhere; try again")
-    if error:
-        return _fail(error_description or error)
-    if not secrets.compare_digest(state, str(pending.get("state", ""))):
-        return _fail("sign-in state did not match")
-    row = provider_row(session, provider.id)
-    try:
-        claims = oidc.exchange_code(provider, row.config, provider_secret(row), code, pending["verifier"],
-                                    pending["nonce"])
-    except oidc.OidcError as exc:
-        return _fail(str(exc))
-    email = str(claims.get("email") or claims.get("preferred_username") or "").lower()
-    refusal = provider.organisation_check(row.config, claims) or (None if email else "directory sent no email")
-    if refusal:
-        record(session, PlatformAction.SIGN_IN_DENIED, email or "unknown", provider.id, refusal)
-        session.commit()
-        return _fail(refusal)
-    user = session.scalar(select(User).where(User.email == email))
-    if user is not None and not user.active:
-        record(session, PlatformAction.SIGN_IN_DENIED, email, provider.id, "account deactivated in PropDocs")
-        session.commit()
-        return _fail("your PropDocs access has been removed")
-    role = _role_for(session, email)
-    if user is None:
-        user = User(email=email, provider=provider.id, subject=str(claims.get("oid") or claims["sub"]), role=role)
-        session.add(user)
-    user.name, user.last_sign_in_at = claims.get("name"), datetime.now(UTC)
-    record(session, PlatformAction.SIGN_IN, email, provider.id)
+        answer = second_factor.begin(user)
+    except second_factor.SecondFactorError as exc:
+        raise HTTPException(409, str(exc)) from exc
     session.commit()
-    response = RedirectResponse(_console("/"), status_code=303)
-    issue_session(response, email, user.name, provider.id, user.role)
+    return answer
+
+
+@ROUTER.post("/second-step", dependencies=[Depends(limit_sign_in)])
+def second_step(body: CodeIn, request: Request, session: Session = Depends(get_session)) -> JSONResponse:
+    """Check a code. The first correct one confirms the app and answers with the recovery codes, once."""
+    found = any_session(request, session)
+    if not found:
+        raise HTTPException(401, "your sign-in expired; start again")
+    try:
+        proof, recovery = second_factor.check(session, found["user_id"], body.code)
+    except second_factor.SecondFactorError as exc:
+        session.rollback()
+        record(session, PlatformAction.SIGN_IN_DENIED, found["sub"], found["provider"], "second step: wrong code")
+        session.commit()
+        raise HTTPException(422, str(exc)) from exc
+    except SecretUnreadableError as exc:
+        raise HTTPException(409, "your authenticator cannot be checked any more; ask an administrator to reset "
+                                 "it") from exc
+    if recovery:
+        record(session, PlatformAction.SECOND_FACTOR, found["sub"], found["sub"], "authenticator app set up")
+    elif proof == second_factor.BY_RECOVERY:
+        record(session, PlatformAction.SECOND_FACTOR, found["sub"], found["sub"], "used a recovery code")
+    response = JSONResponse({"signed_in": True, "recovery_codes": recovery})
+    renew_token(session, response, found["sid"], proof)
+    session.commit()
     return response
 
 
 @ROUTER.post("/logout")
-def logout(request: Request, session: Session = Depends(get_session)) -> RedirectResponse:
-    """Ends the session and records the sign-out; the browser lands on the sign-in page."""
-    signed_in = current_session(request)
-    if signed_in:
-        record(session, PlatformAction.SIGN_OUT, str(signed_in["sub"]), signed_in.get("provider"))
+def logout(request: Request, everywhere: bool = False, session: Session = Depends(get_session)) -> RedirectResponse:
+    """Ends this session, or with ``everywhere`` every session of this person, and lands on the sign-in page."""
+    found = any_session(request, session)
+    if found:
+        ended = end_sessions(session, found["user_id"], None if everywhere else found["sid"])
+        record(session, PlatformAction.SIGN_OUT, found["sub"], found["provider"],
+               f"everywhere, {ended} sessions" if everywhere else None)
         session.commit()
-    response = RedirectResponse(_console(f"{SIGNIN_PAGE}?signed_out=1"), status_code=303)
+    response = RedirectResponse(console(f"{SIGNIN_PAGE}?signed_out=1"), status_code=303)
     end_session(response)
     return response

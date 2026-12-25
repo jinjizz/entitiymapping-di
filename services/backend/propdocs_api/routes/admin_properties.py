@@ -4,15 +4,17 @@ Attaching a document is not here on purpose: it is ``POST /api/admin/documents/{
 decision the review queue makes, so the publication rule has a single path.
 """
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from propdocs_api.identity.session import console_actor
 from propdocs_api.identity.store import record
 from propdocs_api.schemas.dto import PropertyOut
 from propdocs_api.search import refresh_properties
+from propdocs_api.services.answers import IdempotencyKey, answer_once
 from propdocs_core.constants import DocStatus, PlatformAction
 from propdocs_core.db import get_session
 from propdocs_core.models import Assignment, Document, MatchCandidate, Property, Source
@@ -100,9 +102,16 @@ def get_property(property_id: int, session: Session = Depends(get_session)) -> P
 
 
 @ROUTER.post("", response_model=PropertyDetail, status_code=201)
-def create_property(body: PropertyIn, background: BackgroundTasks, session: Session = Depends(get_session),
-                    actor: str = Depends(console_actor)) -> PropertyDetail:
-    """Adds a property. The next matching run can file documents to it; search picks it up straight away."""
+def create_property(body: PropertyIn, background: BackgroundTasks, response: Response,
+                    idempotency_key: IdempotencyKey = None, session: Session = Depends(get_session),
+                    actor: str = Depends(console_actor)) -> dict:
+    """Adds a property, once per Idempotency-Key. The next matching run can file documents to it; search picks it up
+    straight away."""
+    return answer_once(response, idempotency_key, f"property:{actor}", body.model_dump(),
+                       lambda: _create(body, background, session, actor))
+
+
+def _create(body: PropertyIn, background: BackgroundTasks, session: Session, actor: str) -> PropertyDetail:
     # An imported list can use any identifier, so only ten-digit ones in our own range count towards the next.
     ours = [int(p) for p in session.scalars(select(Property.pin).where(Property.pin.like("9" + "_" * 9)))
             if p.isdigit()]
@@ -115,7 +124,10 @@ def create_property(body: PropertyIn, background: BackgroundTasks, session: Sess
     fields = body.model_dump(exclude={"property_code", "lat", "long"})
     prop = Property(pin=pin, property_code=code, lat=lat, long=long, **fields)
     session.add(prop)
-    session.flush()
+    try:
+        session.flush()
+    except IntegrityError as exc:  # two people adding one in the same instant
+        raise HTTPException(409, "somebody else added a property at the same moment; please try again") from exc
     _log(session, PlatformAction.PROPERTY_ADDED, actor, prop, f"added {prop.full_address}")
     session.commit()
     background.add_task(refresh_properties, [prop.id])

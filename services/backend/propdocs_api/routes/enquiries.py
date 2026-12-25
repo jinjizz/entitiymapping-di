@@ -1,19 +1,20 @@
 """Website enquiries: the public contact form posts here; the website team works through them in the console."""
 
-import time
-from collections import defaultdict, deque
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from propdocs_api.identity.client import client_address
 from propdocs_api.identity.session import console_actor
 from propdocs_api.identity.store import record
+from propdocs_api.services.answers import IdempotencyKey, answer_once
 from propdocs_api.site.definitions import EMAIL
+from propdocs_core import cache
 from propdocs_core.constants import EnquiryStatus, PlatformAction
-from propdocs_core.db import get_session
+from propdocs_core.db import get_public_session, get_session
 from propdocs_core.models import Enquiry, Property
 
 PUBLIC = APIRouter(prefix="/api/listings/enquiries", tags=["enquiries"])
@@ -22,7 +23,6 @@ ADMIN = APIRouter(prefix="/api/admin/enquiries", tags=["admin-enquiries"])
 MAX_PER_WINDOW = 5
 WINDOW_SECONDS = 600
 PAGE_SIZE = 25
-_RECENT: dict[str, deque[float]] = defaultdict(deque)
 
 
 class EnquiryIn(BaseModel):
@@ -48,16 +48,6 @@ class EnquiryUpdate(BaseModel):
     note: str | None = Field(None, max_length=400)
 
 
-def _throttle(client: str) -> None:
-    """At most MAX_PER_WINDOW enquiries per address per window, per backend instance: slows floods, not people."""
-    now, recent = time.monotonic(), _RECENT[client]
-    while recent and now - recent[0] > WINDOW_SECONDS:
-        recent.popleft()
-    if len(recent) >= MAX_PER_WINDOW:
-        raise HTTPException(429, "too many enquiries from this address; please try again later")
-    recent.append(now)
-
-
 def _out(row: Enquiry) -> dict:
     return {"id": row.id, "name": row.name, "email": row.email, "phone": row.phone, "company": row.company,
             "topic": row.topic, "property_code": row.property_code, "message": row.message, "status": row.status,
@@ -65,21 +55,20 @@ def _out(row: Enquiry) -> dict:
             "updated_at": row.updated_at}
 
 
-def _client_address(request: Request) -> str:
-    """The visitor's address. Our nginx appends it as the last X-Forwarded-For entry; earlier entries come from
-    the browser and are not trusted."""
-    forwarded = request.headers.get("x-forwarded-for", "")
-    if forwarded:
-        return forwarded.split(",")[-1].strip()
-    return request.client.host if request.client else "unknown"
-
-
 @PUBLIC.post("", status_code=201)
-def submit(body: EnquiryIn, request: Request, session: Session = Depends(get_session)) -> dict:
-    """Stores a contact-form message. A filled honeypot is accepted silently and dropped."""
+def submit(body: EnquiryIn, request: Request, response: Response, idempotency_key: IdempotencyKey = None,
+           session: Session = Depends(get_public_session)) -> dict:
+    """Stores a contact-form message, once per Idempotency-Key. A filled honeypot is accepted silently and dropped."""
     if body.website:
         return {"received": True}
-    _throttle(_client_address(request))
+    return answer_once(response, idempotency_key, "enquiry", body.model_dump(), lambda: _store(body, request, session))
+
+
+def _store(body: EnquiryIn, request: Request, session: Session) -> dict:
+    # Slows floods, not people. Repeats of one message do not count: they never get here.
+    if not cache.allow("enquiry", client_address(request), MAX_PER_WINDOW, WINDOW_SECONDS):
+        raise HTTPException(429, "too many enquiries from this address; please try again later",
+                            headers={"Retry-After": str(WINDOW_SECONDS)})
     code = (body.property_code or "").strip() or None
     if code and session.scalar(select(Property.id).where(Property.property_code == code)) is None:
         code = None  # a stale or mistyped code must not block the message

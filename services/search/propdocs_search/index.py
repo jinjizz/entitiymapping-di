@@ -2,9 +2,14 @@
 
 The index is a projection of the database (the source of truth). The engine asks for a full rebuild
 after every job and the API asks for a per-property refresh after each review decision, so a newly
-published document makes its property searchable as 'has documents' immediately."""
+published document makes its property searchable as 'has documents' immediately.
+
+``OPENSEARCH_INDEX`` is an alias. A rebuild fills a new index behind it and then moves the alias in one step, so
+visitors search the old one until the new one is complete, and a rebuild that dies half way changes nothing."""
 
 import logging
+import time
+import uuid
 from collections.abc import Iterable
 from functools import lru_cache
 
@@ -21,7 +26,7 @@ LOG = logging.getLogger(__name__)
 BACKEND_NAME = "OPENSEARCH"
 TEXT_WITH_RAW = {"type": "text", "fields": {"raw": {"type": "keyword"}}}
 INDEX_BODY = {
-    "settings": {"number_of_shards": 1, "number_of_replicas": 0},
+    "settings": {"number_of_shards": SETTINGS.OPENSEARCH_SHARDS, "number_of_replicas": SETTINGS.OPENSEARCH_REPLICAS},
     "mappings": {
         "properties": {
             "address": {"type": "text"},
@@ -47,7 +52,10 @@ SORTS = {
 
 @lru_cache(maxsize=1)
 def client() -> OpenSearch:
-    return OpenSearch(SETTINGS.OPENSEARCH_URL, timeout=5, max_retries=1, retry_on_timeout=False)
+    login = (SETTINGS.OPENSEARCH_USER, SETTINGS.OPENSEARCH_PASSWORD) if SETTINGS.OPENSEARCH_USER else None
+    trust = {"ca_certs": SETTINGS.OPENSEARCH_CA_FILE} if SETTINGS.OPENSEARCH_CA_FILE else {}
+    return OpenSearch(SETTINGS.OPENSEARCH_URL, http_auth=login, timeout=5, max_retries=1, retry_on_timeout=False,
+                      **trust)
 
 
 def ping() -> bool:
@@ -58,7 +66,7 @@ def ping() -> bool:
         return False
 
 
-def _documents(session: Session, property_ids: Iterable[int] | None) -> Iterable[dict]:
+def _documents(session: Session, property_ids: Iterable[int] | None, index: str) -> Iterable[dict]:
     published = published_counts()
     stmt = (select(Property, published.c.n).outerjoin(published, published.c.property_id == Property.id)
             .where(Property.is_listed.is_(True)))
@@ -66,7 +74,7 @@ def _documents(session: Session, property_ids: Iterable[int] | None) -> Iterable
         stmt = stmt.where(Property.id.in_(list(property_ids)))
     for prop, n in session.execute(stmt).yield_per(1000):
         yield {
-            "_index": SETTINGS.OPENSEARCH_INDEX, "_id": prop.id,
+            "_index": index, "_id": prop.id,
             "address": prop.full_address, "street_name": prop.street_name, "city": prop.city,
             "zipcode": prop.zipcode, "property_code": prop.property_code, "pin": prop.pin,
             "building_sqft": prop.building_sqft, "lot_sqft": prop.lot_sqft, "year_built": prop.year_built,
@@ -74,20 +82,53 @@ def _documents(session: Session, property_ids: Iterable[int] | None) -> Iterable
         }
 
 
-def reindex(session: Session, property_ids: Iterable[int] | None = None) -> int:
-    """Full rebuild when property_ids is None, otherwise an upsert of just those properties."""
-    os_client = client()
-    if property_ids is None and os_client.indices.exists(index=SETTINGS.OPENSEARCH_INDEX):
-        os_client.indices.delete(index=SETTINGS.OPENSEARCH_INDEX)
-    if not os_client.indices.exists(index=SETTINGS.OPENSEARCH_INDEX):
-        os_client.indices.create(index=SETTINGS.OPENSEARCH_INDEX, body=INDEX_BODY)
-    indexed, _ = helpers.bulk(os_client, _documents(session, property_ids), refresh="wait_for")
-    if property_ids is not None:
-        # A property taken off the website must also leave search, or visitors would still find it.
-        hidden = session.scalars(select(Property.id).where(Property.id.in_(list(property_ids)),
-                                                           Property.is_listed.is_(False))).all()
-        actions = ({"_op_type": "delete", "_index": SETTINGS.OPENSEARCH_INDEX, "_id": pid} for pid in hidden)
-        helpers.bulk(os_client, actions, refresh="wait_for", raise_on_error=False)
+def _behind_alias(os_client: OpenSearch) -> list[str]:
+    """The index or indices visitors search now. Usually one; none before the first build."""
+    if not os_client.indices.exists_alias(name=SETTINGS.OPENSEARCH_INDEX):
+        return []
+    return sorted(os_client.indices.get_alias(name=SETTINGS.OPENSEARCH_INDEX))
+
+
+def rebuild(session: Session) -> int:
+    """Build a complete new index next to the live one, then switch to it in one step."""
+    os_client, alias = client(), SETTINGS.OPENSEARCH_INDEX
+    fresh = f"{alias}-{time.strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:6]}"
+    os_client.indices.create(index=fresh, body=INDEX_BODY)
+    try:
+        indexed, _ = helpers.bulk(os_client, _documents(session, None, fresh), refresh="wait_for", request_timeout=60)
+        old = _behind_alias(os_client)
+        actions = [{"remove": {"index": name, "alias": alias}} for name in old]
+        if not old and os_client.indices.exists(index=alias):  # before aliases, the index itself had this name
+            actions.append({"remove_index": {"index": alias}})
+        os_client.indices.update_aliases(body={"actions": [*actions, {"add": {"index": fresh, "alias": alias}}]})
+    except Exception:
+        os_client.indices.delete(index=fresh, ignore=[404])
+        raise
+    _drop_leftovers(os_client, old)
+    return indexed
+
+
+def _drop_leftovers(os_client: OpenSearch, replaced: list[str]) -> None:
+    """Remove the index just replaced. One left by a rebuild that was killed goes after a day."""
+    day_ago = (time.time() - 86_400) * 1000
+    found = os_client.indices.get(index=f"{SETTINGS.OPENSEARCH_INDEX}-*", ignore=[404])
+    for name, about in found.items():
+        if not isinstance(about, dict) or "settings" not in about:
+            continue
+        abandoned = not about.get("aliases") and float(about["settings"]["index"]["creation_date"]) < day_ago
+        if name in replaced or abandoned:
+            os_client.indices.delete(index=name, ignore=[404])
+
+
+def refresh(session: Session, property_ids: Iterable[int]) -> int:
+    """Update just these properties. One taken off the website also leaves search."""
+    os_client, ids = client(), list(property_ids)
+    if not _behind_alias(os_client):
+        return rebuild(session)
+    indexed, _ = helpers.bulk(os_client, _documents(session, ids, SETTINGS.OPENSEARCH_INDEX), refresh="wait_for")
+    hidden = session.scalars(select(Property.id).where(Property.id.in_(ids), Property.is_listed.is_(False))).all()
+    actions = ({"_op_type": "delete", "_index": SETTINGS.OPENSEARCH_INDEX, "_id": pid} for pid in hidden)
+    helpers.bulk(os_client, actions, refresh="wait_for", raise_on_error=False)
     return indexed
 
 

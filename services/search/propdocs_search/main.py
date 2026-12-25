@@ -11,13 +11,16 @@ Run: uvicorn propdocs_search.main:APP --port 8100
 
 import logging
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from opensearchpy.exceptions import OpenSearchException
 from pydantic import BaseModel, Field
 
 from propdocs_core.db import session_scope
 from propdocs_core.logs import configure_logging
+from propdocs_core.observability import RequestTrace, render
+from propdocs_core.preflight import require_safe_configuration
 from propdocs_core.search.contract import ListingQuery, ListingSort
+from propdocs_core.service_auth import ServiceGate
 from propdocs_search import index
 from propdocs_search.config import SEARCH_SETTINGS
 
@@ -42,14 +45,27 @@ class RefreshIn(BaseModel):
 
 
 def create_app() -> FastAPI:
+    require_safe_configuration(console=False, secrets=False)
     app = FastAPI(title="PropDocs Search", version="1.0.0",
                   description="Typo-tolerant listing search; a rebuildable projection of the PropDocs database.")
+    app.add_middleware(ServiceGate)
+    app.add_middleware(RequestTrace, service="search")
 
     @app.get("/health")
     def health() -> dict:
         healthy = index.ping()
         return {"status": "ok", "opensearch": healthy, "index": SEARCH_SETTINGS.OPENSEARCH_INDEX,
                 "documents": index.document_count() if healthy else 0}
+
+    @app.get("/health/live")
+    def live() -> dict:
+        """The process answers. OpenSearch being down must not restart it: the website falls back to SQL."""
+        return {"status": "ok"}
+
+    @app.get("/metrics", include_in_schema=False)
+    def metrics() -> Response:
+        body, content_type = render()
+        return Response(body, media_type=content_type)
 
     @app.post("/v1/listings/search")
     def search(body: ListingSearchIn) -> dict:
@@ -62,14 +78,14 @@ def create_app() -> FastAPI:
     @app.post("/v1/index/rebuild")
     def rebuild() -> dict:
         with session_scope() as session:
-            indexed = index.reindex(session)
+            indexed = index.rebuild(session)
         LOG.info("index rebuilt: %s properties", indexed)
         return {"indexed": indexed}
 
     @app.post("/v1/index/properties")
     def refresh(body: RefreshIn) -> dict:
         with session_scope() as session:
-            indexed = index.reindex(session, body.property_ids)
+            indexed = index.refresh(session, body.property_ids)
         return {"indexed": indexed}
 
     return app

@@ -15,7 +15,7 @@ Run: ``python -m propdocs_connectors`` (streamable HTTP on :8200, endpoint /mcp,
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 
 from propdocs_connectors.call_log import logged_call
 from propdocs_connectors.config import CONNECTOR_SETTINGS
@@ -24,6 +24,7 @@ from propdocs_connectors.errors import ToolError
 from propdocs_connectors.providers.mcp_remote.discovery import discover
 from propdocs_connectors.sources import all_sources, get_source
 from propdocs_connectors.wire import file_listing, file_payload
+from propdocs_core import observability
 
 SERVER = MCPServer(
     name="propdocs-connectors",
@@ -113,4 +114,16 @@ def discover_server(url: str, token: str = "") -> dict:
 async def health(_: Request) -> JSONResponse:
     return JSONResponse({"status": "ok", "root": str(CONNECTOR_SETTINGS.CONNECTOR_ROOT),
                          "sources": len(all_sources())})
+
+
+@SERVER.custom_route("/health/live", methods=["GET"])
+async def live(_: Request) -> JSONResponse:
+    """The process answers. Says nothing about sources, so one being down never restarts this service."""
+    return JSONResponse({"status": "ok"})
+
+
+@SERVER.custom_route("/metrics", methods=["GET"])
+async def metrics(_: Request) -> Response:
+    body, content_type = observability.render()
+    return Response(body, headers={"Content-Type": content_type})
 

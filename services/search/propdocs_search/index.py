@@ -67,11 +67,12 @@ def ping() -> bool:
 
 
 def _documents(session: Session, property_ids: Iterable[int] | None, index: str) -> Iterable[dict]:
-    published = published_counts()
+    property_ids = None if property_ids is None else list(property_ids)
+    published = published_counts(property_ids)
     stmt = (select(Property, published.c.n).outerjoin(published, published.c.property_id == Property.id)
             .where(Property.is_listed.is_(True)))
     if property_ids is not None:
-        stmt = stmt.where(Property.id.in_(list(property_ids)))
+        stmt = stmt.where(Property.id.in_(property_ids))
     for prop, n in session.execute(stmt).yield_per(1000):
         yield {
             "_index": index, "_id": prop.id,
@@ -95,7 +96,8 @@ def rebuild(session: Session) -> int:
     fresh = f"{alias}-{time.strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:6]}"
     os_client.indices.create(index=fresh, body=INDEX_BODY)
     try:
-        indexed, _ = helpers.bulk(os_client, _documents(session, None, fresh), refresh="wait_for", request_timeout=60)
+        indexed, _ = helpers.bulk(os_client, _documents(session, None, fresh), request_timeout=60)
+        os_client.indices.refresh(index=fresh, request_timeout=60)  # once: after every batch it took minutes
         old = _behind_alias(os_client)
         actions = [{"remove": {"index": name, "alias": alias}} for name in old]
         if not old and os_client.indices.exists(index=alias):  # before aliases, the index itself had this name
@@ -125,10 +127,11 @@ def refresh(session: Session, property_ids: Iterable[int]) -> int:
     os_client, ids = client(), list(property_ids)
     if not _behind_alias(os_client):
         return rebuild(session)
-    indexed, _ = helpers.bulk(os_client, _documents(session, ids, SETTINGS.OPENSEARCH_INDEX), refresh="wait_for")
+    indexed, _ = helpers.bulk(os_client, _documents(session, ids, SETTINGS.OPENSEARCH_INDEX))
     hidden = session.scalars(select(Property.id).where(Property.id.in_(ids), Property.is_listed.is_(False))).all()
     actions = ({"_op_type": "delete", "_index": SETTINGS.OPENSEARCH_INDEX, "_id": pid} for pid in hidden)
-    helpers.bulk(os_client, actions, refresh="wait_for", raise_on_error=False)
+    helpers.bulk(os_client, actions, raise_on_error=False)
+    os_client.indices.refresh(index=SETTINGS.OPENSEARCH_INDEX)
     return indexed
 
 

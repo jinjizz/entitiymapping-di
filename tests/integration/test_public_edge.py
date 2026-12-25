@@ -11,6 +11,7 @@ from propdocs_core import cache
 from propdocs_core.config import SETTINGS
 from propdocs_core.db import SESSION_FACTORY, session_scope
 from propdocs_core.models import Assignment, Enquiry, Property, Source
+from propdocs_core.search.contract import ListingSort
 
 CACHE_URL = os.environ.get("PDR_TEST_CACHE_URL", "")
 WITH_CACHE = pytest.mark.skipif(not CACHE_URL, reason="needs a Valkey or Redis at PDR_TEST_CACHE_URL")
@@ -171,3 +172,14 @@ def test_a_request_id_comes_back_and_a_strange_one_is_replaced(client: TestClien
     ask = lambda value: client.get("/api/health", headers={"X-Request-ID": value}).headers["X-Request-ID"]  # noqa: E731
     assert ask("trace-12345678") == "trace-12345678"
     assert ask("bad id\"") != "bad id\""
+
+
+@pytest.mark.parametrize("sort", [s.value for s in ListingSort])
+@pytest.mark.parametrize("has_docs", ["true", "false"])
+def test_every_way_to_browse_works_with_the_websites_rights(client: TestClient, sort: str, has_docs: str) -> None:
+    answer = client.get("/api/listings/properties", params={"sort": sort, "has_docs": has_docs, "page_size": 100})
+    assert answer.status_code == 200, answer.text
+    counts = [item["published_documents"] for item in answer.json()["items"]]
+    assert counts and all((n > 0) == (has_docs == "true") for n in counts)
+    if sort == ListingSort.DOCS_DESC.value:
+        assert counts == sorted(counts, reverse=True)

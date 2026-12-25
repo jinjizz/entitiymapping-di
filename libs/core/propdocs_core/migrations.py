@@ -85,12 +85,17 @@ def _room_for_whole_addresses(conn: Connection) -> None:
         conn.execute(text(f'ALTER TABLE "{table}" ALTER COLUMN "{column}" TYPE VARCHAR(200)'))
 
 
+def _index_what_is_public(conn: Connection) -> None:
+    conn.execute(text('CREATE INDEX IF NOT EXISTS "ix_DOCUMENTS_public" ON "DOCUMENTS" (status, doc_type, id)'))
+
+
 MIGRATIONS: tuple[tuple[int, str, Callable[[Connection], None]], ...] = (
     (1, "widen master list columns", _widen_master_list),
     (2, "allow several properties per document", _allow_several_properties_per_document),
     (3, "group jobs into runs", _group_jobs_into_runs),
     (4, "move the schedule to the configuration", _move_schedule_to_environment),
     (5, "sessions, second factor, provisioning, idempotency", _room_for_whole_addresses),
+    (6, "index what is public", _index_what_is_public),
 )
 
 

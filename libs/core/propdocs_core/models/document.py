@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from propdocs_core.constants import DocStatus, DocType, SourceKind
@@ -28,7 +28,10 @@ class Document(Base):
     """One file discovered in a source, plus what the PDF engine extracted."""
 
     __tablename__ = "DOCUMENTS"
-    __table_args__ = (UniqueConstraint("source_id", "rel_path"),)
+    # The index answers "is this document public" without reading the documents: row-level security asks that for every
+    # row the website looks at.
+    __table_args__ = (UniqueConstraint("source_id", "rel_path"),
+                      Index("ix_DOCUMENTS_public", "status", "doc_type", "id"))
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     source_id: Mapped[int] = mapped_column(ForeignKey("SOURCES.id"), index=True)

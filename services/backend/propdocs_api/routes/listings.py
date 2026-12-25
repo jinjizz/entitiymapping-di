@@ -27,7 +27,7 @@ _PUBLIC_COLUMNS = load_only(Document.id, Document.source_id, Document.rel_path, 
 def _cards(session: Session, ids: list[int]) -> list[ListingCard]:
     if not ids:
         return []
-    published = published_counts()
+    published = published_counts(ids)
     rows = session.execute(
         select(Property, func.coalesce(published.c.n, 0))
         .outerjoin(published, published.c.property_id == Property.id).where(Property.id.in_(ids))
@@ -75,11 +75,9 @@ def _facets(session: Session) -> dict:
     low, high, total = session.execute(
         select(func.min(Property.building_sqft), func.max(Property.building_sqft), func.count()).where(listed)
     ).one()
-    with_docs = session.scalar(
-        select(func.count(func.distinct(Assignment.property_id))).where(Assignment.is_published.is_(True))
-    ) or 0
-    documents = session.scalar(
-        select(func.count(func.distinct(Assignment.document_id))).where(Assignment.is_published.is_(True))) or 0
+    with_docs, documents = session.execute(
+        select(func.count(func.distinct(Assignment.property_id)), func.count(func.distinct(Assignment.document_id)))
+        .where(Assignment.is_published.is_(True))).one()
     return {
         "cities": [{"city": c, "count": n} for c, n in cities],
         "min_sqft": low or 0, "max_sqft": high or 0,

@@ -7,6 +7,11 @@
 **/.pytest_cache
 **/.ruff_cache
 **/tests
+deploy/helm
+deploy/kind
+backups
+docs
+site
 var
 backend
 .git

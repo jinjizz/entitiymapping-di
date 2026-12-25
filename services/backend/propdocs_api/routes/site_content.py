@@ -52,12 +52,14 @@ def public_content(request: Request, session: Session = Depends(get_public_sessi
 
 @PUBLIC.get("/console")
 def console_address(response: Response) -> dict:
-    """The console's address, for the website editor's live preview: only that address may show the site in a frame.
+    """Where the console and the website are, for the website editor's live preview: only the console may show the site
+    in a frame, and the console shows nothing but the site.
 
-    The website's nginx copies the header into its security policy (services/website/nginx.conf)."""
-    parts = urlsplit(SETTINGS.ADMIN_PUBLIC_URL)
+    Both nginx servers copy the headers into their security policy (services/*/nginx.conf)."""
+    parts, site = urlsplit(SETTINGS.ADMIN_PUBLIC_URL), urlsplit(SETTINGS.WEBSITE_PUBLIC_URL)
     origin = f"{parts.scheme}://{parts.netloc}"
     response.headers["X-Console-Origin"] = origin
+    response.headers["X-Website-Origin"] = f"{site.scheme}://{site.netloc}"
     return {"origin": origin}
 
 

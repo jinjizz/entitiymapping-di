@@ -12,12 +12,14 @@ RUN useradd --uid 10001 --create-home propdocs
 WORKDIR /srv
 
 # Core first: it changes less often than the service, so its layer caches across service edits.
+# constraints.txt fixes every version, the packages our packages bring along included.
+COPY constraints.txt /src/
 COPY libs/core /src/libs/core
-RUN pip install /src/libs/core
+RUN pip install -c /src/constraints.txt /src/libs/core
 COPY services/engine /src/services/engine
-RUN pip install /src/services/engine
+RUN pip install -c /src/constraints.txt /src/services/engine && rm -rf /src
 
 RUN mkdir -p /data && chown propdocs:propdocs /data
-USER propdocs
+USER 10001
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 CMD python -m propdocs_engine.healthcheck || exit 1
 CMD ["python", "-m", "propdocs_engine"]

@@ -6,12 +6,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_
 RUN useradd --uid 10001 --create-home propdocs
 WORKDIR /srv
 
+# constraints.txt fixes every version, the packages our packages bring along included.
+COPY constraints.txt /src/
 COPY libs/core /src/libs/core
-RUN pip install /src/libs/core
+RUN pip install -c /src/constraints.txt /src/libs/core
 COPY services/connectors /src/services/connectors
-RUN pip install /src/services/connectors
+RUN pip install -c /src/constraints.txt /src/services/connectors && rm -rf /src
 
-USER propdocs
+USER 10001
 ENV PDR_MCP_HOST=0.0.0.0
 EXPOSE 8200
 HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=5 CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8200/health', timeout=3)" || exit 1

@@ -16,9 +16,15 @@ COPY packages/shared packages/shared
 COPY services/website services/website
 RUN npm run build -w @propdocs/website
 
-FROM nginx:1.27-alpine
+# Runs as an ordinary user, so it listens on 8080. Where the backend is comes from API_UPSTREAM; the container's own DNS
+# server is read at start, which makes the same image work in Compose and in Kubernetes.
+FROM nginxinc/nginx-unprivileged:1.27-alpine
+USER root
 RUN rm /etc/nginx/conf.d/default.conf
+USER 101
+ENV API_UPSTREAM=backend:8000 NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 NGINX_ENVSUBST_FILTER=^(API_UPSTREAM|NGINX_LOCAL_RESOLVERS)$
 COPY deploy/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
-COPY services/website/nginx.conf /etc/nginx/conf.d/website.conf
+COPY services/website/nginx.conf /etc/nginx/templates/website.conf.template
 COPY --from=build /repo/services/website/dist /usr/share/nginx/html
-HEALTHCHECK --interval=15s --timeout=3s --retries=5 CMD wget -qO- http://127.0.0.1/healthz || exit 1
+EXPOSE 8080
+HEALTHCHECK --interval=15s --timeout=3s --retries=5 CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1

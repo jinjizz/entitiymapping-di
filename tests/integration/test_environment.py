@@ -165,6 +165,7 @@ def test_the_website_learns_which_console_may_frame_it(client: TestClient) -> No
     response = client.get("/api/listings/site/console")
     assert response.json() == {"origin": "https://console.example.com"}
     assert response.headers["x-console-origin"] == "https://console.example.com"
+    assert response.headers["x-website-origin"] == "http://localhost:8080"
 
 
 def test_console_schedules_become_cron(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

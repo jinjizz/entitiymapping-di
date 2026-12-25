@@ -107,7 +107,7 @@ GROUPS: tuple[Group, ...] = (
     Group("security", "Second step at sign-in", "A code from an authenticator app, asked for when the company "
           "directory did not check one itself.", (
               Variable("SECOND_FACTOR", "Who needs it", "People set it up at their next sign-in. For a lost "
-                       "phone: recovery codes, or an administrator resets it under Sign-in, People.", "choice", (
+                       "phone: recovery codes, or an administrator resets it under Settings, People.", "choice", (
                            ("OFF", "Nobody"), ("ADMINS", "Administrators"), ("EVERYONE", "Everyone"))),
           )),
     Group("demo", "Demo sign-in", "One-click accounts without a password. For trying PropDocs out, never for real "

@@ -1,10 +1,10 @@
 import { ArrowRight, CircleAlert, FileCheck2, ShieldCheck } from 'lucide-react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { Spinner } from '@propdocs/shared/ui/Feedback'
 
 import { useDemoSignIn } from '../api/access'
-import { useAuthProviders } from '../api/platform'
+import { useAuthProviders, useMe } from '../api/platform'
 import type { DemoRole } from '../api/platform'
 import { websiteUrl } from '../lib/links'
 import { SsoButtons } from './signin/SsoButtons'
@@ -75,10 +75,12 @@ export function SignInPage() {
   const navigate = useNavigate()
   const providers = useAuthProviders()
   const demo = useDemoSignIn()
+  const me = useMe()
   const error = params.get('error') ?? (demo.error ? demo.error.message : null)
   const demoRoles = providers.data?.demo_roles ?? []
   const enabled = (providers.data?.providers ?? []).map((p) => p.id)
 
+  if (me.data?.second_step) return <Navigate to="/second-step" replace />
   return (
     <main className="flex min-h-full items-center justify-center bg-canvas p-3 sm:p-6">
       <div className="grid w-full max-w-[1180px] gap-3 rounded-[28px] bg-surface p-3 shadow-pop ring-1 ring-line lg:min-h-[min(720px,calc(100vh-48px))] lg:grid-cols-[440px_minmax(0,1fr)]">

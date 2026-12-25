@@ -1,7 +1,7 @@
-import { ExternalLink, LifeBuoy, LogIn, LogOut, PanelLeftClose, PanelLeftOpen, Search, X } from 'lucide-react'
+import { ExternalLink, LifeBuoy, PanelLeftClose, PanelLeftOpen, Search, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 
 import { cx, formatNumber } from '@propdocs/shared/lib/format'
 import { IconButton } from '@propdocs/shared/ui/Button'
@@ -12,6 +12,7 @@ import { websiteUrl } from '../lib/links'
 import { openCommandPalette } from './CommandPalette'
 import type { NavItem } from './navigation'
 import { visibleSections } from './navigation'
+import { UserCard } from './UserCard'
 
 /* Inset sidebar: it sits on the app's gray, and the active row is a raised white tile (shadow-bevel)
  * rather than a coloured fill, so the page panel stays the brightest thing on screen. On a phone the same menu
@@ -19,35 +20,6 @@ import { visibleSections } from './navigation'
 
 const NARROW_KEY = 'pdr-sidebar-narrow'
 const ROW = 'group pressable relative flex h-10 items-center gap-3 rounded-lg px-2.5 text-[15px] leading-none lg:h-8 lg:gap-2.5 lg:text-sm [&:active]:scale-[0.98]'
-
-/** Who is signed in, their role, and a real Sign out (a POST, so a link prefetch can never sign anyone out). */
-function UserCard({ narrow }: { narrow: boolean }) {
-  const { user, ready } = useAccess()
-  if (!ready) return null
-  if (!user) {
-    return (
-      <Link to="/signin" title="Sign in" className={cx(ROW, 'mx-3 mb-3 bg-surface/70 text-ink-2 shadow-tile hover:bg-surface')}>
-        <LogIn className="size-4 text-subtle" aria-hidden /> {!narrow && 'Sign in'}
-      </Link>
-    )
-  }
-  return (
-    <div className={cx('mx-3 mb-3 flex items-center gap-2.5 rounded-xl bg-surface/80 shadow-tile', narrow ? 'flex-col p-1.5' : 'p-2')}>
-      <span title={narrow ? `${user.name ?? user.email} · ${user.role_label}` : undefined} className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-medium text-white">
-        {(user.name ?? user.email).slice(0, 1).toUpperCase()}
-      </span>
-      {!narrow && <span className="min-w-0 flex-1 leading-tight">
-        <span className="block truncate text-sm font-medium text-ink">{user.name ?? user.email}</span>
-        <span className="block truncate text-xs text-muted">{user.role_label}</span>
-      </span>}
-      <form method="post" action="/api/auth/logout">
-        <button type="submit" title="Sign out" aria-label="Sign out" className="pressable flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted hover:bg-hover hover:text-ink">
-          <LogOut className="size-4" aria-hidden />
-        </button>
-      </form>
-    </div>
-  )
-}
 
 /** Narrow (icons only) or full; remembered per browser, toggled with the button or Ctrl+B. */
 function useNarrow(): [boolean, () => void] {

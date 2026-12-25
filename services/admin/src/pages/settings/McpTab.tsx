@@ -1,15 +1,11 @@
-import { Bot, KeyRound, Plus, Trash2 } from 'lucide-react'
+import { Bot } from 'lucide-react'
 import { useState } from 'react'
 
-import { formatRelative } from '@propdocs/shared/lib/format'
-import { Button } from '@propdocs/shared/ui/Button'
 import { Card } from '@propdocs/shared/ui/Card'
-import { Input } from '@propdocs/shared/ui/Form'
-import { useToast } from '@propdocs/shared/ui/Toast'
 
-import { useCreateToken, useRevokeToken, useTokens } from '../../api/platform'
 import { CopyField } from '../../components/platform/ConfigForm'
 import { apiUrl } from '../../lib/links'
+import { TokensCard } from './TokensCard'
 
 const endpoint = () => `${apiUrl()}/platform/mcp`
 
@@ -22,11 +18,6 @@ const TOOLS = [
 ]
 
 export function McpTab() {
-  const tokens = useTokens()
-  const create = useCreateToken()
-  const revoke = useRevokeToken()
-  const toast = useToast()
-  const [label, setLabel] = useState('')
   const [fresh, setFresh] = useState<string>()
   const token = fresh ?? '<your token>'
   const claudeCode = `claude mcp add --transport http propdocs ${endpoint()} --header "Authorization: Bearer ${token}"`
@@ -48,7 +39,7 @@ export function McpTab() {
               <h3 className="font-medium text-ink">Platform MCP server</h3>
               <p className="mt-1 text-sm text-muted">
                 Point Claude, an agent or any MCP client at PropDocs. Read-only by design: tools can look and explain, never
-                approve or publish. Every token is revocable and its last use is recorded.
+                approve or publish. Every token ends by itself, can be cancelled, and shows when it was last used.
               </p>
               <div className="mt-4">
                 <CopyField label="Endpoint (streamable HTTP)" value={endpoint()} />
@@ -82,54 +73,8 @@ export function McpTab() {
         </Card>
       </div>
 
-      <Card className="h-fit rounded-2xl">
-        <div className="border-b border-line px-6 py-4">
-          <h3 className="font-medium text-ink">Access tokens</h3>
-          <p className="text-sm text-muted">Shown once at creation, stored only as a hash.</p>
-        </div>
-        <form
-          className="flex gap-2 px-6 py-4"
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (!label.trim()) return
-            create.mutate(label.trim(), {
-              onSuccess: (result) => {
-                setFresh(result.token)
-                setLabel('')
-                toast.push('ok', 'Token created', 'Copy it now: it will not be shown again.')
-              },
-              onError: (error) => toast.push('bad', 'Token not created', error.message),
-            })
-          }}
-        >
-          <Input className="min-w-0 flex-1" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Label, e.g. Analytics team" aria-label="Token label" />
-          <Button type="submit" variant="primary" icon={<Plus className="size-4" />} loading={create.isPending}>
-            Create
-          </Button>
-        </form>
-        {fresh && (
-          <div className="mx-6 mb-4 rounded-xl bg-ok-soft p-3 ring-1 ring-ok/20">
-            <CopyField label="New token (copy now)" value={fresh} />
-          </div>
-        )}
-        <ul className="divide-y divide-line border-t border-line">
-          {tokens.data?.length === 0 && <li className="px-6 py-6 text-sm text-muted">No tokens yet.</li>}
-          {tokens.data?.map((t) => (
-            <li key={t.id} className="flex items-center gap-3 px-6 py-3">
-              <KeyRound className="size-4 text-subtle" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-ink">{t.label}</p>
-                <p className="text-xs text-muted">
-                  <span className="font-mono">{t.prefix}…</span> · by {t.created_by} · used {formatRelative(t.last_used_at)}
-                </p>
-              </div>
-              <Button size="xs" variant="ghost" aria-label={`Revoke ${t.label}`} onClick={() => revoke.mutate(t.id)}>
-                <Trash2 className="size-4" />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      </Card>
+      <TokensCard scope="MCP" title="Access tokens" hint="One for each tool or team. Shown once, stored only as a hash." placeholder="For example Analytics team"
+        fresh={fresh} onFresh={setFresh} />
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { apiFetch, postJson } from '@propdocs/shared/api/client'
+import { apiFetch, postJson, postOnce } from '@propdocs/shared/api/client'
 
 import type { Links } from '../lib/links'
 import { rememberLinks } from '../lib/links'
@@ -57,6 +57,8 @@ export interface SessionUser {
   role: string
   role_label: string
   provider: string
+  /** Has an authenticator app set up. */
+  second_factor: boolean
 }
 
 export type Area = 'documents' | 'matching' | 'operations' | 'connections' | 'website' | 'enquiries' | 'platform'
@@ -66,12 +68,14 @@ export interface Me {
   links: Links
   signed_in: boolean
   sign_in_required: boolean
+  /** Set while someone has given their password but still owes a code; until then they are not signed in. */
+  second_step: 'SET_UP' | 'ENTER_CODE' | null
   user: SessionUser | null
   permissions: Record<Area, { read: boolean; write: boolean }>
 }
 
 export interface ProviderView {
-  id: 'ENTRA' | 'GOOGLE'
+  id: 'ENTRA' | 'GOOGLE' | 'OIDC' | 'SAML'
   name: string
   docs_url: string
   enabled: boolean
@@ -90,25 +94,6 @@ export interface IdentityView {
   providers: ProviderView[]
   require_sign_in: boolean
   dev_secret_key: boolean
-}
-
-export interface PlatformUser {
-  id: number
-  email: string
-  name: string | null
-  provider: string
-  role: string
-  active: boolean
-  last_sign_in_at: string | null
-}
-
-export interface ApiTokenRow {
-  id: number
-  label: string
-  prefix: string
-  created_by: string
-  created_at: string
-  last_used_at: string | null
 }
 
 export interface PlatformEvent {
@@ -188,7 +173,6 @@ export interface Revision {
 }
 
 const put = <T>(path: string, body: unknown) => apiFetch<T>(path, { method: 'PUT', body: JSON.stringify(body) })
-const patch = <T>(path: string, body: unknown) => apiFetch<T>(path, { method: 'PATCH', body: JSON.stringify(body) })
 
 export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => apiFetch<Me>('/api/auth/me').then(rememberLinks), staleTime: 30_000 })
 
@@ -223,7 +207,7 @@ export interface ProviderInput {
   secret: string | null
 }
 
-function useInvalidate(...keys: string[]) {
+export function useInvalidate(...keys: string[]) {
   const client = useQueryClient()
   return () => keys.forEach((key) => client.invalidateQueries({ queryKey: [key] }))
 }
@@ -248,34 +232,6 @@ export function useSetAccess() {
   const done = useInvalidate('identity', 'events', 'me')
   return useMutation({
     mutationFn: (requireSignIn: boolean) => put('/api/admin/platform/access', { require_sign_in: requireSignIn }),
-    onSuccess: done,
-  })
-}
-
-export const useUsers = () => useQuery({ queryKey: ['users'], queryFn: () => apiFetch<PlatformUser[]>('/api/admin/platform/users') })
-
-export function useUpdateUser() {
-  const done = useInvalidate('users', 'events')
-  return useMutation({
-    mutationFn: ({ id, body }: { id: number; body: { role?: string; active?: boolean } }) => patch(`/api/admin/platform/users/${id}`, body),
-    onSuccess: done,
-  })
-}
-
-export const useTokens = () => useQuery({ queryKey: ['tokens'], queryFn: () => apiFetch<ApiTokenRow[]>('/api/admin/platform/tokens') })
-
-export function useCreateToken() {
-  const done = useInvalidate('tokens', 'events')
-  return useMutation({
-    mutationFn: (label: string) => postJson<{ id: number; label: string; token: string }>('/api/admin/platform/tokens', { label }),
-    onSuccess: done,
-  })
-}
-
-export function useRevokeToken() {
-  const done = useInvalidate('tokens', 'events')
-  return useMutation({
-    mutationFn: (id: number) => apiFetch(`/api/admin/platform/tokens/${id}`, { method: 'DELETE' }),
     onSuccess: done,
   })
 }
@@ -312,7 +268,7 @@ export function useCreateConnection() {
   const done = useInvalidate('connections', 'events')
   return useMutation({
     mutationFn: (body: { name: string; kind: string; config: Record<string, string>; secret: string | null }) =>
-      postJson<ConnectionRow>('/api/admin/connections', body),
+      postOnce<ConnectionRow>('/api/admin/connections', body),
     onSuccess: done,
   })
 }

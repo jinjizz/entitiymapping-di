@@ -38,6 +38,7 @@ function Guarded() {
   const { pathname } = useLocation()
   const { me, ready } = useAccess()
   if (!ready) return <div className="p-10"><Spinner /></div>
+  if (me?.second_step) return <Navigate to="/second-step" replace />
   if (me?.sign_in_required && !me.signed_in) return <Navigate to="/signin" replace />
   const role = me?.user?.role
   // A path with no page guide is a redirect or an unknown address, not a page someone lacks the role for.

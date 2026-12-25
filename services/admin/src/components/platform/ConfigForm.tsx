@@ -80,13 +80,13 @@ export function ConfigFields({ fields, values, secret, secretHint, onChange, onS
               {field.label}
               {field.optional && <span className="font-normal text-subtle">optional</span>}
             </span>
-            {field.secret && field.multiline ? (
+            {field.multiline ? (
               <textarea
                 id={id}
-                value={secret}
-                onChange={(e) => onSecret(e.target.value)}
+                value={field.secret ? secret : (values[field.key] ?? '')}
+                onChange={(e) => (field.secret ? onSecret(e.target.value) : onChange(field.key, e.target.value))}
                 rows={4}
-                placeholder={secretHint ? `Stored (${secretHint}). Paste a new key to replace it.` : field.placeholder}
+                placeholder={field.secret && secretHint ? `Stored (${secretHint}). Paste a new key to replace it.` : field.placeholder}
                 className="mt-1.5 w-full rounded-lg bg-surface px-3 py-2 font-mono text-xs text-ink shadow-[inset_0_0_0_1px_var(--color-line)] outline-none focus:shadow-[inset_0_0_0_1px_var(--color-primary),0_0_0_3px_color-mix(in_srgb,var(--color-primary)_14%,transparent)]"
                 autoComplete="off"
                 spellCheck={false}

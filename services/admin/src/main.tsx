@@ -20,6 +20,7 @@ import { ModelPage } from './pages/ModelPage'
 import { HomePage } from './pages/home/HomePage'
 import { PropertiesPage } from './pages/properties/PropertiesPage'
 import { SignInPage } from './pages/SignInPage'
+import { SecondStepPage } from './pages/signin/SecondStepPage'
 import { RunsPage } from './pages/runs/RunsPage'
 import { SystemPage } from './pages/SystemPage'
 import { ConnectorsPage } from './pages/connectors/ConnectorsPage'
@@ -48,6 +49,7 @@ const QUERY_CLIENT = new QueryClient({
 
 const ROUTER = createBrowserRouter([
   { path: '/signin', element: <SignInPage />, errorElement: <RouteError /> },
+  { path: '/second-step', element: <SecondStepPage />, errorElement: <RouteError /> },
   {
     element: <AppShell />,
     errorElement: <RouteError />,

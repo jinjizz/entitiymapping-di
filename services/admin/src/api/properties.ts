@@ -1,4 +1,4 @@
-import { apiFetch, postJson } from '@propdocs/shared/api/client'
+import { apiFetch, postOnce } from '@propdocs/shared/api/client'
 import type { Property } from '@propdocs/shared/api/types'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
@@ -56,7 +56,7 @@ export function useSaveProperty() {
   return useMutation({
     mutationFn: ({ id, fields }: { id: number | null; fields: Partial<PropertyForm> }) =>
       id === null
-        ? postJson<Property>('/api/admin/properties', fields)
+        ? postOnce<Property>('/api/admin/properties', fields)
         : apiFetch<Property>(`/api/admin/properties/${id}`, { method: 'PATCH', body: JSON.stringify(fields) }),
     onSuccess: () => client.invalidateQueries(),
   })

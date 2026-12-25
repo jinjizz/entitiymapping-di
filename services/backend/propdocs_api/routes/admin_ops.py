@@ -181,7 +181,7 @@ def system_status(session: Session = Depends(get_session)) -> dict:
     queued = session.scalar(select(func.count()).where(Job.status == "QUEUED")) or 0
     engine_healthy = any(w["alive"] for w in workers)
     return {
-        "api": {"healthy": True, "version": "2.0.0"},
+        "api": {"healthy": True, "version": "2.0.0", "reference": SETTINGS.ENVIRONMENT != "production"},
         "database": database,
         "engine": {"mode": "WORKER", "healthy": engine_healthy, "workers": workers, "queued_jobs": queued,
                    "sync_interval_seconds": SETTINGS.SYNC_INTERVAL_SECONDS},

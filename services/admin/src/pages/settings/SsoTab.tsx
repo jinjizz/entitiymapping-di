@@ -10,26 +10,13 @@ import { useToast } from '@propdocs/shared/ui/Toast'
 import type { ProviderView, TestResult } from '../../api/platform'
 import { useIdentity, useSaveProvider, useTestProvider } from '../../api/platform'
 import { CheckList, ConfigFields, CopyField } from '../../components/platform/ConfigForm'
+import { ProviderMark } from '../../components/platform/ProviderMark'
 
-function ProviderLogo({ id }: { id: string }) {
-  if (id === 'ENTRA') {
-    return (
-      <svg viewBox="0 0 24 24" className="size-5" aria-hidden>
-        <rect x="2" y="2" width="9.5" height="9.5" fill="#f25022" />
-        <rect x="12.5" y="2" width="9.5" height="9.5" fill="#7fba00" />
-        <rect x="2" y="12.5" width="9.5" height="9.5" fill="#00a4ef" />
-        <rect x="12.5" y="12.5" width="9.5" height="9.5" fill="#ffb900" />
-      </svg>
-    )
-  }
-  return (
-    <svg viewBox="0 0 24 24" className="size-5" aria-hidden>
-      <path fill="#4285f4" d="M22.5 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.9a5 5 0 0 1-2.2 3.3v2.7h3.5c2.1-1.9 3.3-4.7 3.3-8z" />
-      <path fill="#34a853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.5-2.7c-1 .7-2.3 1.1-3.8 1.1-2.9 0-5.4-2-6.3-4.6H2.1v2.8A11 11 0 0 0 12 23z" />
-      <path fill="#fbbc05" d="M5.7 14.1a6.6 6.6 0 0 1 0-4.2V7.1H2.1a11 11 0 0 0 0 9.8z" />
-      <path fill="#ea4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.1-3.1A11 11 0 0 0 2.1 7.1l3.6 2.8C6.6 7.4 9.1 5.4 12 5.4z" />
-    </svg>
-  )
+const WHO: Record<ProviderView['id'], string> = {
+  ENTRA: 'People sign in with their Microsoft work account',
+  GOOGLE: 'People sign in with their Google Workspace account',
+  OIDC: 'Okta, Auth0, Ping, Keycloak and others that speak OpenID Connect',
+  SAML: 'Any directory that speaks SAML 2.0, such as ADFS or Shibboleth',
 }
 
 function ProviderCard({ provider }: { provider: ProviderView }) {
@@ -64,11 +51,11 @@ function ProviderCard({ provider }: { provider: ProviderView }) {
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
         className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-hover">
         <span className="flex size-9 items-center justify-center rounded-lg bg-canvas shadow-card">
-          <ProviderLogo id={provider.id} />
+          <ProviderMark id={provider.id} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium text-ink">{provider.name}</span>
-          <span className="block truncate text-xs text-muted">People sign in with their work account</span>
+          <span className="block truncate text-xs text-muted">{WHO[provider.id]}</span>
         </span>
         {provider.enabled ? <Badge tone="ok" dot>Sign-in on</Badge> : <Badge>Off</Badge>}
         <ChevronDown className={cx('size-4 text-subtle transition-transform', open && 'rotate-180')} aria-hidden />
@@ -121,7 +108,8 @@ function ProviderCard({ provider }: { provider: ProviderView }) {
           <a href={provider.docs_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
             Setup guide <ExternalLink className="size-3.5" aria-hidden />
           </a>
-          <CopyField label="Redirect URI (register this with the app)" value={provider.redirect_uri} />
+          <CopyField label={provider.id === 'SAML' ? 'Reply address (ACS)' : 'Redirect URI (register this with the app)'} value={provider.redirect_uri} />
+          {provider.id === 'SAML' && <CopyField label="Identifier (entity ID) and metadata" value={provider.redirect_uri.replace(/\/acs$/, '/metadata')} />}
           <div className="rounded-xl bg-canvas p-4 shadow-card">
             <p className="text-xs font-medium tracking-wide text-muted uppercase">Steps</p>
             <ol className="mt-2 space-y-2 text-sm text-ink-2">
@@ -134,8 +122,9 @@ function ProviderCard({ provider }: { provider: ProviderView }) {
             </ol>
           </div>
           <p className="text-xs leading-5 text-muted">
-            Secrets are encrypted at rest and never sent back to the browser. Test connection proves the client ID and
-            secret against the directory without signing anyone in.
+            {provider.id === 'SAML'
+              ? 'The certificate is public: it only proves that an answer comes from your directory. Test connection reads it and checks the addresses.'
+              : 'Secrets are encrypted and never sent back to the browser. Test connection proves them to the directory without signing anyone in.'}
           </p>
         </aside>
       </div>

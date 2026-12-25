@@ -7,6 +7,7 @@ import { ErrorState, Skeleton } from '@propdocs/shared/ui/Feedback'
 import { useSystem } from '../api/hooks'
 import type { ConnectionRow, ProviderView } from '../api/platform'
 import { useConnections, useIdentity } from '../api/platform'
+import { providerName } from '../components/platform/ProviderMark'
 import { sourceBrand } from '../components/SourceLogo'
 import { apiUrl, storageConsoleUrl } from '../lib/links'
 import { PageHeader } from '../layout/PageHeader'
@@ -26,6 +27,8 @@ function problems(s: SystemStatus): string[] {
     !s.engine.healthy && 'No engine worker is online, so new documents are not being filed.',
     s.storage && !s.storage.ok && 'Document storage is not answering. PDFs are read from the sources until it is back.',
     s.orchestrator?.healthy === false && 'Airflow is not answering, so runs do not start by themselves. “Run now” still works.',
+    s.cache.configured && !s.cache.healthy && 'The shared cache is not answering. The website still works, a little slower.',
+    s.database.dialect === 'postgresql' && !s.row_security.active && 'The database is not yet guarding unpublished documents by itself. PropDocs still does.',
     !s.search.healthy && 'Search is down. The website searches the database instead, without forgiving typos.',
   ].filter((p): p is string => Boolean(p))
 }
@@ -75,13 +78,16 @@ function Services({ s, sources, providers }: { s: SystemStatus; sources: Connect
           usedFor={airflow ? 'Starts the runs, tries failed steps again and keeps the order.' : 'Starts a run at a fixed interval.'}
           href={airflow ? s.orchestrator?.url : undefined} hrefLabel="Airflow" />
         <ServiceRow logo={LOGO('postgresql')} name="Database" product={s.database.dialect === 'postgresql' ? 'PostgreSQL' : 'SQLite'} health={s.database.healthy ? 'ok' : 'bad'}
-          detail={s.database.detail} usedFor="Holds the properties, the documents and every decision." />
+          detail={s.database.detail ?? (s.database.dialect === 'postgresql' ? <span title={s.row_security.detail}>{s.row_security.active ? 'Hides unpublished documents from the website by itself' : s.row_security.detail}</span> : undefined)}
+          usedFor="Holds the properties, the documents and every decision." />
+        <ServiceRow logo={OWN} name="Cache" product={s.cache.configured ? 'Valkey' : ''} health={!s.cache.configured ? 'off' : s.cache.healthy ? 'ok' : 'warn'} status={s.cache.configured ? undefined : 'Not used'}
+          detail={s.cache.healthy ? undefined : s.cache.detail} usedFor="Remembers answers for the website, and counts requests, for all servers together." />
         <ServiceRow logo={s3 ? LOGO('minio') : OWN} name="Document storage" product={s3 ? 'S3 storage' : 'Folder on this server'} health={s.storage ? (s.storage.ok ? 'ok' : 'bad') : 'off'}
           detail={s.storage?.error} usedFor="Keeps one copy of every original file." href={s3 ? storageConsoleUrl() : undefined} hrefLabel="Open" />
         <ServiceRow logo={openSearch ? LOGO('opensearch') : LOGO('postgresql')} name="Search" product={openSearch ? 'OpenSearch' : 'In the database'}
           health={s.search.healthy || !openSearch ? 'ok' : 'warn'} detail={s.search.healthy ? undefined : s.search.detail} usedFor={openSearch ? 'Finds properties on the website, typos included.' : 'Finds properties on the website.'} />
         <ServiceRow logo={LOGO('fastapi')} name="API" product="FastAPI" health={s.api.healthy ? 'ok' : 'bad'}
-          usedFor="Serves this console and the website, and answers AI tools." href={`${apiUrl()}/docs`} hrefLabel="Reference" />
+          usedFor="Serves this console and the website, and answers AI tools." href={s.api.reference ? `${apiUrl()}/docs` : undefined} hrefLabel="Reference" />
         <ServiceRow logo={LOGO('datahub')} name="Data catalogue" product="DataHub format" health="info" usedFor="Describes the data for other teams, after every run." href="/settings?tab=config&open=catalogue" hrefLabel="Set up" />
       </ServiceGroup>
 
@@ -95,7 +101,7 @@ function Services({ s, sources, providers }: { s: SystemStatus; sources: Connect
 
       <ServiceGroup title="Sign-in" hint="The company accounts people open this console with.">
         {providers.map((p) => (
-          <ServiceRow key={p.id} logo={LOGO(p.id === 'ENTRA' ? 'microsoft' : 'google')} name={p.id === 'ENTRA' ? 'Microsoft' : 'Google'} product={p.name}
+          <ServiceRow key={p.id} logo={p.id === 'ENTRA' ? LOGO('microsoft') : p.id === 'GOOGLE' ? LOGO('google') : OWN} name={providerName(p.id)} product={p.name}
             health={p.enabled ? 'ok' : 'off'} status={p.enabled ? 'On' : 'Not set up'} usedFor={p.enabled ? 'People sign in with their work account.' : 'Not connected yet.'}
             href="/settings?tab=sso" hrefLabel={p.enabled ? 'Settings' : 'Set up'} />
         ))}

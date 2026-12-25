@@ -12,10 +12,12 @@ import { type Tunable, useRuntimeSettings, useSaveRuntimeSettings } from '../../
 
 /* Numbers as people think of them: 85 % rather than 0.85, 15 minutes rather than 900. Stored values stay as they are. */
 const SCALE: Record<string, number> = { percent: 100, minutes: 1 / 60 }
+// "minutes" are stored in seconds; "minutes_idle" are stored as the minutes people see.
+const UNIT_LABEL: Record<string, string> = { percent: '%', minutes_idle: 'minutes' }
 const scaleOf = (t: Tunable) => SCALE[t.unit] ?? 1
 const toShown = (t: Tunable, stored: number) => String(Number((stored * scaleOf(t)).toFixed(4)))
 const toStored = (t: Tunable, shown: string) => Number((Number(shown) / scaleOf(t)).toFixed(6))
-const unitLabel = (t: Tunable) => (t.unit === 'percent' ? '%' : t.unit)
+const unitLabel = (t: Tunable) => UNIT_LABEL[t.unit] ?? t.unit
 
 function Field({ tunable, value, onChange, onReset }: {
   tunable: Tunable; value: string; onChange: (v: string) => void; onReset: () => void

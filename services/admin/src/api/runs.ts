@@ -1,4 +1,4 @@
-import { apiFetch, postJson, toQuery } from '@propdocs/shared/api/client'
+import { apiFetch, postJson, postOnce, toQuery } from '@propdocs/shared/api/client'
 import type { Page } from '@propdocs/shared/api/types'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
@@ -78,7 +78,7 @@ export function useSchedule(enabled = true) {
 export function useRunNow() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (pipeline: PipelineKey) => postJson<{ by: 'airflow' | 'engine' }>(`/api/admin/runs/${pipeline}`, {}),
+    mutationFn: (pipeline: PipelineKey) => postOnce<{ by: 'airflow' | 'engine' }>(`/api/admin/runs/${pipeline}`, {}),
     onSettled: () => client.invalidateQueries({ queryKey: ['runs'] }),
   })
 }

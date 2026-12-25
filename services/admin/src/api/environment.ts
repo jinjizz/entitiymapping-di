@@ -6,7 +6,7 @@ import type { TestResult } from './platform'
 /* The installation's configuration (Settings, Configuration). The server owns what can be changed and how it is
  * described; this only carries it. */
 
-export type GroupKey = 'general' | 'schedule' | 'storage' | 'scans' | 'search' | 'catalogue' | 'demo'
+export type GroupKey = 'general' | 'schedule' | 'storage' | 'scans' | 'search' | 'catalogue' | 'security' | 'demo'
 
 export interface Variable {
   key: string

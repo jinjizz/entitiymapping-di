@@ -1,4 +1,4 @@
-import { Building2, ChevronDown, FlaskConical, KeyRound, ScanText, Sparkles } from 'lucide-react'
+import { Building2, ChevronDown, FlaskConical, KeyRound, ScanText, ShieldCheck, Sparkles } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -17,12 +17,11 @@ import { CheckList, CopyField } from '../../components/platform/ConfigForm'
 
 const MARK: Record<GroupKey, string | LucideIcon> = {
   general: Building2, schedule: '/integrations/airflow.svg', storage: '/integrations/minio.svg', scans: ScanText,
-  search: '/integrations/opensearch.svg', catalogue: '/integrations/datahub.svg', demo: KeyRound,
+  search: '/integrations/opensearch.svg', catalogue: '/integrations/datahub.svg', security: ShieldCheck, demo: KeyRound,
 }
 
 /* Fields that mean nothing until another one says so. */
 const ONLY_WHEN: Record<string, (value: (key: string) => string) => boolean> = {
-  LEARNING_SCHEDULE: (v) => v('SCHEDULER') === 'airflow',
   AIRFLOW_URL: (v) => v('SCHEDULER') === 'airflow',
   AIRFLOW_PUBLIC_URL: (v) => v('SCHEDULER') === 'airflow',
   AIRFLOW_USER: (v) => v('SCHEDULER') === 'airflow',
@@ -52,6 +51,7 @@ function summary(group: Group): string {
     case 'scans': return valueOf(group, 'OCR_ENABLED') === 'true' ? `On · ${valueOf(group, 'OCR_LANGUAGES').split('+').join(', ')}` : 'Off'
     case 'search': return valueOf(group, 'SEARCH_SERVICE_URL') || 'In the database'
     case 'catalogue': return valueOf(group, 'DATAHUB_GMS_URL') || 'Not connected'
+    case 'security': return chosen(group, 'SECOND_FACTOR')
     case 'demo': return valueOf(group, 'DEMO_LOGIN') === 'true' ? 'On' : 'Off'
   }
 }

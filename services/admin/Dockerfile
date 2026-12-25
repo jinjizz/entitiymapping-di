@@ -1,7 +1,7 @@
 # PropDocs admin console: React SPA built with Vite, served by nginx.
 # Build context is the repository root (needs the npm workspace lockfile and packages/shared):
 #   docker build -f services/admin/Dockerfile .
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /repo
 
 COPY package.json package-lock.json ./
@@ -18,7 +18,7 @@ RUN npm run build -w @propdocs/admin
 
 # Runs as an ordinary user, so it listens on 8080. Where the backend is comes from API_UPSTREAM; the container's own DNS
 # server is read at start, which makes the same image work in Compose and in Kubernetes.
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 USER root
 RUN rm /etc/nginx/conf.d/default.conf
 USER 101

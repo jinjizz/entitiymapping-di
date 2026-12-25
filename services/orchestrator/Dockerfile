@@ -4,4 +4,5 @@ FROM apache/airflow:3.4.1-python3.12
 
 COPY --chown=airflow:root services/orchestrator/dags /opt/airflow/dags
 COPY --chown=airflow:root services/orchestrator/supervise.py /opt/airflow/supervise.py
+USER airflow
 CMD ["python", "/opt/airflow/supervise.py"]

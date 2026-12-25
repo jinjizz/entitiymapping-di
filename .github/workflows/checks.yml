@@ -28,6 +28,15 @@ jobs:
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U propdocs" --health-interval 5s --health-timeout 3s --health-retries 20
+      cache:
+        image: valkey/valkey:8-alpine
+        ports: ["6379:6379"]
+      opensearch:
+        image: opensearchproject/opensearch:2.19.1
+        env: { discovery.type: single-node, DISABLE_SECURITY_PLUGIN: "true", OPENSEARCH_JAVA_OPTS: "-Xms512m -Xmx512m" }
+        ports: ["9200:9200"]
+        options: >-
+          --health-cmd "curl -fsS localhost:9200/_cluster/health" --health-interval 5s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -35,8 +44,12 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr
       - run: python -m pip install -r requirements-dev.txt
       - run: ruff check .
+      - name: Every dependency has a fixed version
+        run: python scripts/lock.py --check
       - name: Tests
         env:
+          PDR_TEST_CACHE_URL: redis://localhost:6379/0
+          PDR_TEST_OPENSEARCH_URL: http://localhost:9200
           PDR_DATABASE_URL: ${{ matrix.database == 'postgres' && 'postgresql+psycopg://propdocs:test@localhost:5432/propdocs' || '' }}
         run: |
           [ -n "$PDR_DATABASE_URL" ] || unset PDR_DATABASE_URL
@@ -134,5 +147,44 @@ jobs:
           framed_by = lambda: urllib.request.urlopen("http://localhost:8080/", timeout=10).headers["Content-Security-Policy"] or ""
           until("the website to follow the console's address", lambda: "https://console.example.com" in framed_by(), 60)
           PY
+      - name: Destroy everything and get it back from a backup
+        run: |
+          set -e
+          count() { docker compose exec -T postgres psql -U propdocs -Atc 'select (select count(*) from "DOCUMENTS"), (select count(*) from "AUDIT_LOG"), (select count(*) from pg_policies)'; }
+          docker compose stop airflow engine
+          before=$(count)
+          bash scripts/backup.sh /tmp/backups
+          docker compose down -v
+          bash scripts/restore.sh /tmp/backups/* --replace-everything
+          after=$(count)
+          echo "before $before, after $after"
+          [ "$before" = "$after" ]
       - if: failure()
         run: docker compose logs --no-color --tail 200
+
+  kubernetes:
+    name: Helm chart and alerts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Every way the chart can be set up is valid Kubernetes
+        run: |
+          set -e
+          curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz | tar xz kubeconform
+          chart=deploy/helm/propdocs
+          helm lint $chart --set existingSecret=propdocs
+          everything=existingSecret=propdocs,verticalPodAutoscaler.enabled=true,engine.autoscaling.mode=keda,bootstrap.enabled=true
+          everything=$everything,monitoring.serviceMonitor=true,monitoring.rules=true,gateway.enabled=true,gateway.parentRefs[0].name=public
+          for version in 1.29.0 1.33.0; do
+            for options in "--set existingSecret=propdocs" "-f deploy/kind/values.yaml" "--set $everything"; do
+              helm template propdocs $chart --kube-version $version $options |
+                ./kubeconform -strict -summary -kubernetes-version $version -ignore-missing-schemas
+            done
+          done
+          if helm template propdocs $chart --kube-version 1.33.0 2> error; then echo "installed without a Secret"; exit 1; fi
+          grep -q existingSecret error
+      - name: Alerts fire when they should
+        run: >-
+          docker run --rm --entrypoint promtool -v "$PWD:/r:ro" -w /r/tests prom/prometheus:v3.5.0
+          test rules deploy_alerts.yaml

@@ -1,0 +1,19 @@
+# One pull request a week per kind, so updates are read and not waved through.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    groups: { npm: { patterns: ["*"], update-types: [minor, patch] } }
+  # Python versions are locked together in constraints.txt: python scripts/lock.py. Dependabot only reports there.
+  - package-ecosystem: docker
+    directories: [/services/admin, /services/backend, /services/connectors, /services/engine, /services/orchestrator, /services/search, /services/website]
+    schedule: { interval: weekly }
+    groups: { images: { patterns: ["*"] } }
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups: { actions: { patterns: ["*"] } }

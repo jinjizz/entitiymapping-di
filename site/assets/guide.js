@@ -108,9 +108,12 @@
           q: 'How are credentials and access protected?',
           a: `<ul><li>Secrets are encrypted on arrival and never sent back to the browser or written to logs.</li>
             <li>Roles are checked on the server for every console area.</li>
+            <li>People sign in with Microsoft, Google, any OpenID Connect directory or SAML, with a second step if you want one.
+            Signing someone out works at once.</li>
+            <li>The database itself hides unpublished documents from the website, and the history can only be added to.</li>
             <li>Outbound calls to MCP servers pass an egress guard: no cloud metadata, no link-local addresses, private
             hosts only by name.</li></ul>`,
-          link: ['#mcp', 'MCP and the egress guard'],
+          link: ['#enterprise', 'Built to be run'],
         },
       ],
     },
@@ -133,6 +136,18 @@
           link: ['#yours', 'Your data'],
         },
         {
+          q: 'Does it run on Kubernetes?',
+          a: `<p>Yes, with a Helm chart: autoscaling, network policies and daily backups. It was tried on a three-node test
+            cluster, not yet on a real cloud. One server with Docker and automatic HTTPS works too.</p>`,
+          link: [REPO + '/blob/main/docs/KUBERNETES.md', 'Kubernetes guide'],
+        },
+        {
+          q: 'How much can it handle?',
+          a: `<p>With 200,000 synthetic documents on one four-core machine, the website answered 320 requests a second, 95% of
+            them within 71 ms. Read it as "this shape works", not as a promise for your hardware.</p>`,
+          link: [REPO + '/blob/main/docs/ENTERPRISE_READINESS.md#numbers', 'How it was measured'],
+        },
+        {
           q: 'What is it built with?',
           a: `<p>FastAPI and Python 3.11, React 19 with Tailwind, PostgreSQL, OpenSearch, MinIO for file storage, Apache
             Airflow for schedules, and MCP for sources and agents. Each part does one job and can be replaced.</p>`,
@@ -140,7 +155,7 @@
         },
         {
           q: 'Where is the code?',
-          a: `<p>On GitHub, under the Apache 2.0 licence, with a setup guide, a handoff, the architecture, the benchmark and an end-to-end journey.</p>`,
+          a: `<p>On GitHub, under the Apache 2.0 licence, with a setup guide, a handoff, security and operations guides, the architecture, the benchmark and an end-to-end journey.</p>`,
           link: [REPO, 'Open the repository on GitHub'],
         },
         {

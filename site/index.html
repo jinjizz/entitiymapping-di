@@ -170,6 +170,7 @@
         <a href="#platform">Platform</a>
         <a href="#product">Product</a>
         <a href="#mcp">MCP</a>
+        <a href="#enterprise">Security</a>
         <a href="#yours">Your data</a>
       </nav>
       <a class="gh" href="https://github.com/jinjizz/entitiymapping-di" target="_blank" rel="noreferrer" aria-label="Source code on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12c0 5.303 3.438 9.8 8.205 11.385c.6.113.82-.258.82-.577c0-.285-.01-1.04-.015-2.04c-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729c1.205.084 1.838 1.236 1.838 1.236c1.07 1.835 2.809 1.305 3.495.998c.108-.776.417-1.305.76-1.605c-2.665-.3-5.466-1.332-5.466-5.93c0-1.31.465-2.38 1.235-3.22c-.135-.303-.54-1.523.105-3.176c0 0 1.005-.322 3.3 1.23c.96-.267 1.98-.399 3-.405c1.02.006 2.04.138 3 .405c2.28-1.552 3.285-1.23 3.285-1.23c.645 1.653.24 2.873.12 3.176c.765.84 1.23 1.91 1.23 3.22c0 4.61-2.805 5.625-5.475 5.92c.42.36.81 1.096.81 2.22c0 1.606-.015 2.896-.015 3.286c0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg><span class="gh-label">GitHub</span></a>
@@ -385,6 +386,12 @@
           <figcaption><b>System health.</b> One line says whether everything works. Below it: the engine, Airflow, the database, storage, search, every source and sign-in provider, each with what it does here.</figcaption></figure>
         <figure style="margin-top:16px"><div class="frame"><img src="assets/console-configuration.jpg" alt="Settings, Configuration: Airflow, storage, scans, search and the data catalogue, each with its logo and how it is set now" loading="lazy"></div>
           <figcaption><b>Configuration.</b> What used to be a file on the server. Each part is tested before it is saved, passwords are encrypted, and every change is recorded.</figcaption></figure>
+        <div class="grid-2" style="margin-top:16px">
+          <figure><div class="frame"><img src="assets/console-signin.jpg" alt="Sign-in settings: Microsoft Entra ID, Google Workspace, OpenID Connect and SAML" loading="lazy"></div>
+            <figcaption><b>Your company's sign-in.</b> Microsoft, Google, any OpenID Connect directory or SAML. Paste the details, test, switch on.</figcaption></figure>
+          <figure><div class="frame"><img src="assets/console-people.jpg" alt="People: each person's role, last sign-in and how many browsers are signed in" loading="lazy"></div>
+            <figcaption><b>People.</b> Who has access, what they may do and where they are signed in. Signing someone out works at once.</figcaption></figure>
+        </div>
         <figure style="margin-top:16px"><div class="frame"><img src="assets/console-help.jpg" alt="Help: a guide to every page and what each role can do" loading="lazy"></div>
           <figcaption><b>Help.</b> A guide to every page: what it is for, what you can do there, which roles use it and its tabs. The same guide opens from the <b>?</b> beside every title.</figcaption></figure>
         <figure style="margin-top:16px"><div class="frame"><img src="assets/console-connectors.jpg" alt="Sources: each one with its logo, status and document count" loading="lazy"></div>
@@ -401,7 +408,7 @@
           <h2>Sources in, answers out, both over MCP</h2>
           <p style="margin-top:14px">The <b>connectors</b> MCP service is the only process that can read a repository or decrypt its
             credentials. The <b>platform</b> MCP server lets Claude or any agent search entities, inspect the review
-            queue and explain a match, read-only and behind revocable tokens.</p>
+            queue and explain a match, read-only and behind tokens that expire.</p>
           <p style="margin-top:14px">Outbound calls pass an egress guard: no cloud metadata, no link-local addresses,
             private hosts only by name.</p>
         </div>

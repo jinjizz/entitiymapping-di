@@ -15,6 +15,7 @@ import hashlib
 import logging
 import shutil
 from collections.abc import Iterator
+from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
 from typing import Protocol
@@ -125,6 +126,18 @@ class S3ObjectStore:
         self.client = Minio(endpoint, access_key=access_key, secret_key=secret_key, secure=secure, region=region)
         self._bucket_ready = False
 
+    @staticmethod
+    @contextmanager
+    def _failures_named() -> Iterator[None]:
+        """A store that refuses and one that does not answer are the same to the caller: ``ObjectStoreError``."""
+        from minio.error import MinioException
+        from urllib3.exceptions import HTTPError
+
+        try:
+            yield
+        except (MinioException, HTTPError) as exc:
+            raise ObjectStoreError(str(exc)) from exc
+
     def _ensure_bucket(self) -> None:
         if self._bucket_ready:
             return
@@ -136,32 +149,35 @@ class S3ObjectStore:
     def exists(self, sha256: str) -> bool:
         from minio.error import S3Error
 
-        try:
-            self.client.stat_object(self.bucket, object_key(sha256))
-            return True
-        except S3Error as exc:
-            if exc.code in ("NoSuchKey", "NoSuchBucket", "NoSuchObject"):
-                return False
-            raise ObjectStoreError(str(exc)) from exc
+        with self._failures_named():
+            try:
+                self.client.stat_object(self.bucket, object_key(sha256))
+                return True
+            except S3Error as exc:
+                if exc.code in ("NoSuchKey", "NoSuchBucket", "NoSuchObject"):
+                    return False
+                raise
 
     def put_file(self, sha256: str, path: Path) -> bool:
-        self._ensure_bucket()
-        if self.exists(sha256):
-            return False
-        _verify(sha256, path)
-        self.client.fput_object(self.bucket, object_key(sha256), str(path), content_type=PDF_CONTENT_TYPE,
-                                metadata={"sha256": sha256})
+        with self._failures_named():
+            self._ensure_bucket()
+            if self.exists(sha256):
+                return False
+            _verify(sha256, path)
+            self.client.fput_object(self.bucket, object_key(sha256), str(path), content_type=PDF_CONTENT_TYPE,
+                                    metadata={"sha256": sha256})
         return True
 
     def stream(self, sha256: str) -> Iterator[bytes]:
         from minio.error import S3Error
 
-        try:
-            response = self.client.get_object(self.bucket, object_key(sha256))
-        except S3Error as exc:
-            if exc.code in ("NoSuchKey", "NoSuchBucket", "NoSuchObject"):
-                raise KeyError(sha256) from exc
-            raise ObjectStoreError(str(exc)) from exc
+        with self._failures_named():
+            try:
+                response = self.client.get_object(self.bucket, object_key(sha256))
+            except S3Error as exc:
+                if exc.code in ("NoSuchKey", "NoSuchBucket", "NoSuchObject"):
+                    raise KeyError(sha256) from exc
+                raise
         try:
             yield from response.stream(CHUNK_BYTES)
         finally:

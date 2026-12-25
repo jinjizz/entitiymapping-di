@@ -109,3 +109,18 @@ def test_s3_store_creates_bucket_dedupes_and_streams(tmp_path: Path) -> None:
     with pytest.raises(KeyError):
         list(store.stream("2" * 64))
     assert store.health()["ok"] is True
+
+
+def test_a_store_that_does_not_answer_is_named_as_one(tmp_path: Path) -> None:
+    import urllib3
+    from minio import Minio
+
+    store = S3ObjectStore("127.0.0.1:1", "a", "b", "bucket", secure=False, region="us-east-1")
+    store.client = Minio("127.0.0.1:1", access_key="a", secret_key="b", secure=False, region="us-east-1",
+                         http_client=urllib3.PoolManager(retries=False, timeout=1))
+    path = tmp_path / "a.pdf"
+    path.write_bytes(b"x")
+    for ask in (lambda: store.exists("ab" * 32), lambda: store.put_file("ab" * 32, path),
+                lambda: next(store.stream("ab" * 32))):
+        with pytest.raises(ObjectStoreError):
+            ask()

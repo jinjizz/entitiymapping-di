@@ -14,7 +14,7 @@ from propdocs_core.constants import ENGINE_ACTOR, AuditAction, DocStatus, MatchM
 from propdocs_core.models import AppSetting, AuditLog, Connection, Document, Source
 from propdocs_core.publish import refresh_publication
 from propdocs_core.storage import ObjectStoreError, get_object_store, store_identity
-from propdocs_engine.connectors import build_connector
+from propdocs_engine.connectors import ConnectorError, build_connector
 from propdocs_engine.pdf import classify_doc_type, extract_pdf
 from propdocs_engine.pdf.extractor import ERROR_NO_TEXT_LAYER
 
@@ -131,7 +131,8 @@ def _archive(store, doc: Document, path) -> None:
 
 def archive_backfill(session: Session) -> int:
     """Copy already-processed documents into the object store (first start with storage switched on, or after
-    an outage). Idempotent: stored objects are skipped without re-sending bytes. Returns objects written."""
+    an outage). Idempotent, and it asks a source only for what the store does not have: after a restore the sources may
+    not be there yet. Returns objects written."""
     store = get_object_store()
     if store is None:
         return 0
@@ -140,8 +141,9 @@ def archive_backfill(session: Session) -> int:
     rows = session.scalars(select(Document).where(Document.status.not_in((DocStatus.NEW, DocStatus.SOURCE_REMOVED))))
     for doc in rows:
         try:
-            written += store.put_file(doc.sha256, sources[doc.source_id].local_path(doc.rel_path))
-        except (ObjectStoreError, OSError) as exc:
+            if not store.exists(doc.sha256):
+                written += store.put_file(doc.sha256, sources[doc.source_id].local_path(doc.rel_path))
+        except (ConnectorError, ObjectStoreError, OSError) as exc:
             LOG.warning("backfill skipped document %s: %s", doc.id, exc)
     LOG.info("object store backfill wrote %s objects", written)
     return written

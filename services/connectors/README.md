@@ -12,6 +12,9 @@ secret: only this service decrypts one.
 | `test_source(source)` | The console's connection check: config, reach, list, read and verify three files |
 | `discover_server(url, token)` | Another MCP server's tools, whether it speaks the contract, and a suggested tool mapping |
 
+Callers need the service token (`PDR_SERVICE_TOKEN`), and on Kubernetes a network policy lets only the engine, its bootstrap job and the backend in.
+`/health`, `/health/live` and `/metrics` are beside `/mcp`.
+
 Every call writes one JSON log line and one `CONNECTOR_CALLS` row (the console's *Sources → Read log*).
 
 Providers live one per folder in `propdocs_connectors/providers/` (SharePoint, Google Drive, any MCP server,

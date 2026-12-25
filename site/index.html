@@ -421,6 +421,23 @@ explain_document(document_id)</pre>
       </div>
     </section>
 
+    <section id="enterprise">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="eyebrow">Ready for your security team</span>
+          <h2>Built to be run, not only shown</h2>
+        </div>
+        <div class="grid-3">
+          <div class="card"><h3>Your sign-in</h3><p>Microsoft, Google, any OpenID Connect directory or SAML, with a second step from an authenticator app. Someone you deactivate is out at the next click.</p></div>
+          <div class="card"><h3>The database says no, too</h3><p>Row-level security hides everything unpublished from the website's own login, and the history of decisions can only be added to.</p></div>
+          <div class="card"><h3>Kubernetes or one server</h3><p>A Helm chart with autoscaling, or Docker with HTTPS that renews itself. An upgrade under constant traffic on a three-node test cluster lost none of 26,758 requests.</p></div>
+          <div class="card"><h3>Measured with volume</h3><p>200,000 synthetic documents on one four-core machine: 320 answers a second, 95% of them within 71 ms.</p></div>
+          <div class="card"><h3>Backups that were restored</h3><p>On every change, the test installation is destroyed and brought back from its backup, then compared.</p></div>
+          <div class="card"><h3>Nothing hidden</h3><p>What an enterprise review found, what was built, and what is still unproven: <a href="https://github.com/jinjizz/entitiymapping-di/blob/main/docs/ENTERPRISE_READINESS.md" target="_blank" rel="noreferrer">the full list</a>, <a href="https://github.com/jinjizz/entitiymapping-di/blob/main/docs/SECURITY.md" target="_blank" rel="noreferrer">security</a> and <a href="https://github.com/jinjizz/entitiymapping-di/blob/main/docs/KUBERNETES.md" target="_blank" rel="noreferrer">Kubernetes</a>.</p></div>
+        </div>
+      </div>
+    </section>
+
     <section id="next">
       <div class="wrap">
         <div class="section-head">
@@ -449,17 +466,20 @@ python -m propdocs_engine.cli.import_properties \
     buildings.csv --check
 
 <span class="c"># 2. random secrets, production mode</span>
-python scripts/new_env.py https://console.example.com
+python scripts/new_env.py https://console.example.com \
+    --website https://www.example.com \
+    --api https://api.example.com
 cp buildings.csv import/
 
-<span class="c"># 3. start</span>
-docker compose up -d --build
+<span class="c"># 3. start, with HTTPS</span>
+docker compose -f docker-compose.yml \
+    -f docker-compose.tls.yml up -d --build
 
 <span class="c"># 4. a one-time link for the first administrator</span>
 docker compose exec backend \
     python -m propdocs_api.cli.setup_link</pre>
           <div id="run">
-            <div class="card"><h3>Safe by default</h3><p>In production mode it refuses to start with a demo password, and the console is closed until someone signs in through Microsoft or Google.</p></div>
+            <div class="card"><h3>Safe by default</h3><p>In production mode it refuses to start with a demo password, and the console is closed until someone signs in through your company's directory.</p></div>
             <div class="card" style="margin-top:16px"><h3>Just want to look?</h3><p>With Docker installed, <code>docker compose up -d --build</code> starts the demo: 300 files built to break naive matchers, and one-click accounts for each role.</p></div>
             <div class="card" style="margin-top:16px"><h3>Taking it over?</h3><p>The <a href="https://github.com/jinjizz/entitiymapping-di/blob/main/docs/HANDOFF.md" target="_blank" rel="noreferrer">handoff</a> says what works, what to watch and what to do when something goes wrong. The <a href="https://github.com/jinjizz/entitiymapping-di/blob/main/docs/YOUR_DATA.md" target="_blank" rel="noreferrer">setup guide</a> has every step.</p></div>
           </div>

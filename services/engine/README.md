@@ -17,7 +17,12 @@ Also here:
 - `benchmark/`: the hard test for matchers. `python -m propdocs_engine.benchmark.run`
 - `master_list.py`, `cli/import_properties.py`: load an organisation's own list from CSV
 - `seed/`: the deterministic demo corpus, scans included
-- `cli/`: `bootstrap`, `import_properties`, `run_pipeline`, `seed_all`, `reset_demo`
+- `schedule.py`: starts the regular runs and deletes what is past its time; one lock in Postgres, however many workers
+- `status_server.py`: `/health/live`, and `/metrics` for Prometheus on `PDR_METRICS_PORT`
+- `cli/`: `bootstrap`, `import_properties`, `run_pipeline`, `seed_all`, `reset_demo`, `migrate` (the schema, with the
+  owner's login) and `backups` (the daily dump on Kubernetes)
+
+A worker told to stop finishes the documents in its hands and gives the rest back, so adding and removing workers is safe.
 
 Run locally: `python -m propdocs_engine`. Health check: `python -m propdocs_engine.healthcheck`. OCR needs the
 `tesseract` program on the path; without it scans wait for a person.

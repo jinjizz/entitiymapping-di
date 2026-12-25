@@ -7,7 +7,7 @@ from pathlib import Path
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import delete
+from sqlalchemy import delete, update
 
 from propdocs_core import environment, runtime, storage
 from propdocs_core.config import SETTINGS
@@ -118,6 +118,8 @@ def test_bad_values_are_refused_in_words(client: TestClient, group: str, values:
 def test_demo_accounts_are_only_switched_off_when_someone_can_still_sign_in(client: TestClient,
                                                                             monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(SETTINGS, "DEMO_LOGIN", True)
+    with session_scope() as session:  # what other tests connected
+        session.execute(update(IdentityProvider).values(enabled=False))
     client.post("/api/auth/demo/admin")
     refused = _save(client, "demo", DEMO_LOGIN="false")
     assert refused.status_code == 409 and "Nobody could sign in" in refused.json()["detail"]

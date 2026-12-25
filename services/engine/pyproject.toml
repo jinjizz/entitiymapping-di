@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "propdocs-engine"
-version = "1.0.0"
+version = "2.0.0"
 description = "PropDocs entity-resolution engine: ingest, PDF extraction, matching, routing."
 requires-python = ">=3.11"
 license = "Apache-2.0"
@@ -15,7 +15,7 @@ dependencies = [
     "pypdfium2==5.15.2",
     "pypdf==7.3.1",
     "fpdf2==2.9.0",
-    "pillow>=11,<13",
+    "pillow==13.0.0",
     "mcp==2.3.0",
 ]
 

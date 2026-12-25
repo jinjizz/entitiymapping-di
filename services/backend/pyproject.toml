@@ -4,15 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "propdocs-api"
-version = "1.0.0"
+version = "2.0.0"
 description = "PropDocs backend API: listings and the admin console API."
 requires-python = ">=3.11"
 license = "Apache-2.0"
 dependencies = [
     "propdocs-core",
-    "fastapi==0.115.6",
-    "uvicorn[standard]==0.48.0",
-    "python-multipart==0.0.29",
+    "fastapi==0.168.4",
+    "uvicorn[standard]==0.58.0",
+    "python-multipart==0.0.37",
     "mcp==2.3.0",
     # SAML: signatures are checked by libxmlsec, through the library most Python products use for it.
     "python3-saml==1.16.0",

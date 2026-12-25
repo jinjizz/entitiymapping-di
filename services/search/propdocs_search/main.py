@@ -46,7 +46,7 @@ class RefreshIn(BaseModel):
 
 def create_app() -> FastAPI:
     require_safe_configuration(console=False, secrets=False)
-    app = FastAPI(title="PropDocs Search", version="1.0.0",
+    app = FastAPI(title="PropDocs Search", version="2.0.0",
                   description="Typo-tolerant listing search; a rebuildable projection of the PropDocs database.")
     app.add_middleware(ServiceGate)
     app.add_middleware(RequestTrace, service="search")

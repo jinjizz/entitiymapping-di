@@ -15,37 +15,49 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 
 from propdocs_core import runtime
 from propdocs_core.config import SETTINGS
-from propdocs_core.constants import JobKind, JobStatus, RunTrigger
 from propdocs_core.db import init_db, session_scope
-from propdocs_core.jobs import enqueue_job
 from propdocs_core.models import EngineHeartbeat, Job
 from propdocs_core.preflight import require_safe_configuration
-from propdocs_engine import queue
+from propdocs_engine import queue, schedule, status_server
 from propdocs_engine.jobs import run_job
 from propdocs_engine.parts import run_part
 from propdocs_engine.pdf.ocr import installed_languages
 
 LOG = logging.getLogger("engine")
 LIVENESS_FILE = Path(tempfile.gettempdir()) / "propdocs-engine.alive"
-ACTIVE_STATUSES = (JobStatus.QUEUED, JobStatus.RUNNING)
+LOOK_AT_SCHEDULE_SECONDS = 10.0
+TIDY_UP_SECONDS = 3600.0
+
+
+def alive() -> bool:
+    """Whether the heartbeat still beats. It has its own thread, so a long job is no excuse; allow a few missed."""
+    try:
+        age = time.time() - float(LIVENESS_FILE.read_text())
+    except (OSError, ValueError):
+        return False
+    return age < SETTINGS.ENGINE_HEARTBEAT_STALE_SECONDS * 4
 
 
 class EngineWorker:
     def __init__(self) -> None:
         self.worker_id = f"{socket.gethostname()}-{os.getpid()}-{uuid.uuid4().hex[:6]}"
         self.running = True
-        self.last_scheduled = time.monotonic()
+        self.started = datetime.now(UTC)
+        self.next_look = 0.0
+        self.next_tidy = time.monotonic() + 60
         self.completed = 0
         self.current_job: int | None = None
         self._stopped = threading.Event()
 
     def stop(self, *_args: object) -> None:
-        LOG.info("shutdown requested, finishing current job")
+        """Finish the documents in hand, hand the rest of the job to another worker, and leave."""
+        LOG.info("shutdown requested, finishing the part in hand")
         self.running = False
+        queue.STOPPING.set()
 
     def refresh_settings(self) -> None:
         """Take over what was changed in the console. Only between jobs, so a run keeps the settings it began with."""
@@ -65,18 +77,15 @@ class EngineWorker:
             row.jobs_completed = self.completed
             row.ocr_languages = "+".join(installed_languages()) or None
 
-    def schedule_sync(self) -> None:
-        """Periodic re-sync of every source, so new or changed files flow in without anyone clicking."""
-        interval = SETTINGS.SYNC_INTERVAL_SECONDS
-        if SETTINGS.SCHEDULER == "airflow":
-            return  # Airflow owns the schedule; the engine only executes
-        if interval <= 0 or time.monotonic() - self.last_scheduled < interval:
-            return
-        self.last_scheduled = time.monotonic()
-        with session_scope() as session:
-            busy = session.scalar(select(Job.id).where(Job.status.in_(ACTIVE_STATUSES)).limit(1))
-        if busy is None:
-            LOG.info("scheduled sync: queued job %s", enqueue_job(JobKind.PIPELINE, RunTrigger.SCHEDULE))
+    def keep_time(self) -> None:
+        """Start runs that are due and, once an hour, clear out old operational records."""
+        now = time.monotonic()
+        if now >= self.next_look:
+            self.next_look = now + LOOK_AT_SCHEDULE_SECONDS
+            schedule.start_what_is_due(self.started)
+        if now >= self.next_tidy:
+            self.next_tidy = now + TIDY_UP_SECONDS
+            schedule.tidy_up()
 
     def work(self) -> bool:
         """Do one piece of work: a part of a job already running first, so runs finish, else a new job."""
@@ -90,9 +99,15 @@ class EngineWorker:
         claim, kind = claimed
         LOG.info("running job %s (%s), attempt %s", claim.id, kind, claim.attempt)
         self.current_job = claim.id
-        with queue.keep_alive(Job, claim):
-            run_job(claim.id, kind, self.worker_id)
-        self.current_job = None
+        try:
+            with queue.keep_alive(Job, claim):
+                run_job(claim.id, kind, self.worker_id)
+        except queue.HandedBackError:
+            queue.hand_back(claim)
+            LOG.info("job %s handed back for another worker", claim.id)
+            return True
+        finally:
+            self.current_job = None
         self.completed += 1
         return True
 
@@ -105,7 +120,7 @@ class EngineWorker:
                 LOG.warning("heartbeat failed", exc_info=True)
 
     def run_forever(self) -> None:
-        """Poll, claim and run jobs until SIGTERM/SIGINT; the current job always finishes first."""
+        """Poll, claim and run jobs until SIGTERM/SIGINT; the documents in hand are always finished first."""
         require_safe_configuration()
         signal.signal(signal.SIGTERM, self.stop)
         signal.signal(signal.SIGINT, self.stop)
@@ -115,11 +130,18 @@ class EngineWorker:
         self.heartbeat()
         beat = threading.Thread(target=self._beat, name="heartbeat", daemon=True)
         beat.start()
+        if SETTINGS.METRICS_PORT:
+            status_server.serve(SETTINGS.METRICS_PORT, alive)
         while self.running:
-            self.refresh_settings()
-            self.schedule_sync()
-            if not self.work():
-                time.sleep(SETTINGS.ENGINE_POLL_SECONDS)
+            try:
+                self.refresh_settings()
+                self.keep_time()
+                busy = self.work()
+            except OperationalError:  # the database is failing over; crash-looping would only add load
+                LOG.warning("the database does not answer; trying again", exc_info=True)
+                busy = False
+            if not busy:
+                queue.STOPPING.wait(SETTINGS.ENGINE_POLL_SECONDS)
         self._stopped.set()
         beat.join()
         self.heartbeat()

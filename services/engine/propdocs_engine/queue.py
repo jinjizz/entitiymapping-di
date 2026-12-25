@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import and_, or_, select, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from propdocs_core.config import SETTINGS
@@ -22,6 +22,11 @@ from propdocs_core.models import Job, JobPart
 
 LOG = logging.getLogger(__name__)
 MAX_ATTEMPTS = 3
+STOPPING = threading.Event()  # set once this process has been asked to stop
+
+
+class HandedBackError(RuntimeError):
+    """This worker is being stopped on purpose (a deploy, fewer workers). Another one carries on."""
 
 
 class LostLeaseError(RuntimeError):
@@ -54,7 +59,7 @@ def _take(session: Session, model: type[Job] | type[JobPart], *where) -> Job | J
         row = session.scalar(stmt)
         if row is None:
             return None
-        if (row.attempts or 0) >= MAX_ATTEMPTS:
+        if (row.attempts or 0) - (getattr(row, "handed_back", None) or 0) >= MAX_ATTEMPTS:
             row.status = JobStatus.FAILED
             reason = f"stopped after {MAX_ATTEMPTS} attempts: the worker kept disappearing"
             if isinstance(row, Job):
@@ -77,6 +82,18 @@ def claim_job(worker_id: str) -> tuple[Claim, JobKind] | None:
             return None
         job.worker_id = worker_id
         return Claim(job.id, job.attempts), JobKind(job.kind)
+
+
+def hand_back(claim: Claim) -> None:
+    """Put a job back in the queue for the next worker, now rather than when the lease runs out.
+
+    Not counted as a failed attempt: with workers coming and going all day, a long run would otherwise use up its
+    three attempts without anything being wrong. The attempt number itself only ever goes up: it is the fence."""
+    with session_scope() as session:
+        session.execute(update(Job).where(Job.id == claim.id, Job.attempts == claim.attempt,
+                                          Job.status == JobStatus.RUNNING)
+                        .values(status=JobStatus.QUEUED, lease_until=None, worker_id=None,
+                                handed_back=func.coalesce(Job.handed_back, 0) + 1))
 
 
 def claim_part(worker_id: str, job_id: int | None = None) -> Claim | None:

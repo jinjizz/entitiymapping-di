@@ -9,16 +9,17 @@ import base64
 import hashlib
 import json
 import logging
+import uuid
 from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
 
 import anyio
-from mcp.client.client import Client
 
 from propdocs_core.config import SETTINGS
 from propdocs_core.connectors.base import SourceConnector, SourceFile
 from propdocs_core.connectors.registry import build_connector as build_direct_connector
+from propdocs_core.mcp_link import connectors_client
 from propdocs_core.models import Source
 
 LOG = logging.getLogger(__name__)
@@ -32,7 +33,7 @@ def _call(url: str, tool: str, arguments: dict) -> dict:
     """Call one MCP tool and return its JSON result."""
 
     async def run() -> dict:
-        async with Client(url, read_timeout_seconds=SETTINGS.CONNECTOR_TIMEOUT_SECONDS) as client:
+        async with connectors_client(url, SETTINGS.CONNECTOR_TIMEOUT_SECONDS) as client:
             result = await client.call_tool(tool, arguments)
         text = "".join(getattr(block, "text", "") for block in result.content)
         if result.is_error:
@@ -73,7 +74,9 @@ class McpConnector:
             raise ConnectorError(f"sha256 mismatch for {self.source}/{rel_path}")
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         target = self.cache_dir / f"{payload['sha256']}.pdf"
-        target.write_bytes(data)
+        partial = target.with_suffix(f".{uuid.uuid4().hex[:8]}.part")
+        partial.write_bytes(data)
+        partial.replace(target)  # in one step: a worker killed half way must not leave half a file behind
         return target
 
 

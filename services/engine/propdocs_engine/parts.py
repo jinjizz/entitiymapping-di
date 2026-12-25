@@ -74,6 +74,8 @@ def run_in_parts(job_id: int, worker_id: str, stage: str, ids: Sequence[int], op
         claim = queue.claim_part(worker_id, job_id)
         if claim is not None:
             run_part(claim)
+        if queue.STOPPING.is_set():
+            raise queue.HandedBackError(f"job {job_id}")
         with session_scope() as session:
             by_status = dict(session.execute(select(JobPart.status, func.count()).where(JobPart.job_id == job_id)
                                              .group_by(JobPart.status)).all())

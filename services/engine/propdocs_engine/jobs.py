@@ -5,6 +5,7 @@ sentences, so nothing here writes prose for the screen.
 """
 
 import logging
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -13,6 +14,7 @@ from propdocs_core import runtime
 from propdocs_core.constants import JobKind, JobStatus
 from propdocs_core.db import session_scope
 from propdocs_core.models import Job, Run
+from propdocs_core.observability import JOB_DURATION, JOBS
 from propdocs_core.search import request_reindex
 from propdocs_engine.catalog import publish_catalog
 from propdocs_engine.parts import Progress, run_in_parts
@@ -20,6 +22,7 @@ from propdocs_engine.pipeline.ingest import follow_store, new_document_ids, sync
 from propdocs_engine.pipeline.quality import run_checks
 from propdocs_engine.pipeline.resolve import build_rule_scorer, finish_resolve, open_document_ids
 from propdocs_engine.pipeline.train import train_and_maybe_promote
+from propdocs_engine.queue import HandedBackError
 
 LOG = logging.getLogger(__name__)
 TRAIN_ACTOR = "resolver-engine/train"
@@ -126,6 +129,8 @@ def _whole_run(work: Work) -> tuple[dict, str]:
         _update(work.job_id, result={"steps": [dict(s) for s in steps]}, done=0, total=0)
         try:
             result, message = STEPS[kind](work)
+        except HandedBackError:
+            raise  # not a failure: the next worker does this step again
         except Exception as exc:
             step.update(status=JobStatus.FAILED, finished_at=_now(), message=str(exc)[:400],
                         result=getattr(exc, "result", None))
@@ -155,7 +160,9 @@ def _note_on_run(job_id: int, quiet: bool) -> None:
 
 
 def run_job(job_id: int, kind: JobKind, worker_id: str = "in-process") -> None:
-    """Run a job to completion and record the outcome. Never raises: failures are stored on the job.
+    """Run a job to completion and record the outcome. Failures are stored on the job, not raised.
+
+    Raises only ``HandedBackError``, when this worker is being stopped and the rest is for another one.
 
     Args:
         job_id: The JOBS row to report progress and results on (already claimed as RUNNING).
@@ -172,17 +179,22 @@ def run_job(job_id: int, kind: JobKind, worker_id: str = "in-process") -> None:
     whole_run = kind == JobKind.PIPELINE
     work = Work(job_id, worker_id, progress, whole_run)
     outcome: dict[str, object]
+    started = time.monotonic()
     try:
         result, message = _whole_run(work) if whole_run else STEPS[kind](work)
         outcome = {"status": JobStatus.SUCCEEDED, "message": message[:400], "result": result}
         if kind == JobKind.INGEST:
             outcome["errors"] = result["unreadable"]
         LOG.info("job %s (%s) succeeded: %s", job_id, kind, message)
+    except HandedBackError:
+        raise
     except Exception as exc:
         LOG.exception("job %s (%s) failed", job_id, kind)
         outcome = {"status": JobStatus.FAILED, "message": str(exc)[:400]}
         if isinstance(exc, QualityGateError) and not whole_run:
             outcome["result"] = exc.result
+    JOBS.labels(kind, outcome["status"]).inc()
+    JOB_DURATION.labels(kind).observe(time.monotonic() - started)
     _note_on_run(job_id, outcome["status"] == JobStatus.SUCCEEDED and _found_nothing(kind, outcome.get("result")))
     _update(job_id, lease_until=None, finished_at=datetime.now(UTC), **outcome)
     request_reindex()  # publication may have changed, also in a run that failed later; search follows the database

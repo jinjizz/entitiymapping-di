@@ -27,7 +27,7 @@ In one line: **the platform is built and tested; it has not yet met a real docum
 | **Scale** | Shared cache, idempotent requests, one schedule for many workers, search rebuilt without a gap; measured on 200,000 documents | [Numbers](ENTERPRISE_READINESS.md#numbers) |
 | **Kubernetes** | Helm chart: autoscaling, disruption budgets, policies, backup job. An upgrade under traffic lost no request | [What was tried](KUBERNETES.md#what-was-tried) |
 | **Operations** | Metrics, nine alerts, backup and restore proven by destroying everything, request ids | [OPERATIONS.md](OPERATIONS.md) |
-| **Supply chain** | Locked versions, weekly scans, signed releases | `.github/workflows/` |
+| **Supply chain** | Every version locked, images without a known serious weakness that has a fix (December 25, 2026) | `constraints.txt`; [how to check](OPERATIONS.md#keep-it-up-to-date) |
 
 Bold rows are new in 2.0.0. The full before-and-after: [ENTERPRISE_READINESS.md](ENTERPRISE_READINESS.md).
 
@@ -40,20 +40,21 @@ Bold rows are new in 2.0.0. The full before-and-after: [ENTERPRISE_READINESS.md]
 | Microsoft, Google, Okta, SCIM | no directory here; tested against one made for the tests | Settings → Sign-in, one afternoon each |
 | Storage on AWS S3 | tested on MinIO | Settings → Configuration → Document storage |
 | Cloud load balancer, KEDA, vertical autoscaler | not available where this was built | a staging cluster |
-| Publishing a release | rehearsed on December 25, 2026: all seven images build for Intel and ARM and pass the scan. Publishing itself needs a version tag, and there is none yet | item 1 below |
 
 ### Stopped, on purpose
 
 - **New major versions of Postgres, OpenSearch and Valkey.** Postgres 19 does not open the files of 16: dump, start the new
-  version empty, restore. Dependabot is told not to propose them.
+  version empty, restore.
 - **The database-only website is slow at volume** (about 1 second at 200,000 documents when both search and cache are away). It
   answers, so it was left there. The next step would be a trigram index on the address columns.
 - **`EXISTS` and column rights:** the website's database role may read only some columns. A query that selects `*` for it fails
   with *permission denied*; name the columns. `test_public_edge.py` asks every kind of listing question on Postgres.
 - **Service names and versions in Compose are written out** (`propdocs-backend:2.0.0`). A release needs them changed in
-  `docker-compose.yml` and `Chart.yaml` together; the release workflow refuses when they differ.
-- **Pillow has one published weakness without a fix**, in a function PropDocs does not use. The exception is in
-  `security.yml`; remove it when there is a version newer than 13.0.0.
+  `docker-compose.yml` and `Chart.yaml` together.
+- **Pillow has one published weakness without a fix**, in a function PropDocs does not use. Look again
+  when there is a version newer than 13.0.0.
+- **No bots and no release automation**, by the owner's choice. GitHub runs the tests on `main` and publishes the project page.
+  Updates, scans and images are [done by hand](OPERATIONS.md#keep-it-up-to-date), and no images are published anywhere.
 
 ## Run it
 
@@ -139,7 +140,7 @@ changed what: Settings → History.
 | A database change | append a step to `libs/core/propdocs_core/migrations.py`; never edit an old one |
 | What a run says on screen | `services/backend/propdocs_api/services/runs.py` |
 | A rule the database enforces | `libs/core/propdocs_core/security.py`; its test on Postgres in `test_data_tier.py` |
-| A version of something we build on | Dependabot proposes, a person applies it: [how](OPERATIONS.md#updates-from-dependabot) |
+| A version of something we build on | [everywhere it stands](OPERATIONS.md#keep-it-up-to-date) |
 | Another way to sign in | `services/backend/propdocs_api/identity/`; anything that speaks OpenID Connect or SAML needs no code |
 | How it is deployed | `deploy/helm/propdocs`, then `deploy/kind/up.sh` to try it |
 | A matching setting people can edit | `TUNABLES` in `libs/core/propdocs_core/runtime.py` |
@@ -152,8 +153,8 @@ works.
 
 **Now**
 
-1. **Read the CodeQL findings** (GitHub → Security → Code scanning): the check is green even when it has some. Then [release
-   `v2.0.0`](OPERATIONS.md#release-a-version), which publishes the images the chart points to. Everything else on `main` was green on December 25, 2026, the restore test included.
+1. **Build the images and push them to your registry** if you go to Kubernetes: [how](OPERATIONS.md#release-a-version). With Docker on
+   one server there is nothing to do; it builds them itself.
 2. **Run it on 200 real documents** and compare the spot checks with the benchmark. Nothing else tells you as much.
 3. **Connect the real directory** and set the second factor to at least *administrators*.
 

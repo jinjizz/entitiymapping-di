@@ -58,9 +58,10 @@ Scripts run only from our own origin (content security policy). Remote MCP serve
 
 | Check | When |
 |---|---|
-| pip-audit, npm audit, CodeQL, Trivy (secrets, Dockerfiles, chart) | every push to `main`, every pull request, every Monday |
-| Trivy on the finished images; a serious weakness with a fix stops the release | every release |
-| Dependency updates | Dependabot, weekly; Python with `scripts/lock.py` |
+| Tests of roles, sessions, sign-in, row-level security, read-only MCP; the chart against Kubernetes' own definitions | every push to `main` |
+| Known weaknesses in packages and images | by hand, monthly and before a release: [the commands](OPERATIONS.md#keep-it-up-to-date) |
+
+On December 25, 2026 none of the seven images had a serious weakness with a fix available.
 
 ## Known trade-offs
 

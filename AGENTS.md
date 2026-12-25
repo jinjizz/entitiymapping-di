@@ -83,10 +83,10 @@ or rebuild the container (`docker compose build admin; docker compose up -d --fo
 
 After a change to matching, also run `python -m propdocs_engine.benchmark.run --write docs` and commit the report with it.
 GitHub runs every check on each push to `main`: tests on SQLite and on Postgres, the benchmark gate, the web builds, the chart and
-its alerts, security scans, and the whole stack in Docker, destroyed and restored from its backup.
+its alerts, and the whole stack in Docker, destroyed and restored from its backup.
 
 Commits follow Conventional Commits (`feat(connectors): …`, `fix(admin): …`), one concern per commit. The owner works
 **straight on `main`**: no branches, no pull requests, author `jinjizz`, no AI co-author or session lines. This is for the
-owner's own sessions; anyone else opens a pull request. Dependabot's pull requests are applied as own commits, not merged
-([how](docs/OPERATIONS.md#updates-from-dependabot)). After a push, wait for the checks: a red `main` is the next thing
+owner's own sessions; anyone else opens a pull request. The owner wants no bots and no further GitHub Actions: do not add
+any. After a push, wait for the checks: a red `main` is the next thing
 to fix.

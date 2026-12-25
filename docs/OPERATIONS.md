@@ -63,18 +63,25 @@ Try a restore before you need one, and again twice a year.
 The schema changes first and only adds, so the old version keeps working meanwhile. To go back, install the old version; the
 added columns do not disturb it.
 
-## Updates from Dependabot
+## Keep it up to date
 
-Once a week Dependabot opens a pull request per kind of dependency (`.github/dependabot.yml`). It cannot change `main` by itself.
-The owner applies them as own commits instead of pressing *Merge*, which would put a robot in the history:
+Nothing updates by itself and nothing tells you: put half an hour a month in someone's calendar. Look for known weaknesses:
 
-1. Look at the pull request: are its checks green, and is it a big jump?
-2. Make the same change, **everywhere the version stands**. Dependabot misses some: OpenSearch is also in `deploy/kind` and
-   `checks.yml`, and Node is in the Dockerfiles, `checks.yml` and `security.yml`.
-3. Run the three checks, commit, push. The pull request closes itself or can be closed.
+```bash
+pipx run pip-audit --requirement constraints.txt --no-deps --disable-pip --ignore-vuln CVE-2026-137940
+npm audit --omit=dev
+docker compose build --pull
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 image --severity HIGH,CRITICAL --ignore-unfixed propdocs-backend:2.0.0
+```
 
-Python packages are ours to update: change the service's `pyproject.toml`, then `python scripts/lock.py`. New major versions of
-Postgres, OpenSearch and Valkey are planned with a backup, never waved through.
+The last line is for one image; do the same for `engine`, `search`, `connectors`, `website`, `admin` and `orchestrator`. The
+exception is a weakness in a part of Pillow that PropDocs does not use; drop it when there is a version newer than 13.0.0.
+
+- **Python:** the service's `pyproject.toml`, then `python scripts/lock.py`.
+- **Web:** `npm outdated`, then `npm update`.
+- **Images:** change the version **everywhere it stands**. OpenSearch is in `docker-compose.yml`, `deploy/kind` and
+  `checks.yml`; Node is in two Dockerfiles and `checks.yml`.
+- **New major versions of Postgres, OpenSearch and Valkey** are planned, with a backup.
 
 ## Change the encryption key
 
@@ -99,16 +106,22 @@ decisions, history.
 
 ## Release a version
 
-1. Put the new version in `Chart.yaml` (twice) and in the image names of `docker-compose.yml`, and push to `main`.
-2. Rehearse: GitHub → Actions → Release → *Run workflow*. It builds all seven images for Intel and ARM and scans them, without
-   publishing anything.
-3. When that is green:
+Images are built by you and kept in your own registry.
+
+1. Put the new version in `Chart.yaml` (twice) and in the image names of `docker-compose.yml`. Push, and wait for the checks.
+2. Build, look for weaknesses as [above](#keep-it-up-to-date), and push the images:
 
 ```bash
-git tag -a v2.0.0 -m "PropDocs 2.0.0" && git push origin v2.0.0
+docker compose build --pull
 ```
 
-Or on GitHub: Releases → *Draft a new release*, type the tag, choose `main`, publish. A cloud coding session cannot push tags.
+```bash
+for s in backend engine search connectors website admin orchestrator; do
+  docker tag propdocs-$s:2.0.0 registry.example.com/propdocs-$s:2.0.0 && docker push registry.example.com/propdocs-$s:2.0.0
+done
+```
 
-Images and chart are published only when all seven pass. A serious weakness that has a fix stops the release: usually the base
-image has a newer version, or something in it is not needed and can be removed in the Dockerfile. Do not add an exception for it.
+3. Mark the commit: `git tag -a v2.0.0 -m "PropDocs 2.0.0" && git push origin v2.0.0`.
+
+These images are for the kind of processor they were built on. All seven also build for ARM, with `docker buildx build
+--platform linux/amd64,linux/arm64`.

@@ -415,8 +415,7 @@ npm run typecheck          # both web apps and the shared UI kit
 python -m propdocs_engine.benchmark.run --gate   # after any change to matching (about 3 minutes)
 ```
 
-GitHub runs all of it on every push to `main`, with the tests on SQLite and on Postgres, checks the Kubernetes chart, scans for
-known weaknesses, and starts the whole stack in Docker, destroys it and restores it from its backup.
+GitHub runs all of it on every push to `main`, with the tests on SQLite and on Postgres, checks the Kubernetes chart, and starts the whole stack in Docker, destroys it and restores it from its backup.
 
 The test suite seeds the synthetic corpus and drives the real API: the pipeline end to end, the
 publish invariant, review and properties flows, roles and area guards, sessions, the second step, SAML, row-level security, idempotency, MCP read-only contracts, runs with and without Airflow, configuration from the console, the

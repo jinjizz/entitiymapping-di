@@ -4,7 +4,7 @@
 # in a cloud, or operators in the cluster. Nothing here holds a password; they are read from one Secret you create.
 
 image:
-  registry: ghcr.io/jinjizz
+  registry: "" # yours, such as registry.example.com; docs/OPERATIONS.md says how the images get there
   tag: "" # empty = the chart's appVersion
   pullPolicy: IfNotPresent
   pullSecrets: [] # - name: my-registry

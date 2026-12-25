@@ -47,7 +47,7 @@ kubectl -n propdocs create secret generic propdocs \
 
 Keep a copy of `secret-key` outside the cluster. With External Secrets or Sealed Secrets, produce the same keys.
 
-**3. Your values,** at least: `existingSecret`, `hosts`, `config` (organisation, S3, OpenSearch), `ingress`, and
+**3. Your values,** at least: `image.registry`, `existingSecret`, `hosts`, `config` (organisation, S3, OpenSearch), `ingress`, and
 `networkPolicy.ingressFrom` (where your ingress controller runs, or nobody gets in).
 
 **4. Install, and let the first person in:**
@@ -57,8 +57,7 @@ helm upgrade --install propdocs deploy/helm/propdocs -n propdocs -f my-values.ya
 kubectl -n propdocs exec deploy/propdocs-backend -- python -m propdocs_api.cli.setup_link
 ```
 
-Images come from `ghcr.io/jinjizz` once a version has been [released](OPERATIONS.md#release-a-version). Until then, build and
-push them to your registry and set `image.registry`.
+No images are published. Build them, [push them to your registry](OPERATIONS.md#release-a-version) and set `image.registry`.
 
 Your list of buildings: put `buildings.csv` in a ConfigMap (up to 1 MB) and set `bootstrap.enabled` and
 `bootstrap.masterListConfigMap`; import a longer one with `propdocs_engine.cli.import_properties`.

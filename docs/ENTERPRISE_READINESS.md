@@ -31,7 +31,7 @@ A review of the whole platform against what a security team, a platform team and
 | No HTTPS | An edge with automatic certificates for Docker; Ingress or Gateway API on Kubernetes | `docker-compose.tls.yml`, `deploy/helm/propdocs` |
 | Search and connectors answered anyone who could reach them | A shared token, and network policies | `test_service_auth.py`; [KUBERNETES.md](KUBERNETES.md#what-was-tried) |
 | No content security policy, no HSTS | Both, on both sites | response headers |
-| Containers as root with a writable disk | No root, no capabilities, read-only | Trivy on every push |
+| Containers as root with a writable disk | No root, no capabilities, read-only | `docker-compose.yml`, `deploy/helm/propdocs` |
 
 ## Scale
 
@@ -50,9 +50,9 @@ A review of the whole platform against what a security team, a platform team and
 |---|---|---|
 | "Healthy" did not ask the database | Separate answers for *alive* and *ready* | `test_public_edge.py` |
 | No metrics, no alerts, no way to follow a request | Prometheus metrics, nine alerts, a request id through every service | `tests/deploy_alerts.yaml` |
-| Seven known weaknesses in the web framework, more in the cryptography and token libraries | None known, except one in a function PropDocs does not call. Checked weekly | `.github/workflows/security.yml` |
+| Seven known weaknesses in the web framework, more in the cryptography and token libraries | None known on December 25, 2026, except one in a function PropDocs does not call | [the commands](OPERATIONS.md#keep-it-up-to-date) |
 | Indirect Python packages at whatever version was newest | Locked | `constraints.txt` |
-| No releases | A tag builds, scans and publishes images with a bill of materials and signed provenance | `.github/workflows/release.yml` |
+| Images full of tools they do not need | Only what they run, with the system's latest fixes; seven images without a serious weakness that has a fix | the Dockerfiles |
 
 ## Numbers
 
@@ -75,6 +75,7 @@ Again on your own: `scripts/load/fill.sql` into an empty database, then `python 
 
 - **Not proven against the real thing:** a live Microsoft, Google, Okta or SCIM directory; a cloud's load balancer; KEDA
   running (its object was checked against KEDA's own definition).
+- **Watching for new weaknesses is manual**, by the owner's choice: no bot and no scheduled scan.
 - **An outside penetration test.** Nothing here replaces one.
 - **One organisation per installation**, by [decision](DECISIONS.md#12-one-organisation-per-installation).
 - **Several regions.** One region with several zones is what the chart does.

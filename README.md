@@ -399,7 +399,7 @@ How documents are matched (thresholds, timings, session length) lives in `TUNABL
 
 ## Development and tests
 
-**Without Docker:** Python 3.11 and Node 22. Uses SQLite, SQL search and in-process jobs; same code, different settings.
+**Without Docker:** Python 3.11 and Node 22 or newer (the images use 26). Uses SQLite, SQL search and in-process jobs; same code, different settings.
 
 ```powershell
 python -m pip install -r requirements-dev.txt   # every Python unit, editable

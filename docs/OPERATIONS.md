@@ -108,5 +108,7 @@ decisions, history.
 git tag -a v2.0.0 -m "PropDocs 2.0.0" && git push origin v2.0.0
 ```
 
+Or on GitHub: Releases → *Draft a new release*, type the tag, choose `main`, publish. A cloud coding session cannot push tags.
+
 Images and chart are published only when all seven pass. A serious weakness that has a fix stops the release: usually the base
 image has a newer version, or something in it is not needed and can be removed in the Dockerfile. Do not add an exception for it.

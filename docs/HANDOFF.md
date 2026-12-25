@@ -40,7 +40,7 @@ Bold rows are new in 2.0.0. The full before-and-after: [ENTERPRISE_READINESS.md]
 | Microsoft, Google, Okta, SCIM | no directory here; tested against one made for the tests | Settings → Sign-in, one afternoon each |
 | Storage on AWS S3 | tested on MinIO | Settings → Configuration → Document storage |
 | Cloud load balancer, KEDA, vertical autoscaler | not available where this was built | a staging cluster |
-| The release workflow | it runs on a version tag, and there is none yet | item 1 below |
+| Publishing a release | rehearsed on December 25, 2026: all seven images build for Intel and ARM and pass the scan. Publishing itself needs a version tag, and there is none yet | item 1 below |
 
 ### Stopped, on purpose
 
@@ -152,8 +152,8 @@ works.
 
 **Now**
 
-1. **Read the CodeQL findings** (GitHub → Security → Code scanning): the check is green even when it has some. Then tag `v2.0.0`,
-   which publishes the images the chart points to. Everything else on `main` was green on December 25, 2026, the restore test included.
+1. **Read the CodeQL findings** (GitHub → Security → Code scanning): the check is green even when it has some. Then [release
+   `v2.0.0`](OPERATIONS.md#release-a-version), which publishes the images the chart points to. Everything else on `main` was green on December 25, 2026, the restore test included.
 2. **Run it on 200 real documents** and compare the spot checks with the benchmark. Nothing else tells you as much.
 3. **Connect the real directory** and set the second factor to at least *administrators*.
 

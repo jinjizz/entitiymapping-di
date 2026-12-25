@@ -6,11 +6,13 @@ Every tunable is a SCREAMING_SNAKE field, overridable with a ``PDR_``-prefixed e
 SQLite and generated data under ``./var``. The Docker stack overrides them per service.
 """
 
+import os
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-VAR_DIR = Path.cwd() / "var"
+# Everything written to disk is below this one folder: containers have a read-only root and mount /data.
+VAR_DIR = Path(os.environ.get("PDR_VAR_DIR") or Path.cwd() / "var")
 
 
 class Settings(BaseSettings):

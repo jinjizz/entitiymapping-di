@@ -4,6 +4,7 @@ Usage (from the repository root):  python -m propdocs_engine.cli.seed_all
 """
 
 import shutil
+from pathlib import Path
 
 from propdocs_core.config import SETTINGS
 from propdocs_core.constants import SourceKind
@@ -13,7 +14,17 @@ from propdocs_engine.seed.build_corpus import GDRIVE_DIR, SHAREPOINT_DIR, Corpus
 from propdocs_engine.seed.load_properties import load_properties
 
 
+def _empty(folder: Path) -> None:
+    # Not the folder itself: it may be a mounted volume.
+    for entry in folder.iterdir() if folder.exists() else ():
+        if entry.is_dir() and not entry.is_symlink():
+            shutil.rmtree(entry)
+        else:
+            entry.unlink()
+
+
 def main() -> None:
+    """Rebuild the demo. Properties are saved last, so a start that was cut short begins again."""
     init_db(drop=True)
     props = load_properties(SETTINGS.KC_DATA_PATH, SETTINGS.PROPERTY_COUNT, SETTINGS.SEED)
     with session_scope() as session:
@@ -27,12 +38,11 @@ def main() -> None:
         ):
             session.add(Source(name=name, kind=kind, root=str(SETTINGS.SHARED_DRIVES_ROOT / folder)))
 
-    if SETTINGS.SHARED_DRIVES_ROOT.exists():
-        shutil.rmtree(SETTINGS.SHARED_DRIVES_ROOT)
-    builder = CorpusBuilder(SETTINGS.SHARED_DRIVES_ROOT, props, ids, SETTINGS.SEED)
-    truth = builder.build()
-    write_truth(truth, SETTINGS.GROUND_TRUTH_PATH)
-    write_demo_state(SETTINGS.DEMO_STATE_PATH, builder)
+        _empty(SETTINGS.SHARED_DRIVES_ROOT)
+        builder = CorpusBuilder(SETTINGS.SHARED_DRIVES_ROOT, props, ids, SETTINGS.SEED)
+        truth = builder.build()
+        write_truth(truth, SETTINGS.GROUND_TRUTH_PATH)
+        write_demo_state(SETTINGS.DEMO_STATE_PATH, builder)
 
     buckets: dict[str, int] = {}
     for row in truth:

@@ -153,10 +153,10 @@ foreign server (`search_documents` / `download_document`) end to end.
 | MCP never changes a document | Every tool registered with `read_only_hint`; no write paths in `tools/`; contract tests |
 | Platform access needs a live token | `platform_mcp/auth.py`; tokens hashed (`hash_token`), revocable, last use recorded; each ends after 90 days unless you choose otherwise, a year at most |
 | The connectors answer only our own services | a service token on every call (`propdocs_core/service_auth.py`), and a network policy on Kubernetes |
-| Repository secrets are decrypted in one process | `connectors/sources.py` only; Fernet with `PDR_SECRET_KEY` |
-| Nothing is read without a trace | `connectors/call_log.py`: log line + `CONNECTOR_CALLS` row, shown in the console |
+| Repository secrets are decrypted in one process | `propdocs_connectors/sources.py` only; Fernet with `PDR_SECRET_KEY` |
+| Nothing is read without a trace | `propdocs_connectors/call_log.py`: log line + `CONNECTOR_CALLS` row, shown in the console |
 | A connector is live only after it passed a test | `routes/admin_connections.py` refuses to enable an untested connection |
-| No calls into the private network or cloud metadata | `connectors/egress.py` on every remote MCP URL (discover, test, sync); private hosts only by name in `PDR_EGRESS_PRIVATE_HOSTS` |
+| No calls into the private network or cloud metadata | `propdocs_connectors/egress.py` on every remote MCP URL (discover, test, sync); private hosts only by name in `PDR_EGRESS_PRIVATE_HOSTS` |
 | DNS-rebinding protection | Allowed hosts on both servers' transport security settings |
 | Paths stay inside their source | Folder provider and the starter server both refuse anything outside their root |
 | Least privilege at the vendor | SharePoint: app-only `Sites.Selected` on one site. Drive: service account, `drive.readonly`, Viewer on one folder |

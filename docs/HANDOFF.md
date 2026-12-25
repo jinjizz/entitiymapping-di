@@ -45,7 +45,7 @@ Bold rows are new in 2.0.0. The full before-and-after: [ENTERPRISE_READINESS.md]
 ### Stopped, on purpose
 
 - **New major versions of Postgres, OpenSearch and Valkey.** Postgres 19 does not open the files of 16: dump, start the new
-  version empty, restore. Dependabot no longer proposes them; close the ones it opened on the first day.
+  version empty, restore. Dependabot is told not to propose them.
 - **The database-only website is slow at volume** (about 1 second at 200,000 documents when both search and cache are away). It
   answers, so it was left there. The next step would be a trigram index on the address columns.
 - **`EXISTS` and column rights:** the website's database role may read only some columns. A query that selects `*` for it fails
@@ -139,6 +139,7 @@ changed what: Settings → History.
 | A database change | append a step to `libs/core/propdocs_core/migrations.py`; never edit an old one |
 | What a run says on screen | `services/backend/propdocs_api/services/runs.py` |
 | A rule the database enforces | `libs/core/propdocs_core/security.py`; its test on Postgres in `test_data_tier.py` |
+| A version of something we build on | Dependabot proposes, a person applies it: [how](OPERATIONS.md#updates-from-dependabot) |
 | Another way to sign in | `services/backend/propdocs_api/identity/`; anything that speaks OpenID Connect or SAML needs no code |
 | How it is deployed | `deploy/helm/propdocs`, then `deploy/kind/up.sh` to try it |
 | A matching setting people can edit | `TUNABLES` in `libs/core/propdocs_core/runtime.py` |

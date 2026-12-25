@@ -116,8 +116,8 @@ and Enquiries; no review or matching. Calling those routes returns `403` from th
 Sign out and sign in as **Administrator**. **Expect:** everything, plus Activity, System health and Settings.
 
 1. **Activity:** your approval from step 4, with your name and time.
-2. **System health:** the first line says whether everything works. Below it, every service (PostgreSQL, MinIO, OpenSearch,
-   Airflow, the engine, each source and sign-in provider) with what it does. Links open Airflow, MinIO and the API
+2. **System health:** the first line says whether everything works. Below it, every service (PostgreSQL and whether its row-level
+   security is on, the cache, MinIO, OpenSearch, Airflow, the engine, each source and sign-in provider) with what it does. Links open Airflow, MinIO and the API
    reference.
 3. **Settings → Configuration:** open **Runs and Airflow**, choose *Every 30 minutes*, press **Test and save**. **Expect:** the
    test passes, and Runs says "every 30 minutes" within a few minutes. Then try a wrong Airflow address: nothing is saved, and

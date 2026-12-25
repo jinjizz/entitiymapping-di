@@ -63,6 +63,19 @@ Try a restore before you need one, and again twice a year.
 The schema changes first and only adds, so the old version keeps working meanwhile. To go back, install the old version; the
 added columns do not disturb it.
 
+## Updates from Dependabot
+
+Once a week Dependabot opens a pull request per kind of dependency (`.github/dependabot.yml`). It cannot change `main` by itself.
+The owner applies them as own commits instead of pressing *Merge*, which would put a robot in the history:
+
+1. Look at the pull request: are its checks green, and is it a big jump?
+2. Make the same change, **everywhere the version stands**. Dependabot misses some: OpenSearch is also in `deploy/kind` and
+   `checks.yml`, and Node is in the Dockerfiles, `checks.yml` and `security.yml`.
+3. Run the three checks, commit, push. The pull request closes itself or can be closed.
+
+Python packages are ours to update: change the service's `pyproject.toml`, then `python scripts/lock.py`. New major versions of
+Postgres, OpenSearch and Valkey are planned with a backup, never waved through.
+
 ## Change the encryption key
 
 1. In `.env` (or the Secret), put the present key in `PDR_SECRET_KEY_PREVIOUS` and a new one in `PDR_SECRET_KEY`. Restart.

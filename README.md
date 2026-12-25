@@ -262,7 +262,7 @@ menu folds to icons (Ctrl+B), and Ctrl/⌘ K jumps anywhere.
 - **Single sign-on, no broker:** Microsoft Entra ID, Google Workspace and any other directory over OpenID Connect (code +
   PKCE, nonce, id_token verified against the directory's JWKS, tenant / hosted-domain check) or SAML 2.0. Paste the app
   registration, press *Test connection* (proves the client ID and secret without signing anyone in), then turn it on.
-  *Access & people* switches the console to "sign-in required"; the first person to sign in becomes admin.
+  *Settings → People* switches the console to "sign-in required"; the first person to sign in becomes admin.
   Secrets are Fernet-encrypted with `PDR_SECRET_KEY` and never returned to the browser.
 - **Second step at sign-in:** an authenticator app with recovery codes, for nobody, administrators or everyone; skipped when
   the directory already checked one. **Sessions** live in the database, so signing out, a new role or a deactivated
@@ -415,18 +415,20 @@ npm run typecheck          # both web apps and the shared UI kit
 python -m propdocs_engine.benchmark.run --gate   # after any change to matching (about 3 minutes)
 ```
 
-GitHub runs all of it on every push, with the tests on SQLite and on Postgres, and starts the whole stack in Docker.
+GitHub runs all of it on every push to `main`, with the tests on SQLite and on Postgres, checks the Kubernetes chart, scans for
+known weaknesses, and starts the whole stack in Docker, destroys it and restores it from its backup.
 
 The test suite seeds the synthetic corpus and drives the real API: the pipeline end to end, the
-publish invariant, review and properties flows, roles and area guards, MCP read-only contracts, runs with and without Airflow, configuration from the console, the
+publish invariant, review and properties flows, roles and area guards, sessions, the second step, SAML, row-level security, idempotency, MCP read-only contracts, runs with and without Airflow, configuration from the console, the
 figures on Home, sign-in and the website editor. For a manual pass, follow [docs/USER_JOURNEY.md](docs/USER_JOURNEY.md).
 
 ## Repository layout
 
 ```
 libs/core/propdocs_core      shared library: settings, constants, db, ORM models, connectors, text normalisation,
-                             publication policy, job-queue contract, migrations, production checks, spot checks
-services/backend             propdocs_api: routes, schemas, queries, review decisions, metrics, evaluation
+                             publication policy, job-queue contract, migrations, production checks, spot checks,
+                             database rules, cache, idempotency, service token, metrics
+services/backend             propdocs_api: routes, schemas, queries, review decisions, metrics, evaluation, sign-in and sessions
 services/engine              propdocs_engine: worker, queue, pipeline (ingest, resolve, train, quality), pdf and OCR,
                              matching (rules, Fellegi-Sunter, address roles), benchmark, master list import, seed, cli
 services/orchestrator        Airflow image, its DAGs (pipeline, learning) and the supervisor that sets it up from the console;

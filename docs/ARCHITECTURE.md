@@ -194,9 +194,10 @@ and results commit together with the queue row. See [DECISIONS.md](DECISIONS.md#
 
 | Store | Holds | Rebuildable from |
 |---|---|---|
-| Postgres | properties, documents, candidates, assignments, aliases, audit log, jobs, model registry, settings, connections, users | backups (it is the system of record) |
+| Postgres | properties, documents, candidates, assignments, aliases, audit log, jobs, model registry, settings, connections, users, sessions, idempotency keys | [backups](OPERATIONS.md#back-up-and-restore) (it is the system of record) |
 | MinIO | original document bytes, `documents/<2>/<2>/<sha256>.pdf` | the sources (re-sync and archive) |
 | OpenSearch | the listing search index | Postgres (`rebuild` on the search service) |
+| Valkey (optional) | answers for the website, request limits, sign-ins under way | nothing to rebuild: it may be emptied at any time |
 
 The API streams a PDF from MinIO when it holds the bytes and falls back to the source otherwise (between a sync
 and the archive step, or with storage switched off). Responses say which with `X-Served-From`. Every write checks
@@ -205,7 +206,8 @@ the digest, so a truncated download can never be stored under the wrong key. `PD
 
 New tables and nullable columns are added on start-up. Anything else (a wider column, a relaxed constraint) is a numbered
 step in `libs/core/propdocs_core/migrations.py`: each runs once, in order, is recorded in `SCHEMA_MIGRATIONS`, and
-services starting at the same moment take turns.
+services starting at the same moment take turns. On Kubernetes one job does it before the new version starts, with the login that
+owns the tables (`propdocs_engine/cli/migrate.py`); the services themselves cannot change the schema.
 
 ## Entity resolution
 
@@ -454,7 +456,7 @@ Four layers, each where it belongs:
 | Layer | Examples | Changed by | Where |
 |---|---|---|---|
 | Needed to start | database URL, encryption key, service token, production mode | platform team, at deploy | `.env`; listed with the reason in the console |
-| Connections and schedules | Airflow and its password, run times, storage, search, DataHub, scan languages, addresses, demo sign-in | an administrator, any time | console → Settings → Configuration (`propdocs_core/environment.py`, `GROUPS`); a `PDR_*` variable is the value until then |
+| Connections and schedules | Airflow and its password, run times, storage, search, DataHub, scan languages, addresses, the second step at sign-in, demo sign-in | an administrator, any time | console → Settings → Configuration (`propdocs_core/environment.py`, `GROUPS`); a `PDR_*` variable is the value until then |
 | Behaviour | auto-publish and review thresholds, too-close margin, candidates shown, pages read, source and search timeouts, session length | an administrator or the documents team, any time | console → Matching → Settings; range-checked, logged, applied from the next job without a restart (`propdocs_core/runtime.py`, `TUNABLES`) |
 | Learned | match weights, the learned matcher's threshold | the training job | `MATCH_MODELS`, promoted only by champion/challenger |
 
@@ -526,8 +528,8 @@ The full picture, with what to hand a tester, is in [SECURITY.md](SECURITY.md).
 
 - **Demo sign-in** (`PDR_DEMO_LOGIN`) issues a session for a chosen role without a password and also turns on
   "sign-in required". It is on in the local compose file only and must stay off anywhere shared.
-- **Website enquiries** are the only public write: validated, length-limited, rate-limited per visitor address (the
-  last `X-Forwarded-For` hop, which our nginx sets) and dropped when the hidden honeypot field is filled.
+- **Website enquiries** are the only public write: validated, length-limited, rate-limited per visitor address
+  (counted back over our own proxies only, `PDR_TRUSTED_PROXY_HOPS`) and dropped when the hidden honeypot field is filled.
 
 ## Scale
 
